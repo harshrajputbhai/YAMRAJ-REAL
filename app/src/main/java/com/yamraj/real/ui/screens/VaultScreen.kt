@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,7 +55,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.yamraj.real.core.db.VaultItemRecord
@@ -69,19 +70,23 @@ import com.yamraj.real.core.db.YamrajDb
 import com.yamraj.real.core.design.HapticKind
 import com.yamraj.real.core.design.LocalYamrajConfig
 import com.yamraj.real.core.design.LocalYamrajController
+import com.yamraj.real.core.design.SoundEvent
 import com.yamraj.real.core.design.YamrajIcons
 import com.yamraj.real.core.design.yamrajSurface
 import com.yamraj.real.core.hardware.findActivity
 import com.yamraj.real.core.hardware.findLifecycleOwner
 import com.yamraj.real.core.security.CryptoResult
+import com.yamraj.real.core.security.PasswordGenerator
 import com.yamraj.real.core.security.VaultCrypto
 import com.yamraj.real.ui.components.YamrajChip
 import com.yamraj.real.ui.components.YamrajPrimaryButton
 import com.yamraj.real.ui.components.YamrajSectionCard
+import com.yamraj.real.ui.components.YamrajSlider
 import com.yamraj.real.ui.components.YamrajTopBar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 private val VAULT_CATEGORIES = listOf("Password", "API Key", "Recovery", "Card/ID", "Private Note")
 
@@ -114,7 +119,6 @@ fun VaultScreen(
 
     val bioStatus = remember { VaultCrypto.checkBiometricStatus(context) }
 
-    // Block screenshots & recent-apps thumbnail leak whenever Vault is open
     DisposableEffect(context) {
         val window = context.findActivity()?.window
         window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -157,6 +161,7 @@ fun VaultScreen(
                 activeCancelSignal = null
                 unlocked = true
                 ctrl.haptic(HapticKind.SUCCESS)
+                ctrl.sound(SoundEvent.VAULT_UNLOCK)
             },
             onFallbackPin = {
                 activeCancelSignal = null
@@ -167,6 +172,7 @@ fun VaultScreen(
                 activeCancelSignal = null
                 authError = msg
                 ctrl.haptic(HapticKind.WARNING)
+                ctrl.sound(SoundEvent.WARNING)
             }
         )
     }
@@ -181,43 +187,26 @@ fun VaultScreen(
         }
         cm.setPrimaryClip(clip)
         ctrl.haptic(HapticKind.CLICK)
+        ctrl.sound(SoundEvent.CLICK)
         ctrl.notifyToast("Copied securely to clipboard")
     }
 
     if (!unlocked) {
         Column(
-            modifier = modifier
-                .fillMaxSize()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 112.dp),
+            modifier = modifier.fillMaxSize().padding(horizontal = 20.dp).padding(bottom = 112.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
-                modifier = Modifier
-                    .size(84.dp)
-                    .yamrajSurface(config, shape = CircleShape, elevated = true, accentHighlight = true),
+                modifier = Modifier.size(84.dp).yamrajSurface(config, shape = CircleShape, elevated = true, accentHighlight = true),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = YamrajIcons.Shield,
-                    contentDescription = "Locked Vault",
-                    tint = Color(config.accentColor),
-                    modifier = Modifier.size(40.dp)
-                )
+                Icon(YamrajIcons.Shield, "Locked Vault", tint = Color(config.accentColor), modifier = Modifier.size(40.dp))
             }
             Spacer(Modifier.height(18.dp))
-            Text(
-                text = "Encrypted Vault",
-                style = MaterialTheme.typography.headlineMedium,
-                color = Color(config.textPrimary)
-            )
+            Text("Encrypted Vault", style = MaterialTheme.typography.headlineMedium, color = Color(config.textPrimary))
             Spacer(Modifier.height(6.dp))
-            Text(
-                text = "AndroidKeyStore AES-256-GCM • FLAG_SECURE active\nAuto-locks immediately on background",
-                style = MaterialTheme.typography.bodySmall,
-                color = Color(config.textSecondary)
-            )
+            Text("AndroidKeyStore AES-256-GCM • FLAG_SECURE active\nAuto-locks immediately on background", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
             Spacer(Modifier.height(10.dp))
             Box(
                 modifier = Modifier
@@ -226,30 +215,17 @@ fun VaultScreen(
                     .border(BorderStroke(1.dp, Color(config.borderColor)), CircleShape)
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
-                Text(
-                    text = bioStatus.label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color(config.textSecondary)
-                )
+                Text(bioStatus.label, style = MaterialTheme.typography.labelSmall, color = Color(config.textSecondary))
             }
 
             if (!authError.isNullOrBlank()) {
                 Spacer(Modifier.height(12.dp))
-                Text(
-                    text = authError ?: "",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(config.warningColor)
-                )
+                Text(authError ?: "", style = MaterialTheme.typography.bodySmall, color = Color(config.warningColor))
             }
 
             Spacer(Modifier.height(24.dp))
             if (bioStatus.canPrompt) {
-                YamrajPrimaryButton(
-                    text = "Unlock with Biometrics / Lock",
-                    icon = YamrajIcons.Fingerprint,
-                    onClick = { triggerBiometric() },
-                    modifier = Modifier.fillMaxWidth()
-                )
+                YamrajPrimaryButton("Unlock with Biometrics / Lock", { triggerBiometric() }, icon = YamrajIcons.Fingerprint, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(10.dp))
             }
 
@@ -258,20 +234,12 @@ fun VaultScreen(
                 text = if (hasPin) "Unlock with Vault PIN" else "Set Backup Vault PIN",
                 icon = YamrajIcons.Key,
                 outlined = bioStatus.canPrompt,
-                onClick = {
-                    isSettingPin = !hasPin
-                    showPinDialog = true
-                },
+                onClick = { isSettingPin = !hasPin; showPinDialog = true },
                 modifier = Modifier.fillMaxWidth()
             )
         }
     } else {
-        Column(
-            modifier = modifier
-                .fillMaxSize()
-                .imePadding()
-                .padding(bottom = 104.dp)
-        ) {
+        Column(modifier = modifier.fillMaxSize().imePadding().padding(bottom = 104.dp)) {
             YamrajTopBar(
                 title = "Vault",
                 subtitle = "${items.size} encrypted • FLAG_SECURE on",
@@ -283,6 +251,7 @@ fun VaultScreen(
                                 .yamrajSurface(config, shape = CircleShape, elevated = true)
                                 .clickable {
                                     ctrl.haptic(HapticKind.CLICK)
+                                    ctrl.sound(SoundEvent.VAULT_LOCK)
                                     unlocked = false
                                     revealedMap.clear()
                                 },
@@ -297,6 +266,7 @@ fun VaultScreen(
                                 .background(Color(config.accentColor), CircleShape)
                                 .clickable {
                                     ctrl.haptic(HapticKind.CLICK)
+                                    ctrl.sound(SoundEvent.CLICK)
                                     editItem = null
                                     editPlaintext = ""
                                     showEditor = true
@@ -310,26 +280,11 @@ fun VaultScreen(
             )
 
             if (keyInvalidatedBanner) {
-                YamrajSectionCard(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                    accentHighlight = false
-                ) {
-                    Text(
-                        text = "KeyStore key mismatch detected",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = Color(config.warningColor)
-                    )
-                    Text(
-                        text = "Old entries cannot decrypt if the device key changed. You can reset the Vault key to start fresh.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(config.textSecondary)
-                    )
+                YamrajSectionCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                    Text("KeyStore key mismatch detected", style = MaterialTheme.typography.titleSmall, color = Color(config.warningColor))
+                    Text("Old entries cannot decrypt if the device key changed. You can reset the Vault key to start fresh.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                     Spacer(Modifier.height(8.dp))
-                    YamrajPrimaryButton(
-                        text = "Reset Vault Key",
-                        containerColor = Color(config.dangerColor),
-                        onClick = { showKeyResetConfirm = true }
-                    )
+                    YamrajPrimaryButton("Reset Vault Key", { showKeyResetConfirm = true }, containerColor = Color(config.dangerColor))
                 }
             }
 
@@ -340,9 +295,7 @@ fun VaultScreen(
                 leadingIcon = { Icon(YamrajIcons.Search, null, tint = Color(config.textSecondary), modifier = Modifier.size(18.dp)) },
                 singleLine = true,
                 shape = RoundedCornerShape(config.buttonRadiusDp.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Color(config.accentColor),
                     unfocusedBorderColor = Color(config.borderColor),
@@ -352,133 +305,72 @@ fun VaultScreen(
                     unfocusedContainerColor = Color(config.surfaceColor)
                 )
             )
-
             Spacer(Modifier.height(10.dp))
 
             if (items.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentAlignment = Alignment.Center
-                ) {
+                Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(YamrajIcons.Unlock, null, tint = Color(config.textMuted), modifier = Modifier.size(42.dp))
                         Spacer(Modifier.height(10.dp))
                         Text("Vault is empty", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
-                        Text("Tap + to store AES-256 encrypted secrets locally.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
+                        Text("Tap + to store AES-256 secrets or generate a strong password.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                     }
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .padding(horizontal = 16.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(items, key = { it.id }) { item ->
                         val revealed = revealedMap[item.id]
                         YamrajSectionCard(padding = 14.dp) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = item.title,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = Color(config.textPrimary),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = item.category,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color(config.accentColor)
-                                    )
+                                    Text(item.title, style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(item.category, style = MaterialTheme.typography.labelSmall, color = Color(config.accentColor))
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Icon(
-                                        imageVector = YamrajIcons.Eye,
+                                        imageVector = if (revealed != null) YamrajIcons.EyeOff else YamrajIcons.Eye,
                                         contentDescription = "Reveal",
                                         tint = if (revealed != null) Color(config.accentColor) else Color(config.textSecondary),
-                                        modifier = Modifier
-                                            .size(20.dp)
-                                            .clickable {
-                                                ctrl.haptic(HapticKind.TICK)
-                                                if (revealed != null) {
-                                                    revealedMap.remove(item.id)
-                                                } else {
-                                                    scope.launch {
-                                                        val res = withContext(Dispatchers.Default) {
-                                                            VaultCrypto.decrypt(item.ciphertextB64, item.ivB64)
-                                                        }
-                                                        when (res) {
-                                                            is CryptoResult.Ok -> revealedMap[item.id] = res.value
-                                                            is CryptoResult.Error -> {
-                                                                if (res.keyInvalidated) keyInvalidatedBanner = true
-                                                                ctrl.notifyToast(res.message)
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                    )
-                                    Icon(
-                                        imageVector = YamrajIcons.Copy,
-                                        contentDescription = "Copy",
-                                        tint = Color(config.textSecondary),
-                                        modifier = Modifier
-                                            .size(19.dp)
-                                            .clickable {
+                                        modifier = Modifier.size(20.dp).clickable {
+                                            ctrl.haptic(HapticKind.TICK)
+                                            if (revealed != null) {
+                                                revealedMap.remove(item.id)
+                                            } else {
                                                 scope.launch {
-                                                    val plain = revealed ?: when (
-                                                        val res = withContext(Dispatchers.Default) {
-                                                            VaultCrypto.decrypt(item.ciphertextB64, item.ivB64)
-                                                        }
-                                                    ) {
-                                                        is CryptoResult.Ok -> res.value
-                                                        is CryptoResult.Error -> {
-                                                            ctrl.notifyToast(res.message)
-                                                            return@launch
-                                                        }
-                                                    }
-                                                    copySensitiveText(item.title, plain)
-                                                }
-                                            }
-                                    )
-                                    Icon(
-                                        imageVector = YamrajIcons.Edit,
-                                        contentDescription = "Edit",
-                                        tint = Color(config.textSecondary),
-                                        modifier = Modifier
-                                            .size(19.dp)
-                                            .clickable {
-                                                scope.launch {
-                                                    val res = withContext(Dispatchers.Default) {
-                                                        VaultCrypto.decrypt(item.ciphertextB64, item.ivB64)
-                                                    }
+                                                    val res = withContext(Dispatchers.Default) { VaultCrypto.decrypt(item.ciphertextB64, item.ivB64) }
                                                     when (res) {
-                                                        is CryptoResult.Ok -> {
-                                                            editItem = item
-                                                            editPlaintext = res.value
-                                                            showEditor = true
+                                                        is CryptoResult.Ok -> revealedMap[item.id] = res.value
+                                                        is CryptoResult.Error -> {
+                                                            if (res.keyInvalidated) keyInvalidatedBanner = true
+                                                            ctrl.notifyToast(res.message)
                                                         }
-                                                        is CryptoResult.Error -> ctrl.notifyToast(res.message)
                                                     }
                                                 }
                                             }
+                                        }
                                     )
-                                    Icon(
-                                        imageVector = YamrajIcons.Trash,
-                                        contentDescription = "Delete",
-                                        tint = Color(config.textMuted),
-                                        modifier = Modifier
-                                            .size(19.dp)
-                                            .clickable { deleteCandidate = item }
-                                    )
+                                    Icon(YamrajIcons.Copy, "Copy", tint = Color(config.textSecondary), modifier = Modifier.size(19.dp).clickable {
+                                        scope.launch {
+                                            val plain = revealed ?: when (val res = withContext(Dispatchers.Default) { VaultCrypto.decrypt(item.ciphertextB64, item.ivB64) }) {
+                                                is CryptoResult.Ok -> res.value
+                                                is CryptoResult.Error -> { ctrl.notifyToast(res.message); return@launch }
+                                            }
+                                            copySensitiveText(item.title, plain)
+                                        }
+                                    })
+                                    Icon(YamrajIcons.Edit, "Edit", tint = Color(config.textSecondary), modifier = Modifier.size(19.dp).clickable {
+                                        scope.launch {
+                                            val res = withContext(Dispatchers.Default) { VaultCrypto.decrypt(item.ciphertextB64, item.ivB64) }
+                                            when (res) {
+                                                is CryptoResult.Ok -> { editItem = item; editPlaintext = res.value; showEditor = true }
+                                                is CryptoResult.Error -> ctrl.notifyToast(res.message)
+                                            }
+                                        }
+                                    })
+                                    Icon(YamrajIcons.Trash, "Delete", tint = Color(config.textMuted), modifier = Modifier.size(19.dp).clickable { deleteCandidate = item })
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
@@ -512,6 +404,7 @@ fun VaultScreen(
                 showPinDialog = false
                 unlocked = true
                 ctrl.haptic(HapticKind.SUCCESS)
+                ctrl.sound(SoundEvent.VAULT_UNLOCK)
             }
         )
     }
@@ -532,6 +425,7 @@ fun VaultScreen(
                             }
                             if (id != null) revealedMap.remove(id)
                             ctrl.haptic(HapticKind.SUCCESS)
+                            ctrl.sound(SoundEvent.SUCCESS)
                             ctrl.notifyToast("Encrypted & stored locally")
                             reloadVault()
                         }
@@ -563,9 +457,7 @@ fun VaultScreen(
                 }) { Text("Delete", color = Color(config.dangerColor)) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteCandidate = null }) {
-                    Text("Cancel", color = Color(config.textSecondary))
-                }
+                TextButton(onClick = { deleteCandidate = null }) { Text("Cancel", color = Color(config.textSecondary)) }
             }
         )
     }
@@ -613,17 +505,8 @@ private fun VaultPinDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         SecureDialogFlag()
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .yamrajSurface(config, shape = RoundedCornerShape(24.dp), elevated = true)
-                .padding(18.dp)
-        ) {
-            Text(
-                text = if (isSetup) "Set Vault PIN (4–8 digits)" else "Enter Vault PIN",
-                style = MaterialTheme.typography.titleLarge,
-                color = Color(config.textPrimary)
-            )
+        Column(modifier = Modifier.fillMaxWidth().yamrajSurface(config, shape = RoundedCornerShape(24.dp), elevated = true).padding(18.dp)) {
+            Text(if (isSetup) "Set Vault PIN (4–8 digits)" else "Enter Vault PIN", style = MaterialTheme.typography.titleLarge, color = Color(config.textPrimary))
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(
                 value = pin,
@@ -677,10 +560,7 @@ private fun VaultPinDialog(
                             }
                         } else {
                             val waitSec = VaultCrypto.remainingLockoutSeconds(context)
-                            if (waitSec > 0) {
-                                msg = "Too many attempts. Try in ${waitSec}s."
-                                return@YamrajPrimaryButton
-                            }
+                            if (waitSec > 0) { msg = "Too many attempts. Try in ${waitSec}s."; return@YamrajPrimaryButton }
                             scope.launch {
                                 val ok = withContext(Dispatchers.Default) { VaultCrypto.verifyVaultPin(context, pin) }
                                 if (ok) onAuthenticated() else {
@@ -708,12 +588,14 @@ private fun VaultEditorDialog(
     var title by remember { mutableStateOf(initialItem?.title ?: "") }
     var category by remember { mutableStateOf(initialItem?.category ?: "Password") }
     var secret by remember { mutableStateOf(initialSecret) }
+    var showGen by remember { mutableStateOf(false) }
+    var genLen by remember { mutableIntStateOf(18) }
+    var genUpper by remember { mutableStateOf(true) }
+    var genDigits by remember { mutableStateOf(true) }
+    var genSymbols by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         SecureDialogFlag()
         Column(
             modifier = Modifier
@@ -724,11 +606,10 @@ private fun VaultEditorDialog(
                 .padding(18.dp)
                 .verticalScroll(rememberScrollState())
         ) {
-            Text(
-                text = if (initialItem == null) "New Encrypted Entry" else "Edit Entry",
-                style = MaterialTheme.typography.titleLarge,
-                color = Color(config.textPrimary)
-            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(if (initialItem == null) "New Encrypted Entry" else "Edit Entry", style = MaterialTheme.typography.titleLarge, color = Color(config.textPrimary))
+                YamrajChip(if (showGen) "Hide Gen" else "Generate", showGen, { showGen = !showGen }, leadingIcon = YamrajIcons.Sparkle)
+            }
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = title,
@@ -747,7 +628,7 @@ private fun VaultEditorDialog(
             OutlinedTextField(
                 value = secret,
                 onValueChange = { secret = it },
-                label = { Text("Secret value (encrypted with AES-256)") },
+                label = { Text("Secret value (AES-256 encrypted)") },
                 minLines = 3,
                 maxLines = 8,
                 modifier = Modifier.fillMaxWidth(),
@@ -758,14 +639,37 @@ private fun VaultEditorDialog(
                     unfocusedTextColor = Color(config.textPrimary)
                 )
             )
-            Spacer(Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                VAULT_CATEGORIES.forEach { cat ->
-                    YamrajChip(label = cat, selected = category == cat, onClick = { category = cat })
+
+            if (showGen) {
+                Spacer(Modifier.height(10.dp))
+                val bits = PasswordGenerator.entropyBits(genLen, genUpper, genDigits, genSymbols)
+                YamrajSectionCard(padding = 12.dp) {
+                    YamrajSlider(
+                        value = genLen.toFloat(),
+                        onValueChange = { genLen = it.roundToInt() },
+                        valueRange = 8f..32f,
+                        label = "Length • ~$bits bits entropy",
+                        valueLabel = "$genLen"
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        YamrajChip("A-Z", genUpper, { genUpper = !genUpper })
+                        YamrajChip("0-9", genDigits, { genDigits = !genDigits })
+                        YamrajChip("!@#", genSymbols, { genSymbols = !genSymbols })
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    YamrajPrimaryButton(
+                        text = "Roll SecureRandom Password",
+                        icon = YamrajIcons.Refresh,
+                        outlined = true,
+                        onClick = { secret = PasswordGenerator.generate(genLen, genUpper, genDigits, genSymbols) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                VAULT_CATEGORIES.forEach { cat -> YamrajChip(cat, category == cat, { category = cat }) }
             }
             if (!error.isNullOrBlank()) {
                 Spacer(Modifier.height(8.dp))

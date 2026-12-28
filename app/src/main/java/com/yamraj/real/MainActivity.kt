@@ -1,18 +1,19 @@
 package com.yamraj.real
 
 import android.graphics.Color as AndroidColor
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -32,6 +33,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.yamraj.real.core.db.YamrajDb
 import com.yamraj.real.core.design.ColorMath
 import com.yamraj.real.core.design.HapticsEngine
+import com.yamraj.real.core.design.SoundEngine
 import com.yamraj.real.core.design.ThemeConfig
 import com.yamraj.real.core.design.ThemeStore
 import com.yamraj.real.core.design.YamrajRealTheme
@@ -67,18 +69,24 @@ private sealed class AppRoute {
 }
 
 class MainActivity : ComponentActivity() {
+    private lateinit var soundEngine: SoundEngine
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        @Suppress("DEPRECATION")
-        run {
-            window.statusBarColor = AndroidColor.TRANSPARENT
-            window.navigationBarColor = AndroidColor.TRANSPARENT
+        // Edge-to-edge native on API 35+; set transparent bars explicitly only below API 35
+        if (Build.VERSION.SDK_INT < 35) {
+            @Suppress("DEPRECATION")
+            run {
+                window.statusBarColor = AndroidColor.TRANSPARENT
+                window.navigationBarColor = AndroidColor.TRANSPARENT
+            }
         }
 
         val initialConfig = ThemeStore.loadActive(this)
         val db = YamrajDb.getInstance(this)
         val haptics = HapticsEngine(this)
+        soundEngine = SoundEngine(this)
         val torchController = TorchController(this)
 
         setContent {
@@ -86,6 +94,7 @@ class MainActivity : ComponentActivity() {
                 initialConfig = initialConfig,
                 db = db,
                 haptics = haptics,
+                soundEngine = soundEngine,
                 torchController = torchController,
                 onApplySystemBarAppearance = { bgArgb ->
                     val lightBars = ColorMath.isLightColor(bgArgb)
@@ -97,6 +106,11 @@ class MainActivity : ComponentActivity() {
             )
         }
     }
+
+    override fun onDestroy() {
+        if (::soundEngine.isInitialized) soundEngine.release()
+        super.onDestroy()
+    }
 }
 
 @Composable
@@ -104,6 +118,7 @@ private fun YamrajAppRoot(
     initialConfig: ThemeConfig,
     db: YamrajDb,
     haptics: HapticsEngine,
+    soundEngine: SoundEngine,
     torchController: TorchController,
     onApplySystemBarAppearance: (Int) -> Unit
 ) {
@@ -117,7 +132,7 @@ private fun YamrajAppRoot(
     var network by remember { mutableStateOf(NetworkSnapshot()) }
     var torch by remember { mutableStateOf(torchController.initialState()) }
 
-    val controller = remember(haptics, context) {
+    val controller = remember(haptics, soundEngine, context) {
         YamrajThemeController(
             updateConfig = { transform ->
                 val next = transform(config).sanitized()
@@ -129,13 +144,11 @@ private fun YamrajAppRoot(
                 config = next
                 ThemeStore.saveActive(context, next)
             },
-            haptic = { kind ->
-                haptics.play(kind, config.motion.hapticStrength)
-            },
+            haptic = { kind -> haptics.play(kind, config.motion.hapticStrength) },
+            sound = { event -> soundEngine.play(event, config.sound) },
             hapticsEngine = haptics,
-            notifyToast = { msg ->
-                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-            }
+            soundEngine = soundEngine,
+            notifyToast = { msg -> Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() }
         )
     }
 
@@ -144,13 +157,15 @@ private fun YamrajAppRoot(
     }
 
     LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            soundEngine.ensureGeneratedOnBackground()
+        }
         notesCount = withContext(Dispatchers.IO) { db.countNotes() }
         vaultCount = withContext(Dispatchers.IO) { db.countVaultItems() }
         battery = BatteryTelemetry.readSnapshot(context)
         network = NetworkMonitor.readSnapshot(context)
     }
 
-    // Lifecycle-scoped hardware monitors (auto-unregistered on screen dispose!)
     DisposableEffect(context) {
         val batteryReceiver = BatteryTelemetry.registerReceiver(context) { snap -> battery = snap }
         val networkCallback = NetworkMonitor.registerCallback(context) { snap -> network = snap }
@@ -225,18 +240,11 @@ private fun YamrajAppRoot(
                                     }
                                 }
                             )
-                            DockTab.VAULT -> VaultScreen(
-                                db = db,
-                                onCountChanged = { vaultCount = it }
-                            )
-                            DockTab.LABS -> LabsScreen()
+                            DockTab.VAULT -> VaultScreen(db = db, onCountChanged = { vaultCount = it })
+                            DockTab.LABS -> LabsScreen(db = db)
                             DockTab.STUDIO -> SettingsScreen(db = db)
                         }
-                        AppRoute.Notes -> NotesScreen(
-                            db = db,
-                            onBack = { route = AppRoute.Tab(DockTab.HOME) },
-                            onCountChanged = { notesCount = it }
-                        )
+                        AppRoute.Notes -> NotesScreen(db = db, onBack = { route = AppRoute.Tab(DockTab.HOME) }, onCountChanged = { notesCount = it })
                         AppRoute.Torch -> TorchScreen(
                             torch = torch,
                             onToggle = { toggleTorch() },
@@ -246,17 +254,9 @@ private fun YamrajAppRoot(
                             },
                             onBack = { route = AppRoute.Tab(DockTab.HOME) }
                         )
-                        AppRoute.Battery -> BatteryScreen(
-                            battery = battery,
-                            onBack = { route = AppRoute.Tab(DockTab.HOME) }
-                        )
-                        AppRoute.Network -> NetworkScreen(
-                            network = network,
-                            onBack = { route = AppRoute.Tab(DockTab.HOME) }
-                        )
-                        AppRoute.Tools -> ToolsScreen(
-                            onBack = { route = AppRoute.Tab(DockTab.HOME) }
-                        )
+                        AppRoute.Battery -> BatteryScreen(battery = battery, onBack = { route = AppRoute.Tab(DockTab.HOME) })
+                        AppRoute.Network -> NetworkScreen(network = network, onBack = { route = AppRoute.Tab(DockTab.HOME) })
+                        AppRoute.Tools -> ToolsScreen(onBack = { route = AppRoute.Tab(DockTab.HOME) })
                     }
                 }
 

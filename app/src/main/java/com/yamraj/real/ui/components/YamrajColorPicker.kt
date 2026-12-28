@@ -55,6 +55,7 @@ import com.yamraj.real.core.design.ColorMath
 import com.yamraj.real.core.design.HapticKind
 import com.yamraj.real.core.design.LocalYamrajConfig
 import com.yamraj.real.core.design.LocalYamrajController
+import com.yamraj.real.core.design.SoundEvent
 import com.yamraj.real.core.design.ThemeConfig
 import com.yamraj.real.core.design.YamrajIcons
 import com.yamraj.real.core.design.yamrajSurface
@@ -150,11 +151,7 @@ fun YamrajColorPickerDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color(config.textPrimary)
-                    )
+                    Text(title, style = MaterialTheme.typography.titleLarge, color = Color(config.textPrimary))
                     Text(
                         text = ColorMath.toHex(currentArgb, includeAlpha = !lockOpaque),
                         style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
@@ -191,12 +188,7 @@ fun YamrajColorPickerDialog(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = String.format(
-                            Locale.US,
-                            "Contrast %.1f:1 — %s",
-                            ratio,
-                            if (good) "Readable (AA)" else "Low contrast warning"
-                        ),
+                        text = String.format(Locale.US, "Contrast %.1f:1 — %s", ratio, if (good) "Readable (AA)" else "Low contrast warning"),
                         style = MaterialTheme.typography.labelMedium,
                         color = Color(config.textPrimary)
                     )
@@ -204,32 +196,18 @@ fun YamrajColorPickerDialog(
             }
 
             Spacer(Modifier.height(14.dp))
-
-            // Scroll-free compact tab strip
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 tabs.forEachIndexed { idx, tabLabel ->
                     val active = activeTab == idx
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                if (active) Color(config.accentColor).copy(alpha = 0.22f)
-                                else Color(config.surfaceElevated)
-                            )
-                            .border(
-                                BorderStroke(
-                                    1.dp,
-                                    if (active) Color(config.accentColor).copy(alpha = 0.8f)
-                                    else Color(config.borderColor)
-                                ),
-                                RoundedCornerShape(10.dp)
-                            )
+                            .background(if (active) Color(config.accentColor).copy(alpha = 0.22f) else Color(config.surfaceElevated))
+                            .border(BorderStroke(1.dp, if (active) Color(config.accentColor).copy(alpha = 0.8f) else Color(config.borderColor)), RoundedCornerShape(10.dp))
                             .clickable {
                                 ctrl.haptic(HapticKind.TICK)
+                                ctrl.sound(SoundEvent.TICK)
                                 activeTab = idx
                             }
                             .padding(vertical = 8.dp),
@@ -247,38 +225,29 @@ fun YamrajColorPickerDialog(
             }
 
             Spacer(Modifier.height(16.dp))
-
             when (activeTab) {
-                0 -> {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        CURATED_SWATCHES.forEach { sw ->
-                            val selected = (sw and 0x00FFFFFF) == (currentArgb and 0x00FFFFFF)
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(sw), CircleShape)
-                                    .border(
-                                        BorderStroke(
-                                            if (selected) 2.5.dp else 1.dp,
-                                            if (selected) Color.White else Color.White.copy(alpha = 0.25f)
-                                        ),
-                                        CircleShape
-                                    )
-                                    .clickable {
-                                        ctrl.haptic(HapticKind.CLICK)
-                                        syncFromArgb(sw)
-                                    }
-                            )
-                        }
+                0 -> FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CURATED_SWATCHES.forEach { sw ->
+                        val selected = (sw and 0x00FFFFFF) == (currentArgb and 0x00FFFFFF)
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(Color(sw), CircleShape)
+                                .border(BorderStroke(if (selected) 2.5.dp else 1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.25f)), CircleShape)
+                                .clickable {
+                                    ctrl.haptic(HapticKind.CLICK)
+                                    ctrl.sound(SoundEvent.CLICK)
+                                    syncFromArgb(sw)
+                                }
+                        )
                     }
                 }
                 1 -> {
-                    // 2D Saturation / Value Spectrum Canvas
                     val pureHue = Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, 1f, 1f)))
                     Canvas(
                         modifier = Modifier
@@ -303,14 +272,8 @@ fun YamrajColorPickerDialog(
                                 }
                             }
                     ) {
-                        drawRoundRect(
-                            brush = Brush.horizontalGradient(listOf(Color.White, pureHue)),
-                            cornerRadius = CornerRadius(16.dp.toPx(), 16.dp.toPx())
-                        )
-                        drawRoundRect(
-                            brush = Brush.verticalGradient(listOf(Color.Transparent, Color.Black)),
-                            cornerRadius = CornerRadius(16.dp.toPx(), 16.dp.toPx())
-                        )
+                        drawRoundRect(Brush.horizontalGradient(listOf(Color.White, pureHue)), cornerRadius = CornerRadius(16.dp.toPx(), 16.dp.toPx()))
+                        drawRoundRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)), cornerRadius = CornerRadius(16.dp.toPx(), 16.dp.toPx()))
                         val cx = sat * size.width
                         val cy = (1f - value) * size.height
                         drawCircle(Color.White, radius = 9.dp.toPx(), center = Offset(cx, cy), style = Stroke(2.5.dp.toPx()))
@@ -320,11 +283,7 @@ fun YamrajColorPickerDialog(
                     Spacer(Modifier.height(14.dp))
                     Text("Hue", style = MaterialTheme.typography.labelLarge, color = Color(config.textPrimary))
                     Spacer(Modifier.height(6.dp))
-                    val rainbow = remember {
-                        listOf(
-                            Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red
-                        )
-                    }
+                    val rainbow = remember { listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red) }
                     Canvas(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -346,11 +305,7 @@ fun YamrajColorPickerDialog(
                                 }
                             }
                     ) {
-                        drawRoundRect(
-                            brush = Brush.horizontalGradient(rainbow),
-                            size = Size(size.width, size.height),
-                            cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
-                        )
+                        drawRoundRect(Brush.horizontalGradient(rainbow), size = Size(size.width, size.height), cornerRadius = CornerRadius(size.height / 2f, size.height / 2f))
                         val hx = (hue / 360f) * size.width
                         drawCircle(Color.White, radius = size.height / 2f - 2.dp.toPx(), center = Offset(hx, size.height / 2f), style = Stroke(3.dp.toPx()))
                     }
@@ -383,30 +338,9 @@ fun YamrajColorPickerDialog(
                         )
                     )
                     Spacer(Modifier.height(10.dp))
-                    YamrajSlider(
-                        value = r.toFloat(),
-                        onValueChange = { syncFromArgb(android.graphics.Color.argb((alpha * 255).toInt(), it.toInt(), g, b)) },
-                        valueRange = 0f..255f,
-                        label = "Red",
-                        valueLabel = "$r",
-                        accentColor = Color(0xFFEF4444)
-                    )
-                    YamrajSlider(
-                        value = g.toFloat(),
-                        onValueChange = { syncFromArgb(android.graphics.Color.argb((alpha * 255).toInt(), r, it.toInt(), b)) },
-                        valueRange = 0f..255f,
-                        label = "Green",
-                        valueLabel = "$g",
-                        accentColor = Color(0xFF22C55E)
-                    )
-                    YamrajSlider(
-                        value = b.toFloat(),
-                        onValueChange = { syncFromArgb(android.graphics.Color.argb((alpha * 255).toInt(), r, g, it.toInt())) },
-                        valueRange = 0f..255f,
-                        label = "Blue",
-                        valueLabel = "$b",
-                        accentColor = Color(0xFF3B82F6)
-                    )
+                    YamrajSlider(r.toFloat(), { syncFromArgb(android.graphics.Color.argb((alpha * 255).toInt(), it.toInt(), g, b)) }, valueRange = 0f..255f, label = "Red", valueLabel = "$r", accentColor = Color(0xFFEF4444))
+                    YamrajSlider(g.toFloat(), { syncFromArgb(android.graphics.Color.argb((alpha * 255).toInt(), r, it.toInt(), b)) }, valueRange = 0f..255f, label = "Green", valueLabel = "$g", accentColor = Color(0xFF22C55E))
+                    YamrajSlider(b.toFloat(), { syncFromArgb(android.graphics.Color.argb((alpha * 255).toInt(), r, g, it.toInt())) }, valueRange = 0f..255f, label = "Blue", valueLabel = "$b", accentColor = Color(0xFF3B82F6))
                 }
                 3 -> {
                     if (lockOpaque) {
@@ -419,24 +353,11 @@ fun YamrajColorPickerDialog(
                                 .padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = YamrajIcons.Lock,
-                                contentDescription = null,
-                                tint = Color(config.accentColor),
-                                modifier = Modifier.size(20.dp)
-                            )
+                            Icon(YamrajIcons.Lock, null, tint = Color(config.accentColor), modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(10.dp))
                             Column {
-                                Text(
-                                    text = "Alpha Locked at 100%",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = Color(config.textPrimary)
-                                )
-                                Text(
-                                    text = "Root background opacity stays solid so screens never wash out into hazy grey.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color(config.textSecondary)
-                                )
+                                Text("Alpha Locked at 100%", style = MaterialTheme.typography.titleSmall, color = Color(config.textPrimary))
+                                Text("Root background opacity stays solid so screens never wash out into hazy grey.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                             }
                         }
                     } else {
@@ -452,25 +373,14 @@ fun YamrajColorPickerDialog(
                             valueLabel = "${(alpha * 100).toInt()}%"
                         )
                         Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = "Use translucent alpha for glass cards and borders, never for root background.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color(config.textSecondary)
-                        )
+                        Text("Use translucent alpha for glass cards and borders, never for root background.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                     }
                 }
                 4 -> {
                     if (recentColors.isEmpty()) {
-                        Text(
-                            text = "No recent colors yet.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color(config.textSecondary)
-                        )
+                        Text("No recent colors yet.", style = MaterialTheme.typography.bodyMedium, color = Color(config.textSecondary))
                     } else {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             recentColors.forEach { rc ->
                                 Box(
                                     modifier = Modifier
@@ -490,16 +400,8 @@ fun YamrajColorPickerDialog(
             }
 
             Spacer(Modifier.height(20.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                YamrajPrimaryButton(
-                    text = "Cancel",
-                    onClick = onDismiss,
-                    outlined = true,
-                    modifier = Modifier.weight(1f)
-                )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                YamrajPrimaryButton("Cancel", onDismiss, outlined = true, modifier = Modifier.weight(1f))
                 YamrajPrimaryButton(
                     text = "Apply Color",
                     onClick = { onApply(if (lockOpaque) ThemeConfig.enforceOpaque(currentArgb) else currentArgb) },

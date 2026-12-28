@@ -21,6 +21,7 @@ import javax.crypto.SecretKey
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
+import kotlin.math.ln
 
 data class EncryptedPayload(
     val ciphertextB64: String,
@@ -37,6 +38,47 @@ enum class BiometricStatus(val label: String, val canPrompt: Boolean) {
     DEVICE_CREDENTIAL_ONLY("Device PIN / Pattern ready", true),
     API_LEGACY("Use in-app Vault PIN (Android 8)", false),
     NOT_SET_UP("No screen lock configured", false)
+}
+
+object PasswordGenerator {
+    private const val LOWER = "abcdefghijkmnopqrstuvwxyz"
+    private const val UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ"
+    private const val DIGITS = "23456789"
+    private const val SYMBOLS = "!@#\$%^&*()-_=+?"
+    private val rng = SecureRandom()
+
+    fun generate(
+        length: Int = 18,
+        includeUpper: Boolean = true,
+        includeDigits: Boolean = true,
+        includeSymbols: Boolean = true
+    ): String {
+        val safeLen = length.coerceIn(8, 32)
+        val pool = buildString {
+            append(LOWER)
+            if (includeUpper) append(UPPER)
+            if (includeDigits) append(DIGITS)
+            if (includeSymbols) append(SYMBOLS)
+        }
+        val chars = CharArray(safeLen)
+        for (i in 0 until safeLen) {
+            chars[i] = pool[rng.nextInt(pool.length)]
+        }
+        return String(chars)
+    }
+
+    fun entropyBits(
+        length: Int,
+        includeUpper: Boolean,
+        includeDigits: Boolean,
+        includeSymbols: Boolean
+    ): Int {
+        var alphabet = LOWER.length
+        if (includeUpper) alphabet += UPPER.length
+        if (includeDigits) alphabet += DIGITS.length
+        if (includeSymbols) alphabet += SYMBOLS.length
+        return (length * (ln(alphabet.toDouble()) / ln(2.0))).toInt()
+    }
 }
 
 object VaultCrypto {
@@ -123,8 +165,6 @@ object VaultCrypto {
         }
     }
 
-    // --------------------- IN-APP VAULT PIN (PBKDF2) ----------------------
-
     fun hasVaultPin(context: Context): Boolean {
         val prefs = context.getSharedPreferences(PREFS_PIN, Context.MODE_PRIVATE)
         return !prefs.getString(KEY_PIN_HASH, null).isNullOrBlank() &&
@@ -180,8 +220,6 @@ object VaultCrypto {
         val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
         return factory.generateSecret(spec).encoded
     }
-
-    // ------------------- NATIVE BIOMETRIC PROMPT (API 28+) ----------------
 
     fun checkBiometricStatus(context: Context): BiometricStatus {
         val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
@@ -264,9 +302,7 @@ object VaultCrypto {
                     }
                 }
 
-                override fun onAuthenticationFailed() {
-                    // System prompt stays open for retry
-                }
+                override fun onAuthenticationFailed() = Unit
             }
 
             builder.build().authenticate(cancelSignal, context.mainExecutor, callback)

@@ -14,9 +14,10 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 data class BundledFontStatus(
-    val hasBundledInter: Boolean,
+    val hasBundledPrimary: Boolean,
     val hasBundledMono: Boolean,
-    val interCount: Int
+    val primaryCount: Int,
+    val primaryLabel: String
 )
 
 data class ImportedFontItem(
@@ -28,18 +29,32 @@ data class ImportedFontItem(
 object FontManager {
     private val familyCache = ConcurrentHashMap<String, FontFamily>()
 
+    private val nunitoNames = listOf(
+        "nunito_regular" to FontWeight.Normal,
+        "nunito_medium" to FontWeight.Medium,
+        "nunito_semibold" to FontWeight.SemiBold,
+        "nunito_bold" to FontWeight.Bold
+    )
+
+    private val interNames = listOf(
+        "inter_regular" to FontWeight.Normal,
+        "inter_medium" to FontWeight.Medium,
+        "inter_semibold" to FontWeight.SemiBold,
+        "inter_bold" to FontWeight.Bold
+    )
+
     @SuppressLint("DiscouragedApi")
     fun checkBundledStatus(context: Context): BundledFontStatus {
         val pkg = context.packageName
         val res = context.resources
-        val names = listOf("inter_regular", "inter_medium", "inter_semibold", "inter_bold")
-        val found = names.count { res.getIdentifier(it, "font", pkg) != 0 }
+        val nunitoCount = nunitoNames.count { res.getIdentifier(it.first, "font", pkg) != 0 }
+        val interCount = interNames.count { res.getIdentifier(it.first, "font", pkg) != 0 }
         val monoFound = res.getIdentifier("jetbrains_mono_regular", "font", pkg) != 0
-        return BundledFontStatus(
-            hasBundledInter = found > 0,
-            hasBundledMono = monoFound,
-            interCount = found
-        )
+        return when {
+            nunitoCount > 0 -> BundledFontStatus(true, monoFound, nunitoCount, "Nunito ($nunitoCount/4)")
+            interCount > 0 -> BundledFontStatus(true, monoFound, interCount, "Bundled ($interCount/4)")
+            else -> BundledFontStatus(false, monoFound, 0, "Not Bundled")
+        }
     }
 
     fun listImportedFonts(context: Context): List<ImportedFontItem> {
@@ -68,7 +83,6 @@ object FontManager {
         familyCache.clear()
     }
 
-    @SuppressLint("DiscouragedApi")
     fun resolveFamily(context: Context, config: ThemeConfig): FontFamily {
         val cacheKey = "${config.fontSource.name}|${config.importedFontPath}"
         familyCache[cacheKey]?.let { return it }
@@ -76,7 +90,7 @@ object FontManager {
         val family = when (config.fontSource) {
             FontSourceType.SYSTEM_SANS -> FontFamily.SansSerif
             FontSourceType.SYSTEM_MONO -> FontFamily.Monospace
-            FontSourceType.BUNDLED_INTER -> loadBundledInter(context) ?: FontFamily.SansSerif
+            FontSourceType.BUNDLED_INTER -> loadBundledPrimary(context) ?: FontFamily.SansSerif
             FontSourceType.BUNDLED_MONO -> loadBundledMono(context) ?: FontFamily.Monospace
             FontSourceType.IMPORTED -> loadImportedFont(config.importedFontPath) ?: FontFamily.SansSerif
         }
@@ -85,20 +99,20 @@ object FontManager {
     }
 
     @SuppressLint("DiscouragedApi")
-    private fun loadBundledInter(context: Context): FontFamily? {
+    private fun loadBundledPrimary(context: Context): FontFamily? {
         val res = context.resources
         val pkg = context.packageName
-        val weights = listOf(
-            "inter_regular" to FontWeight.Normal,
-            "inter_medium" to FontWeight.Medium,
-            "inter_semibold" to FontWeight.SemiBold,
-            "inter_bold" to FontWeight.Bold
-        )
-        val fonts = weights.mapNotNull { (resName, w) ->
+        val nunitoFonts = nunitoNames.mapNotNull { (resName, w) ->
             val id = res.getIdentifier(resName, "font", pkg)
             if (id != 0) Font(resId = id, weight = w) else null
         }
-        return if (fonts.isNotEmpty()) FontFamily(fonts) else null
+        if (nunitoFonts.isNotEmpty()) return FontFamily(nunitoFonts)
+
+        val interFonts = interNames.mapNotNull { (resName, w) ->
+            val id = res.getIdentifier(resName, "font", pkg)
+            if (id != 0) Font(resId = id, weight = w) else null
+        }
+        return if (interFonts.isNotEmpty()) FontFamily(interFonts) else null
     }
 
     @SuppressLint("DiscouragedApi")

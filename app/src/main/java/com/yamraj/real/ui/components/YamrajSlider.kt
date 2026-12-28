@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.yamraj.real.core.design.HapticKind
 import com.yamraj.real.core.design.LocalYamrajConfig
 import com.yamraj.real.core.design.LocalYamrajController
+import com.yamraj.real.core.design.SoundEvent
 import kotlin.math.roundToInt
 
 @Composable
@@ -55,7 +56,6 @@ fun YamrajSlider(
     val accent = accentColor ?: Color(config.accentColor)
     val trackBg = if (config.isDark) Color.White.copy(alpha = 0.13f) else Color.Black.copy(alpha = 0.10f)
 
-    // Always capture freshest callbacks/ranges inside pointerInput gestures (prevents stale closures!)
     val currentOnValueChange by rememberUpdatedState(onValueChange)
     val currentOnFinished by rememberUpdatedState(onValueChangeFinished)
     val currentRange by rememberUpdatedState(valueRange)
@@ -86,15 +86,12 @@ fun YamrajSlider(
         val st = currentSteps
         val localSpan = (range.endInclusive - range.start).coerceAtLeast(0.0001f)
         val rawFrac = (x / widthPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
-        val snapped = if (st > 0) {
-            (rawFrac * st).roundToInt() / st.toFloat()
-        } else {
-            rawFrac
-        }
+        val snapped = if (st > 0) (rawFrac * st).roundToInt() / st.toFloat() else rawFrac
         val bucket = if (st > 0) (snapped * st).roundToInt() else (snapped * 24f).roundToInt()
-        if (currentScrollHaptics && bucket != lastBucket) {
+        if (bucket != lastBucket) {
             lastBucket = bucket
-            currentCtrl.haptic(HapticKind.SLIDER_TICK)
+            if (currentScrollHaptics) currentCtrl.haptic(HapticKind.SLIDER_TICK)
+            currentCtrl.sound(SoundEvent.SLIDER)
         }
         return range.start + snapped * localSpan
     }
@@ -146,9 +143,7 @@ fun YamrajSlider(
                             dragging = false
                             currentOnFinished?.invoke()
                         },
-                        onDragCancel = {
-                            dragging = false
-                        },
+                        onDragCancel = { dragging = false },
                         onHorizontalDrag = { change, _ ->
                             change.consume()
                             currentOnValueChange(mapOffsetToValue(change.position.x))
@@ -173,9 +168,7 @@ fun YamrajSlider(
             val activeW = (cx - pad).coerceAtLeast(0f)
             if (activeW > 1f) {
                 drawRoundRect(
-                    brush = Brush.horizontalGradient(
-                        listOf(accent.copy(alpha = 0.78f), accent)
-                    ),
+                    brush = Brush.horizontalGradient(listOf(accent.copy(alpha = 0.78f), accent)),
                     topLeft = Offset(pad, cy - th / 2f),
                     size = Size(activeW, th),
                     cornerRadius = CornerRadius(th / 2f, th / 2f)
@@ -201,16 +194,8 @@ fun YamrajSlider(
                 )
             }
 
-            drawCircle(
-                color = Color.White,
-                radius = tr,
-                center = Offset(cx, cy)
-            )
-            drawCircle(
-                color = accent,
-                radius = tr * 0.42f,
-                center = Offset(cx, cy)
-            )
+            drawCircle(color = Color.White, radius = tr, center = Offset(cx, cy))
+            drawCircle(color = accent, radius = tr * 0.42f, center = Offset(cx, cy))
         }
     }
 }

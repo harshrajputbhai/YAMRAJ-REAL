@@ -6,6 +6,10 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.IntentFilter
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.net.ConnectivityManager
@@ -41,7 +45,6 @@ class TorchController(context: Context) {
         val cm = cameraManager ?: return@lazy null
         runCatching {
             val ids = cm.cameraIdList
-            // Prefer back-facing camera with flash
             ids.firstOrNull { id ->
                 val chars = cm.getCameraCharacteristics(id)
                 val hasFlash = chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
@@ -265,6 +268,34 @@ object NetworkMonitor {
         if (cb == null) return
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         runCatching { cm?.unregisterNetworkCallback(cb) }
+    }
+}
+
+object GyroTiltMonitor {
+    fun register(context: Context, onTilt: (pitchNorm: Float, rollNorm: Float) -> Unit): SensorEventListener? {
+        val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return null
+        val sensor = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return null
+        var smoothX = 0f
+        var smoothY = 0f
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                val nx = (event.values[0] / 9.8f).coerceIn(-1f, 1f)
+                val ny = ((event.values[1] - 4.8f) / 9.8f).coerceIn(-1f, 1f)
+                smoothX += (nx - smoothX) * 0.14f
+                smoothY += (ny - smoothY) * 0.14f
+                onTilt(smoothY, -smoothX)
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        runCatching { sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI) }
+        return listener
+    }
+
+    fun unregister(context: Context, listener: SensorEventListener?) {
+        if (listener == null) return
+        val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        runCatching { sm?.unregisterListener(listener) }
     }
 }
 

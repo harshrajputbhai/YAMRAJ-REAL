@@ -180,9 +180,15 @@ object YamrajIcons {
         }
     }
 
-    val ChevronRight: ImageVector by lazy {
-        strokeIcon("ChevronRight") {
-            strokePath("M 9.5 6 L 15.5 12 L 9.5 18")
+    val ArrowUp: ImageVector by lazy {
+        strokeIcon("ArrowUp") {
+            strokePath("M 6 15 L 12 9 L 18 15")
+        }
+    }
+
+    val ArrowDown: ImageVector by lazy {
+        strokeIcon("ArrowDown") {
+            strokePath("M 6 9 L 12 15 L 18 9")
         }
     }
 
@@ -253,17 +259,18 @@ object YamrajIcons {
         }
     }
 
-    val Refresh: ImageVector by lazy {
-        strokeIcon("Refresh") {
-            strokePath("M 19.5 12 C 19.5 16.1 16.1 19.5 12 19.5 C 7.9 19.5 4.5 16.1 4.5 12 C 4.5 7.9 7.9 4.5 12 4.5 C 14.8 4.5 17.2 6 18.5 8.3")
-            strokePath("M 19 4.5 L 18.7 8.5 L 14.7 8.2")
-        }
-    }
-
     val Eye: ImageVector by lazy {
         strokeIcon("Eye") {
             strokePath("M 2.5 12 C 5.2 7.2 8.5 5 12 5 C 15.5 5 18.8 7.2 21.5 12 C 18.8 16.8 15.5 19 12 19 C 8.5 19 5.2 16.8 2.5 12 Z")
             strokePath("M 12 9.2 C 13.5 9.2 14.8 10.5 14.8 12 C 14.8 13.5 13.5 14.8 12 14.8 C 10.5 14.8 9.2 13.5 9.2 12 C 9.2 10.5 10.5 9.2 12 9.2 Z")
+        }
+    }
+
+    val EyeOff: ImageVector by lazy {
+        strokeIcon("EyeOff") {
+            strokePath("M 3 3 L 21 21")
+            strokePath("M 10 5.4 C 10.7 5.2 11.3 5 12 5 C 15.5 5 18.8 7.2 21.5 12 C 20.5 13.8 19.2 15.4 17.8 16.6")
+            strokePath("M 14.5 18.4 C 13.7 18.8 12.8 19 12 19 C 8.5 19 5.2 16.8 2.5 12 C 3.8 9.6 5.4 7.7 7.2 6.5")
         }
     }
 
@@ -272,15 +279,6 @@ object YamrajIcons {
             strokePath("M 12 3.8 L 20.5 19 L 3.5 19 Z")
             strokePath("M 12 9.5 L 12 13.5")
             strokePath("M 12 16.2 L 12 16.4", width = 2.4f)
-        }
-    }
-
-    val Palette: ImageVector by lazy {
-        strokeIcon("Palette") {
-            strokePath("M 12 3.5 C 16.7 3.5 20.5 7 20.5 11.2 C 20.5 13.8 18.5 15.2 16.2 15.2 L 14.5 15.2 C 13.3 15.2 12.6 16.2 13 17.4 C 13.5 18.9 12.4 20.5 10.8 20.5 C 6.6 20.5 3.5 16.7 3.5 12 C 3.5 7.2 7.3 3.5 12 3.5 Z")
-            strokePath("M 8.2 10 L 8.2 10.1", width = 2.4f)
-            strokePath("M 11.8 7.6 L 11.8 7.7", width = 2.4f)
-            strokePath("M 15.5 9.6 L 15.5 9.7", width = 2.4f)
         }
     }
 
@@ -312,6 +310,56 @@ object YamrajIcons {
             strokePath("M 5.5 4 L 16.5 4 L 20 7.5 L 20 18.5 Q 20 19.5 19 19.5 L 5.5 19.5 Q 4.5 19.5 4.5 18.5 L 4.5 5 Q 4.5 4 5.5 4 Z")
             strokePath("M 8 4 L 8 9 L 15 9 L 15 4")
             strokePath("M 8 19.5 L 8 13.5 L 16 13.5 L 16 19.5")
+        }
+    }
+
+    val Volume: ImageVector by lazy {
+        strokeIcon("Volume") {
+            strokePath("M 4 9.5 L 8 9.5 L 12.5 5.5 L 12.5 18.5 L 8 14.5 L 4 14.5 Z")
+            strokePath("M 15.8 8.8 C 17.2 10.2 17.2 13.8 15.8 15.2")
+            strokePath("M 18.6 6.2 C 21.4 9 21.4 15 18.6 17.8")
+        }
+    }
+
+    val Sparkle: ImageVector by lazy {
+        strokeIcon("Sparkle") {
+            strokePath("M 12 3 L 14.2 9.4 L 20.5 12 L 14.2 14.6 L 12 21 L 9.8 14.6 L 3.5 12 L 9.8 9.4 Z")
+        }
+    }
+
+    val Layers: ImageVector by lazy {
+        strokeIcon("Layers") {
+            strokePath("M 12 3.5 L 21 8.2 L 12 12.9 L 3 8.2 Z")
+            strokePath("M 3 12.5 L 12 17.2 L 21 12.5")
+            strokePath("M 3 16.5 L 12 21.2 L 21 16.5")
+        }
+    }
+
+    val Archive: ImageVector by lazy {
+        strokeIcon("Archive") {
+            strokePath("M 3.5 4.5 L 20.5 4.5 L 20.5 8.5 L 3.5 8.5 Z")
+            strokePath("M 5 8.5 L 5 19 Q 5 20 6 20 L 18 20 Q 19 20 19 19 L 19 8.5")
+            strokePath("M 9.5 13 L 14.5 13")
+        }
+    }
+
+    val Refresh: ImageVector by lazy {
+        strokeIcon("Refresh") {
+            strokePath("M 19.5 12 C 19.5 16.1 16.1 19.5 12 19.5 C 7.9 19.5 4.5 16.1 4.5 12 C 4.5 7.9 7.9 4.5 12 4.5 C 14.8 4.5 17.2 6 18.5 8.3")
+            strokePath("M 19 4.5 L 18.7 8.5 L 14.7 8.2")
+        }
+    }
+
+    val Play: ImageVector by lazy {
+        strokeIcon("Play") {
+            strokePath("M 7 5 L 19 12 L 7 19 Z")
+        }
+    }
+
+    val Pause: ImageVector by lazy {
+        strokeIcon("Pause") {
+            strokePath("M 8 5 L 8 19", width = 2.6f)
+            strokePath("M 16 5 L 16 19", width = 2.6f)
         }
     }
 }

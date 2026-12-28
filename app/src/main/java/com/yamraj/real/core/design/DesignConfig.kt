@@ -11,7 +11,7 @@ import kotlin.math.pow
 enum class SurfaceMode(val label: String, val subtitle: String) {
     OLED_SOLID("OLED", "Pure black matte"),
     SOFT_GLASS("Soft Glass", "Tinted + specular rim"),
-    FROSTED_GLASS("Frosted", "Deep glass sheen"),
+    FROSTED_GLASS("Frosted", "Deep liquid sheen"),
     OUTLINE_ONLY("Wire", "Hairline minimal"),
     MATERIAL_3("Material 3", "Tonal elevation")
 }
@@ -21,6 +21,28 @@ enum class BgMode(val label: String) {
     GRADIENT_LINEAR("Linear"),
     GRADIENT_RADIAL("Radial"),
     WALLPAPER("Wallpaper")
+}
+
+enum class GpuTier(val label: String, val subtitle: String) {
+    LITE("Lite", "Battery saver (M35 5G)"),
+    BALANCED("Balanced", "Mesh blur + soft sheen"),
+    ULTRA("Ultra", "Full AGSL shaders (S26 Ultra)")
+}
+
+enum class ClickSoundStyle(val label: String) {
+    CRISP("Crisp"),
+    SOFT("Soft"),
+    MECHANICAL("Mech"),
+    GLASS("Glass")
+}
+
+enum class HeroAnimPreset(val label: String) {
+    NONE("Off"),
+    LIQUID_ORB("Liquid Orb"),
+    PULSE_RADAR("Radar"),
+    NEURAL_GRID("Neural"),
+    ORBIT_RING("Orbit"),
+    WAVEFORM("Wave")
 }
 
 enum class MotionPreset(
@@ -48,7 +70,7 @@ enum class HapticStrength(val label: String, val scale: Float) {
 enum class FontSourceType(val label: String) {
     SYSTEM_SANS("System Sans"),
     SYSTEM_MONO("Mono"),
-    BUNDLED_INTER("Bundled Inter"),
+    BUNDLED_INTER("Bundled"),
     BUNDLED_MONO("Bundled Mono"),
     IMPORTED("Imported")
 }
@@ -58,6 +80,145 @@ enum class HeaderWeightOption(val label: String, val weightValue: Int) {
     MEDIUM("Medium", 500),
     SEMIBOLD("SemiBold", 600),
     BOLD("Bold", 700)
+}
+
+data class GlassConfig(
+    val gpuTier: GpuTier = GpuTier.BALANCED,
+    val backdropBlurDp: Float = 18f,
+    val agslShaderEnabled: Boolean = true,
+    val shaderIntensity: Float = 0.28f,
+    val shaderSpeed: Float = 0.75f,
+    val iridescence: Float = 0.35f,
+    val grainOpacity: Float = 0.035f,
+    val cardEdgeShimmer: Boolean = true
+) {
+    fun sanitized(): GlassConfig = copy(
+        backdropBlurDp = backdropBlurDp.coerceIn(0f, 42f),
+        shaderIntensity = shaderIntensity.coerceIn(0f, 0.85f),
+        shaderSpeed = shaderSpeed.coerceIn(0.1f, 2.2f),
+        iridescence = iridescence.coerceIn(0f, 1f),
+        grainOpacity = grainOpacity.coerceIn(0f, 0.14f)
+    )
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("gpuTier", gpuTier.name)
+        put("backdropBlurDp", backdropBlurDp.toDouble())
+        put("agslShaderEnabled", agslShaderEnabled)
+        put("shaderIntensity", shaderIntensity.toDouble())
+        put("shaderSpeed", shaderSpeed.toDouble())
+        put("iridescence", iridescence.toDouble())
+        put("grainOpacity", grainOpacity.toDouble())
+        put("cardEdgeShimmer", cardEdgeShimmer)
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject?): GlassConfig {
+            if (obj == null) return GlassConfig()
+            val tier = runCatching {
+                GpuTier.valueOf(obj.optString("gpuTier", GpuTier.BALANCED.name))
+            }.getOrDefault(GpuTier.BALANCED)
+            return GlassConfig(
+                gpuTier = tier,
+                backdropBlurDp = obj.optDouble("backdropBlurDp", 18.0).toFloat(),
+                agslShaderEnabled = obj.optBoolean("agslShaderEnabled", true),
+                shaderIntensity = obj.optDouble("shaderIntensity", 0.28).toFloat(),
+                shaderSpeed = obj.optDouble("shaderSpeed", 0.75).toFloat(),
+                iridescence = obj.optDouble("iridescence", 0.35).toFloat(),
+                grainOpacity = obj.optDouble("grainOpacity", 0.035).toFloat(),
+                cardEdgeShimmer = obj.optBoolean("cardEdgeShimmer", true)
+            ).sanitized()
+        }
+    }
+}
+
+data class SoundConfig(
+    val enabled: Boolean = true,
+    val masterVolume: Float = 0.42f,
+    val respectRingerMode: Boolean = true,
+    val clickStyle: ClickSoundStyle = ClickSoundStyle.CRISP,
+    val playOnDock: Boolean = true,
+    val playOnButtons: Boolean = true,
+    val playOnSliderTick: Boolean = false,
+    val playOnVault: Boolean = true,
+    val customClickPath: String = "",
+    val customClickName: String = ""
+) {
+    fun sanitized(): SoundConfig = copy(
+        masterVolume = masterVolume.coerceIn(0f, 1f)
+    )
+
+    fun toJson(includeLocalPaths: Boolean = true): JSONObject = JSONObject().apply {
+        put("enabled", enabled)
+        put("masterVolume", masterVolume.toDouble())
+        put("respectRingerMode", respectRingerMode)
+        put("clickStyle", clickStyle.name)
+        put("playOnDock", playOnDock)
+        put("playOnButtons", playOnButtons)
+        put("playOnSliderTick", playOnSliderTick)
+        put("playOnVault", playOnVault)
+        put("customClickPath", if (includeLocalPaths) customClickPath else "")
+        put("customClickName", if (includeLocalPaths) customClickName else "")
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject?): SoundConfig {
+            if (obj == null) return SoundConfig()
+            val style = runCatching {
+                ClickSoundStyle.valueOf(obj.optString("clickStyle", ClickSoundStyle.CRISP.name))
+            }.getOrDefault(ClickSoundStyle.CRISP)
+            return SoundConfig(
+                enabled = obj.optBoolean("enabled", true),
+                masterVolume = obj.optDouble("masterVolume", 0.42).toFloat(),
+                respectRingerMode = obj.optBoolean("respectRingerMode", true),
+                clickStyle = style,
+                playOnDock = obj.optBoolean("playOnDock", true),
+                playOnButtons = obj.optBoolean("playOnButtons", true),
+                playOnSliderTick = obj.optBoolean("playOnSliderTick", false),
+                playOnVault = obj.optBoolean("playOnVault", true),
+                customClickPath = obj.optString("customClickPath", ""),
+                customClickName = obj.optString("customClickName", "")
+            ).sanitized()
+        }
+    }
+}
+
+data class AnimConfig(
+    val heroPreset: HeroAnimPreset = HeroAnimPreset.LIQUID_ORB,
+    val speed: Float = 1.0f,
+    val paused: Boolean = false,
+    val staggerEntrance: Boolean = true,
+    val gyroParallax: Boolean = true,
+    val activeAssetId: Long = -1L
+) {
+    fun sanitized(): AnimConfig = copy(
+        speed = speed.coerceIn(0.25f, 2.5f)
+    )
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("heroPreset", heroPreset.name)
+        put("speed", speed.toDouble())
+        put("paused", paused)
+        put("staggerEntrance", staggerEntrance)
+        put("gyroParallax", gyroParallax)
+        put("activeAssetId", activeAssetId)
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject?): AnimConfig {
+            if (obj == null) return AnimConfig()
+            val preset = runCatching {
+                HeroAnimPreset.valueOf(obj.optString("heroPreset", HeroAnimPreset.LIQUID_ORB.name))
+            }.getOrDefault(HeroAnimPreset.LIQUID_ORB)
+            return AnimConfig(
+                heroPreset = preset,
+                speed = obj.optDouble("speed", 1.0).toFloat(),
+                paused = obj.optBoolean("paused", false),
+                staggerEntrance = obj.optBoolean("staggerEntrance", true),
+                gyroParallax = obj.optBoolean("gyroParallax", true),
+                activeAssetId = obj.optLong("activeAssetId", -1L)
+            ).sanitized()
+        }
+    }
 }
 
 data class MotionConfig(
@@ -132,16 +293,26 @@ data class LayoutConfig(
     val borderWidthDp: Float = 1.0f,
     val dockBottomOffsetDp: Float = 10f,
     val showTileLabels: Boolean = true,
-    val compactHeader: Boolean = false
+    val compactHeader: Boolean = false,
+    val moduleOrder: List<String> = DEFAULT_MODULE_ORDER,
+    val hiddenModules: List<String> = emptyList()
 ) {
-    fun sanitized(): LayoutConfig = copy(
-        gridColumns = gridColumns.coerceIn(3, 5),
-        tileGapDp = tileGapDp.coerceIn(6f, 22f),
-        cardPaddingDp = cardPaddingDp.coerceIn(10f, 24f),
-        iconSizeDp = iconSizeDp.coerceIn(18f, 34f),
-        borderWidthDp = borderWidthDp.coerceIn(0.5f, 2.5f),
-        dockBottomOffsetDp = dockBottomOffsetDp.coerceIn(2f, 28f)
-    )
+    fun sanitized(): LayoutConfig {
+        val valid = DEFAULT_MODULE_ORDER.toSet()
+        val ordered = moduleOrder.filter { it in valid }.distinct().toMutableList()
+        DEFAULT_MODULE_ORDER.forEach { if (it !in ordered) ordered.add(it) }
+        val hidden = hiddenModules.filter { it in valid && it != "STUDIO" }.distinct()
+        return copy(
+            gridColumns = gridColumns.coerceIn(3, 5),
+            tileGapDp = tileGapDp.coerceIn(6f, 22f),
+            cardPaddingDp = cardPaddingDp.coerceIn(10f, 24f),
+            iconSizeDp = iconSizeDp.coerceIn(18f, 34f),
+            borderWidthDp = borderWidthDp.coerceIn(0.5f, 2.5f),
+            dockBottomOffsetDp = dockBottomOffsetDp.coerceIn(2f, 28f),
+            moduleOrder = ordered,
+            hiddenModules = hidden
+        )
+    }
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("proModeEnabled", proModeEnabled)
@@ -153,11 +324,25 @@ data class LayoutConfig(
         put("dockBottomOffsetDp", dockBottomOffsetDp.toDouble())
         put("showTileLabels", showTileLabels)
         put("compactHeader", compactHeader)
+        put("moduleOrder", JSONArray().apply { moduleOrder.forEach { put(it) } })
+        put("hiddenModules", JSONArray().apply { hiddenModules.forEach { put(it) } })
     }
 
     companion object {
+        val DEFAULT_MODULE_ORDER = listOf(
+            "NOTES", "VAULT", "TORCH", "BATTERY", "NETWORK", "TOOLS", "STUDIO", "LABS"
+        )
+
         fun fromJson(obj: JSONObject?): LayoutConfig {
             if (obj == null) return LayoutConfig()
+            val ordArr = obj.optJSONArray("moduleOrder")
+            val order = if (ordArr != null && ordArr.length() > 0) {
+                buildList { for (i in 0 until ordArr.length()) add(ordArr.optString(i)) }
+            } else DEFAULT_MODULE_ORDER
+            val hidArr = obj.optJSONArray("hiddenModules")
+            val hidden = if (hidArr != null) {
+                buildList { for (i in 0 until hidArr.length()) add(hidArr.optString(i)) }
+            } else emptyList()
             return LayoutConfig(
                 proModeEnabled = obj.optBoolean("proModeEnabled", false),
                 gridColumns = obj.optInt("gridColumns", 4),
@@ -167,7 +352,9 @@ data class LayoutConfig(
                 borderWidthDp = obj.optDouble("borderWidthDp", 1.0).toFloat(),
                 dockBottomOffsetDp = obj.optDouble("dockBottomOffsetDp", 10.0).toFloat(),
                 showTileLabels = obj.optBoolean("showTileLabels", true),
-                compactHeader = obj.optBoolean("compactHeader", false)
+                compactHeader = obj.optBoolean("compactHeader", false),
+                moduleOrder = order,
+                hiddenModules = hidden
             ).sanitized()
         }
     }
@@ -212,13 +399,15 @@ data class ThemeConfig(
     val letterSpacingSp: Float = 0.1f,
     val lineHeightMultiplier: Float = 1.32f,
     val headerWeight: HeaderWeightOption = HeaderWeightOption.SEMIBOLD,
+    val glass: GlassConfig = GlassConfig(),
+    val sound: SoundConfig = SoundConfig(),
+    val anim: AnimConfig = AnimConfig(),
     val layout: LayoutConfig = LayoutConfig(),
     val motion: MotionConfig = MotionConfig(),
     val recentColors: List<Int> = DEFAULT_RECENT_COLORS
 ) {
     /**
-     * Prevents transparent root backgrounds (such as #82FFFFFF) from causing hazy washes.
-     * Wallpaper dim and card translucency stay safely decoupled from root background alpha.
+     * Root background alpha stays strictly locked opaque (0xFF) so screens never wash out.
      */
     fun sanitized(): ThemeConfig = copy(
         schemaVersion = CURRENT_SCHEMA_VERSION,
@@ -236,6 +425,9 @@ data class ThemeConfig(
         appFontScale = appFontScale.coerceIn(0.78f, 1.38f),
         letterSpacingSp = letterSpacingSp.coerceIn(-0.4f, 2.0f),
         lineHeightMultiplier = lineHeightMultiplier.coerceIn(1.10f, 1.75f),
+        glass = glass.sanitized(),
+        sound = sound.sanitized(),
+        anim = anim.sanitized(),
         layout = layout.sanitized(),
         motion = motion.sanitized(),
         recentColors = recentColors.distinct().take(12)
@@ -286,13 +478,16 @@ data class ThemeConfig(
         put("letterSpacingSp", letterSpacingSp.toDouble())
         put("lineHeightMultiplier", lineHeightMultiplier.toDouble())
         put("headerWeight", headerWeight.name)
+        put("glass", glass.toJson())
+        put("sound", sound.toJson(includeLocalPaths))
+        put("anim", anim.toJson())
         put("layout", layout.toJson())
         put("motion", motion.toJson())
         put("recentColors", JSONArray().apply { recentColors.forEach { put(it) } })
     }
 
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 4
+        const val CURRENT_SCHEMA_VERSION = 5
 
         val DEFAULT_RECENT_COLORS = listOf(
             0xFF22C55E.toInt(),
@@ -330,7 +525,6 @@ data class ThemeConfig(
                 }
             } else fallback.recentColors
 
-            // Legacy schema migration: Phase 2/3 single globalRadiusDp support
             val legacyRadius = if (obj.has("globalRadiusDp")) {
                 obj.optDouble("globalRadiusDp", fallback.cardRadiusDp.toDouble()).toFloat()
             } else null
@@ -374,6 +568,9 @@ data class ThemeConfig(
                 letterSpacingSp = obj.optDouble("letterSpacingSp", fallback.letterSpacingSp.toDouble()).toFloat(),
                 lineHeightMultiplier = obj.optDouble("lineHeightMultiplier", fallback.lineHeightMultiplier.toDouble()).toFloat(),
                 headerWeight = hWeight,
+                glass = GlassConfig.fromJson(obj.optJSONObject("glass")),
+                sound = SoundConfig.fromJson(obj.optJSONObject("sound")),
+                anim = AnimConfig.fromJson(obj.optJSONObject("anim")),
                 layout = LayoutConfig.fromJson(obj.optJSONObject("layout")),
                 motion = MotionConfig.fromJson(obj.optJSONObject("motion")),
                 recentColors = recents
@@ -407,7 +604,48 @@ object YamrajPresets {
         cardRadiusDp = 22f,
         dockRadiusDp = 30f,
         buttonRadiusDp = 16f,
-        useIosControls = true
+        useIosControls = true,
+        glass = GlassConfig(gpuTier = GpuTier.BALANCED, backdropBlurDp = 16f, shaderIntensity = 0.24f),
+        anim = AnimConfig(heroPreset = HeroAnimPreset.PULSE_RADAR)
+    )
+
+    val LiquidAurora = ThemeConfig(
+        id = "liquid_aurora",
+        name = "Liquid Aurora",
+        isDark = true,
+        surfaceMode = SurfaceMode.FROSTED_GLASS,
+        bgMode = BgMode.GRADIENT_RADIAL,
+        bgColor = 0xFF050712.toInt(),
+        bgGradientEnd = 0xFF121A3A.toInt(),
+        bgGradientAngle = 135f,
+        surfaceColor = 0xA6151C32.toInt(),
+        surfaceElevated = 0xC4202946.toInt(),
+        accentColor = 0xFF38BDF8.toInt(),
+        accentSecondary = 0xFFA855F7.toInt(),
+        glowColor = 0xFF0EA5E9.toInt(),
+        glowIntensity = 0.42f,
+        rimOpacity = 0.48f,
+        borderColor = 0x4DBAE6FD.toInt(),
+        textPrimary = 0xFFF8FAFC.toInt(),
+        textSecondary = 0xFFCBD5E1.toInt(),
+        textMuted = 0xFF94A3B8.toInt(),
+        tileRadiusDp = 24f,
+        cardRadiusDp = 26f,
+        dockRadiusDp = 34f,
+        buttonRadiusDp = 20f,
+        useIosControls = true,
+        glass = GlassConfig(
+            gpuTier = GpuTier.ULTRA,
+            backdropBlurDp = 26f,
+            agslShaderEnabled = true,
+            shaderIntensity = 0.44f,
+            shaderSpeed = 0.90f,
+            iridescence = 0.65f,
+            grainOpacity = 0.045f,
+            cardEdgeShimmer = true
+        ),
+        sound = SoundConfig(clickStyle = ClickSoundStyle.GLASS),
+        anim = AnimConfig(heroPreset = HeroAnimPreset.LIQUID_ORB)
     )
 
     val OledBlue = ThemeConfig(
@@ -433,7 +671,9 @@ object YamrajPresets {
         cardRadiusDp = 20f,
         dockRadiusDp = 28f,
         buttonRadiusDp = 14f,
-        useIosControls = true
+        useIosControls = true,
+        glass = GlassConfig(gpuTier = GpuTier.LITE, backdropBlurDp = 0f, agslShaderEnabled = false, grainOpacity = 0f),
+        anim = AnimConfig(heroPreset = HeroAnimPreset.NEURAL_GRID)
     )
 
     val IosMidnight = ThemeConfig(
@@ -451,7 +691,7 @@ object YamrajPresets {
         accentSecondary = 0xFF5E5CE6.toInt(),
         glowColor = 0xFF0A84FF.toInt(),
         glowIntensity = 0.22f,
-        rimOpacity = 0.26f,
+        rimOpacity = 0.28f,
         borderColor = 0x26FFFFFF,
         textPrimary = 0xFFFFFFFF.toInt(),
         textSecondary = 0xFFB0B8C9.toInt(),
@@ -461,7 +701,9 @@ object YamrajPresets {
         dockRadiusDp = 34f,
         buttonRadiusDp = 18f,
         useIosControls = true,
-        motion = MotionConfig(preset = MotionPreset.IOS_FLUID)
+        sound = SoundConfig(clickStyle = ClickSoundStyle.SOFT),
+        motion = MotionConfig(preset = MotionPreset.IOS_FLUID),
+        anim = AnimConfig(heroPreset = HeroAnimPreset.ORBIT_RING)
     )
 
     val FrostedGlass = ThemeConfig(
@@ -487,7 +729,8 @@ object YamrajPresets {
         cardRadiusDp = 26f,
         dockRadiusDp = 34f,
         buttonRadiusDp = 20f,
-        useIosControls = true
+        useIosControls = true,
+        glass = GlassConfig(gpuTier = GpuTier.BALANCED, backdropBlurDp = 22f, shaderIntensity = 0.30f)
     )
 
     val MaterialTonal = ThemeConfig(
@@ -514,7 +757,9 @@ object YamrajPresets {
         dockRadiusDp = 26f,
         buttonRadiusDp = 24f,
         useIosControls = false,
-        motion = MotionConfig(preset = MotionPreset.BALANCED)
+        glass = GlassConfig(gpuTier = GpuTier.LITE, agslShaderEnabled = false, grainOpacity = 0f),
+        motion = MotionConfig(preset = MotionPreset.BALANCED),
+        anim = AnimConfig(heroPreset = HeroAnimPreset.WAVEFORM)
     )
 
     val CrimsonObsidian = ThemeConfig(
@@ -540,7 +785,8 @@ object YamrajPresets {
         cardRadiusDp = 22f,
         dockRadiusDp = 30f,
         buttonRadiusDp = 16f,
-        useIosControls = true
+        useIosControls = true,
+        sound = SoundConfig(clickStyle = ClickSoundStyle.MECHANICAL)
     )
 
     val PaperLight = ThemeConfig(
@@ -566,11 +812,13 @@ object YamrajPresets {
         cardRadiusDp = 22f,
         dockRadiusDp = 30f,
         buttonRadiusDp = 16f,
-        useIosControls = true
+        useIosControls = true,
+        glass = GlassConfig(gpuTier = GpuTier.LITE, agslShaderEnabled = false, grainOpacity = 0.015f)
     )
 
     val all: List<ThemeConfig> = listOf(
         CyberKernel,
+        LiquidAurora,
         OledBlue,
         IosMidnight,
         FrostedGlass,
@@ -581,8 +829,6 @@ object YamrajPresets {
 }
 
 object ColorMath {
-    fun toComposeColor(argb: Int): Color = Color(argb)
-
     fun toHex(argb: Int, includeAlpha: Boolean = true): String {
         return if (includeAlpha) {
             String.format(Locale.US, "#%08X", argb)

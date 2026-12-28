@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.yamraj.real.core.design.HapticKind
 import com.yamraj.real.core.design.LocalYamrajConfig
 import com.yamraj.real.core.design.LocalYamrajController
+import com.yamraj.real.core.design.SoundEvent
 import com.yamraj.real.core.design.YamrajIcons
 import com.yamraj.real.core.design.yamrajSurface
 
@@ -93,7 +95,6 @@ fun ElasticDock(
                 label = "dock_pill_offset"
             )
 
-            // Animated elastic indicator pill
             Box(
                 modifier = Modifier
                     .offset(x = indicatorOffset)
@@ -132,13 +133,15 @@ fun ElasticDock(
                             ) {
                                 if (tab != selectedTab) {
                                     ctrl.haptic(HapticKind.CLICK)
+                                    ctrl.sound(SoundEvent.DOCK)
                                 } else {
                                     ctrl.haptic(HapticKind.TICK)
+                                    ctrl.sound(SoundEvent.TICK)
                                 }
                                 onSelect(tab)
                             },
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+                        verticalArrangement = Arrangement.Center
                     ) {
                         Icon(
                             imageVector = tab.icon,

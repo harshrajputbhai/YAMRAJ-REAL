@@ -38,6 +38,16 @@ data class VaultItemRecord(
     val updatedAt: Long
 )
 
+data class MotionAssetRecord(
+    val id: Long,
+    val name: String,
+    val format: String,
+    val filePath: String,
+    val summary: String,
+    val sizeBytes: Long,
+    val createdAt: Long
+)
+
 class YamrajDb private constructor(context: Context) :
     SQLiteOpenHelper(context.applicationContext, DB_NAME, null, DB_VERSION) {
 
@@ -46,7 +56,7 @@ class YamrajDb private constructor(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Safe non-destructive migration preserving Phase 3 notes and saved themes
+        // Strictly non-destructive upgrade: keeps ALL existing Phase 4 notes, themes & vault rows
         createTables(db)
         ensureColumn(db, TABLE_NOTES, "tag", "TEXT NOT NULL DEFAULT 'General'")
         ensureColumn(db, TABLE_NOTES, "color_argb", "INTEGER NOT NULL DEFAULT ${0xFF22C55E.toInt()}")
@@ -100,6 +110,19 @@ class YamrajDb private constructor(context: Context) :
             )
             """.trimIndent()
         )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS $TABLE_ASSETS (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                format TEXT NOT NULL,
+                file_path TEXT NOT NULL,
+                summary TEXT NOT NULL,
+                size_bytes INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
     }
 
     private fun ensureColumn(db: SQLiteDatabase, table: String, column: String, definition: String) {
@@ -121,18 +144,19 @@ class YamrajDb private constructor(context: Context) :
 
     // ----------------------------- NOTES CRUD -----------------------------
 
-    fun getAllNotes(searchQuery: String = ""): List<NoteRecord> {
+    fun getAllNotes(searchQuery: String = "", pinnedOnly: Boolean = false): List<NoteRecord> {
         val db = readableDatabase
         val q = searchQuery.trim()
+        val pinFilter = if (pinnedOnly) "is_pinned = 1" else "1 = 1"
         val cursor = if (q.isEmpty()) {
             db.rawQuery(
-                "SELECT id, title, body, tag, color_argb, is_pinned, created_at, updated_at FROM $TABLE_NOTES ORDER BY is_pinned DESC, updated_at DESC",
+                "SELECT id, title, body, tag, color_argb, is_pinned, created_at, updated_at FROM $TABLE_NOTES WHERE $pinFilter ORDER BY is_pinned DESC, updated_at DESC",
                 null
             )
         } else {
             val like = "%$q%"
             db.rawQuery(
-                "SELECT id, title, body, tag, color_argb, is_pinned, created_at, updated_at FROM $TABLE_NOTES WHERE title LIKE ? OR body LIKE ? OR tag LIKE ? ORDER BY is_pinned DESC, updated_at DESC",
+                "SELECT id, title, body, tag, color_argb, is_pinned, created_at, updated_at FROM $TABLE_NOTES WHERE $pinFilter AND (title LIKE ? OR body LIKE ? OR tag LIKE ?) ORDER BY is_pinned DESC, updated_at DESC",
                 arrayOf(like, like, like)
             )
         }
@@ -338,12 +362,54 @@ class YamrajDb private constructor(context: Context) :
         }
     }
 
+    // -------------------------- MOTION ASSETS CRUD ------------------------
+
+    fun getAllMotionAssets(): List<MotionAssetRecord> {
+        return readableDatabase.rawQuery(
+            "SELECT id, name, format, file_path, summary, size_bytes, created_at FROM $TABLE_ASSETS ORDER BY created_at DESC",
+            null
+        ).use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    add(
+                        MotionAssetRecord(
+                            id = c.getLong(0),
+                            name = c.getString(1),
+                            format = c.getString(2),
+                            filePath = c.getString(3),
+                            summary = c.getString(4),
+                            sizeBytes = c.getLong(5),
+                            createdAt = c.getLong(6)
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun insertMotionAsset(name: String, format: String, filePath: String, summary: String, sizeBytes: Long): Long {
+        val cv = ContentValues().apply {
+            put("name", name.take(40))
+            put("format", format.take(10))
+            put("file_path", filePath)
+            put("summary", summary.take(140))
+            put("size_bytes", sizeBytes)
+            put("created_at", System.currentTimeMillis())
+        }
+        return writableDatabase.insert(TABLE_ASSETS, null, cv)
+    }
+
+    fun deleteMotionAsset(id: Long) {
+        writableDatabase.delete(TABLE_ASSETS, "id = ?", arrayOf(id.toString()))
+    }
+
     companion object {
         private const val DB_NAME = "yamraj_real_local.db"
-        private const val DB_VERSION = 2
+        private const val DB_VERSION = 3
         private const val TABLE_NOTES = "notes"
         private const val TABLE_THEMES = "saved_themes"
         private const val TABLE_VAULT = "vault_items"
+        private const val TABLE_ASSETS = "motion_assets"
 
         @Volatile
         private var INSTANCE: YamrajDb? = null

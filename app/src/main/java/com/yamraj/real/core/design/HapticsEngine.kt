@@ -92,7 +92,6 @@ class HapticsEngine(private val context: Context) {
         scale: Float,
         hasAmp: Boolean
     ): VibrationEffect {
-        // API 30+: crisp Taptic-style hardware primitives when supported
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val compEffect = runCatching {
                 when (kind) {
@@ -150,7 +149,6 @@ class HapticsEngine(private val context: Context) {
             if (compEffect != null) return compEffect
         }
 
-        // API 29+: predefined platform effects
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             return when (kind) {
                 HapticKind.SLIDER_TICK, HapticKind.TICK -> VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
@@ -161,7 +159,6 @@ class HapticsEngine(private val context: Context) {
             }
         }
 
-        // API 26–28 fallback: crisp short pulses
         val amp = if (hasAmp) (255f * scale).toInt().coerceIn(45, 255) else VibrationEffect.DEFAULT_AMPLITUDE
         val softAmp = if (hasAmp) (140f * scale).toInt().coerceIn(30, 200) else VibrationEffect.DEFAULT_AMPLITUDE
         return when (kind) {

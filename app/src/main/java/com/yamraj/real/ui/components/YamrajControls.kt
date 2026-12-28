@@ -49,6 +49,7 @@ import com.yamraj.real.core.design.ColorMath
 import com.yamraj.real.core.design.HapticKind
 import com.yamraj.real.core.design.LocalYamrajConfig
 import com.yamraj.real.core.design.LocalYamrajController
+import com.yamraj.real.core.design.SoundEvent
 import com.yamraj.real.core.design.YamrajIcons
 import com.yamraj.real.core.design.yamrajSurface
 
@@ -88,6 +89,7 @@ fun YamrajToggleRow(
             .clip(RoundedCornerShape(config.buttonRadiusDp.dp))
             .clickable {
                 ctrl.haptic(HapticKind.CLICK)
+                ctrl.sound(SoundEvent.CLICK)
                 onCheckedChange(!checked)
             }
             .padding(vertical = 6.dp),
@@ -115,6 +117,7 @@ fun YamrajToggleRow(
         }
         YamrajSwitch(checked = checked, onCheckedChange = {
             ctrl.haptic(HapticKind.CLICK)
+            ctrl.sound(SoundEvent.CLICK)
             onCheckedChange(it)
         })
     }
@@ -235,6 +238,7 @@ fun YamrajSegmentedControl(
                         .clickable {
                             if (idx != safeIndex) {
                                 ctrl.haptic(HapticKind.TICK)
+                                ctrl.sound(SoundEvent.TICK)
                                 onSelect(idx)
                             }
                         },
@@ -279,6 +283,7 @@ fun YamrajChip(
             .border(BorderStroke(if (selected) 1.2.dp else 1.dp, border), shape)
             .clickable {
                 ctrl.haptic(HapticKind.TICK)
+                ctrl.sound(SoundEvent.TICK)
                 onClick()
             }
             .padding(contentPadding),
@@ -342,6 +347,7 @@ fun YamrajPrimaryButton(
             .border(BorderStroke(1.dp, border), shape)
             .clickable(enabled = enabled) {
                 ctrl.haptic(HapticKind.CLICK)
+                ctrl.sound(SoundEvent.CLICK)
                 onClick()
             }
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -385,6 +391,7 @@ fun YamrajTopBar(
                     .yamrajSurface(config, shape = CircleShape, elevated = true)
                     .clickable {
                         ctrl.haptic(HapticKind.TICK)
+                        ctrl.sound(SoundEvent.TICK)
                         onBack()
                     },
                 contentAlignment = Alignment.Center

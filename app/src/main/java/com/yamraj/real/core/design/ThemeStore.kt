@@ -18,22 +18,37 @@ sealed class ImportResult<out T> {
 }
 
 object ThemeStore {
-    private const val PREFS_NAME = "yamraj_real_theme_store_v4"
+    private const val PREFS_NAME_V5 = "yamraj_real_theme_store_v5"
+    private const val PREFS_NAME_V4_LEGACY = "yamraj_real_theme_store_v4"
     private const val KEY_ACTIVE_CONFIG = "active_theme_json"
-    private const val MAX_JSON_BYTES = 2 * 1024 * 1024 // 2MB guard
-    private const val MAX_FONT_BYTES = 16 * 1024 * 1024 // 16MB guard
+    private const val MAX_JSON_BYTES = 2 * 1024 * 1024
+    private const val MAX_FONT_BYTES = 16 * 1024 * 1024
 
     fun loadActive(context: Context): ThemeConfig {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val raw = prefs.getString(KEY_ACTIVE_CONFIG, null) ?: return YamrajPresets.CyberKernel
-        return runCatching {
-            ThemeConfig.fromJson(JSONObject(raw), fallback = YamrajPresets.CyberKernel)
-        }.getOrDefault(YamrajPresets.CyberKernel)
+        val prefsV5 = context.getSharedPreferences(PREFS_NAME_V5, Context.MODE_PRIVATE)
+        val rawV5 = prefsV5.getString(KEY_ACTIVE_CONFIG, null)
+        if (!rawV5.isNullOrBlank()) {
+            return runCatching {
+                ThemeConfig.fromJson(JSONObject(rawV5), fallback = YamrajPresets.CyberKernel)
+            }.getOrDefault(YamrajPresets.CyberKernel)
+        }
+
+        // Seamless Phase 4 -> Phase 5 preference migration
+        val prefsV4 = context.getSharedPreferences(PREFS_NAME_V4_LEGACY, Context.MODE_PRIVATE)
+        val rawV4 = prefsV4.getString(KEY_ACTIVE_CONFIG, null)
+        if (!rawV4.isNullOrBlank()) {
+            val migrated = runCatching {
+                ThemeConfig.fromJson(JSONObject(rawV4), fallback = YamrajPresets.CyberKernel)
+            }.getOrDefault(YamrajPresets.CyberKernel)
+            saveActive(context, migrated)
+            return migrated
+        }
+        return YamrajPresets.CyberKernel
     }
 
     fun saveActive(context: Context, config: ThemeConfig) {
         val safe = config.sanitized()
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences(PREFS_NAME_V5, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_ACTIVE_CONFIG, safe.toJson(includeLocalPaths = true).toString()).apply()
     }
 
@@ -105,7 +120,7 @@ object ThemeStore {
         }
     }
 
-    private fun isValidFontHeader(file: File): Boolean {
+    fun isValidFontHeader(file: File): Boolean {
         if (!file.exists() || file.length() < 64) return false
         return runCatching {
             val header = ByteArray(4)
@@ -162,7 +177,6 @@ object ThemeStore {
             }
 
             val dir = File(context.filesDir, "yamraj_wallpapers").apply { mkdirs() }
-            // Keep folder clean with latest wallpaper
             dir.listFiles()?.forEach { it.delete() }
             val outFile = File(dir, "bg_${System.currentTimeMillis()}.jpg")
             FileOutputStream(outFile).use { out ->
