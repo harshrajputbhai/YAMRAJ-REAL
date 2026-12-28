@@ -41,16 +41,16 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yamraj.real.core.design.DockStyle
+import com.yamraj.real.core.design.HapticsEngine
 import com.yamraj.real.core.design.ThemeConfig
 import com.yamraj.real.core.design.toComposeColor
 import com.yamraj.real.core.design.yamrajSurfaceCard
@@ -74,7 +74,7 @@ fun ElasticDock(
 ) {
     if (config.dockStyle == DockStyle.HIDDEN || items.isEmpty()) return
 
-    val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
     val density = LocalDensity.current
     val lastIdx = (items.size - 1).coerceAtLeast(1)
 
@@ -123,11 +123,7 @@ fun ElasticDock(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .yamrajSurfaceCard(
-                    config = config,
-                    cornerRadiusDp = cornerDp,
-                    accentHighlight = false
-                )
+                .yamrajSurfaceCard(config = config, cornerRadiusDp = cornerDp)
                 .then(if (isFloating) Modifier else Modifier.navigationBarsPadding())
                 .height(66.dp)
                 .padding(horizontal = 6.dp, vertical = 6.dp)
@@ -146,11 +142,12 @@ fun ElasticDock(
                             if (!isDragging) return@detectHorizontalDragGestures
                             val settled = dragPos.roundToInt().coerceIn(0, items.lastIndex)
                             isDragging = false
+                            if (motionState.hapticsEnabled) {
+                                HapticsEngine.click(context, motionState.hapticStrength)
+                            }
                             onSelectState(settled)
                         },
-                        onDragCancel = {
-                            isDragging = false
-                        },
+                        onDragCancel = { isDragging = false },
                         onHorizontalDrag = { change, _ ->
                             if (trackWidthPx <= 0f) return@detectHorizontalDragGestures
                             change.consume()
@@ -160,7 +157,7 @@ fun ElasticDock(
                             val nearest = next.roundToInt().coerceIn(0, items.lastIndex)
                             if (nearest != lastHapticTab && motionState.hapticsEnabled) {
                                 lastHapticTab = nearest
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                HapticsEngine.tick(context, motionState.hapticStrength)
                             }
                         }
                     )
@@ -199,10 +196,7 @@ fun ElasticDock(
                         }
                         .background(
                             Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.14f),
-                                    accent.copy(alpha = 0.22f)
-                                )
+                                listOf(Color.White.copy(alpha = 0.14f), accent.copy(alpha = 0.22f))
                             )
                         )
                         .border(
@@ -242,12 +236,9 @@ fun ElasticDock(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clickable(
-                                interactionSource = interaction,
-                                indication = null
-                            ) {
+                            .clickable(interactionSource = interaction, indication = null) {
                                 if (config.motion.hapticsEnabled) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    HapticsEngine.click(context, config.motion.hapticStrength)
                                 }
                                 onSelect(item.index)
                             },

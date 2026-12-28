@@ -38,6 +38,7 @@ import com.yamraj.real.ui.components.DockItem
 import com.yamraj.real.ui.components.ElasticDock
 import com.yamraj.real.ui.screens.HomeScreen
 import com.yamraj.real.ui.screens.LabsScreen
+import com.yamraj.real.ui.screens.NotesScreen
 import com.yamraj.real.ui.screens.SettingsScreen
 import com.yamraj.real.ui.screens.VaultScreen
 import kotlinx.coroutines.delay
@@ -57,9 +58,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             var config by remember { mutableStateOf(initialConfig) }
             var initialized by remember { mutableStateOf(false) }
+            var showNotes by remember { mutableStateOf(false) }
 
-            val isLightBg = remember(config.bgColor) {
-                ColorUtils.calculateLuminance(config.bgColor.toInt()) > 0.52
+            val solidBg = config.bgColor or 0xFF000000L
+            val isLightBg = remember(solidBg) {
+                ColorUtils.calculateLuminance(solidBg.toInt()) > 0.52
             }
 
             LaunchedEffect(isLightBg) {
@@ -98,6 +101,7 @@ class MainActivity : ComponentActivity() {
                 val scope = rememberCoroutineScope()
 
                 val navigateTo: (Int) -> Unit = { page ->
+                    showNotes = false
                     scope.launch {
                         pagerState.animateScrollToPage(
                             page = page.coerceIn(0, 3),
@@ -111,7 +115,7 @@ class MainActivity : ComponentActivity() {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(config.bgColor.toComposeColor())
+                        .background(solidBg.toComposeColor())
                         .drawBehind {
                             if (config.glowIntensity > 0.02f) {
                                 val r = size.width * 0.9f
@@ -130,75 +134,85 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                 ) {
-                    HorizontalPager(
-                        state = pagerState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .displayCutoutPadding()
-                            .statusBarsPadding()
-                            .imePadding()
-                    ) { page ->
-                        val offset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
-                            .coerceIn(-1f, 1f)
-                        val absOff = abs(offset)
-
+                    if (showNotes) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .graphicsLayer {
-                                    if (!config.motion.reduceMotion) {
-                                        when (config.motion.transitionStyle) {
-                                            TransitionStyle.SLIDE -> Unit
-                                            TransitionStyle.FADE -> {
-                                                alpha = 1f - absOff * 0.45f
-                                            }
-                                            TransitionStyle.SCALE -> {
-                                                val s = 1f - absOff * 0.06f
-                                                scaleX = s
-                                                scaleY = s
-                                                alpha = 1f - absOff * 0.25f
-                                            }
-                                            TransitionStyle.ZOOM -> {
-                                                val s = 1f - absOff * 0.14f
-                                                scaleX = s
-                                                scaleY = s
-                                                alpha = 1f - absOff * 0.40f
+                                .displayCutoutPadding()
+                                .statusBarsPadding()
+                                .imePadding()
+                        ) {
+                            NotesScreen(
+                                config = config,
+                                onBack = { showNotes = false }
+                            )
+                        }
+                    } else {
+                        HorizontalPager(
+                            state = pagerState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .displayCutoutPadding()
+                                .statusBarsPadding()
+                                .imePadding()
+                        ) { page ->
+                            val offset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
+                                .coerceIn(-1f, 1f)
+                            val absOff = abs(offset)
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        if (!config.motion.reduceMotion) {
+                                            when (config.motion.transitionStyle) {
+                                                TransitionStyle.SLIDE -> Unit
+                                                TransitionStyle.FADE -> alpha = 1f - absOff * 0.45f
+                                                TransitionStyle.SCALE -> {
+                                                    val s = 1f - absOff * 0.06f
+                                                    scaleX = s; scaleY = s; alpha = 1f - absOff * 0.25f
+                                                }
+                                                TransitionStyle.ZOOM -> {
+                                                    val s = 1f - absOff * 0.14f
+                                                    scaleX = s; scaleY = s; alpha = 1f - absOff * 0.40f
+                                                }
                                             }
                                         }
                                     }
+                            ) {
+                                when (page) {
+                                    0 -> HomeScreen(
+                                        config = config,
+                                        onUpdateConfig = { config = it },
+                                        onNavigate = navigateTo,
+                                        onOpenNotes = { showNotes = true }
+                                    )
+                                    1 -> VaultScreen(
+                                        config = config,
+                                        onOpenSettings = { navigateTo(3) }
+                                    )
+                                    2 -> LabsScreen(
+                                        config = config,
+                                        onUpdateConfig = { config = it },
+                                        onOpenSettings = { navigateTo(3) }
+                                    )
+                                    3 -> SettingsScreen(
+                                        config = config,
+                                        onUpdateConfig = { config = it }
+                                    )
                                 }
-                        ) {
-                            when (page) {
-                                0 -> HomeScreen(
-                                    config = config,
-                                    onUpdateConfig = { config = it },
-                                    onNavigate = navigateTo
-                                )
-                                1 -> VaultScreen(
-                                    config = config,
-                                    onOpenSettings = { navigateTo(3) }
-                                )
-                                2 -> LabsScreen(
-                                    config = config,
-                                    onUpdateConfig = { config = it },
-                                    onOpenSettings = { navigateTo(3) }
-                                )
-                                3 -> SettingsScreen(
-                                    config = config,
-                                    onUpdateConfig = { config = it }
-                                )
                             }
                         }
-                    }
 
-                    ElasticDock(
-                        items = dockItems,
-                        currentPage = pagerState.currentPage,
-                        pagerOffsetFraction = pagerState.currentPageOffsetFraction,
-                        config = config,
-                        onSelect = navigateTo,
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                    )
+                        ElasticDock(
+                            items = dockItems,
+                            currentPage = pagerState.currentPage,
+                            pagerOffsetFraction = pagerState.currentPageOffsetFraction,
+                            config = config,
+                            onSelect = navigateTo,
+                            modifier = Modifier.align(Alignment.BottomCenter)
+                        )
+                    }
                 }
             }
         }

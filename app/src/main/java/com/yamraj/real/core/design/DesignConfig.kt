@@ -48,8 +48,8 @@ enum class DockStyle(val label: String) {
     HIDDEN("Hidden")
 }
 
-enum class ColorTarget(val label: String, val subtitle: String) {
-    BG("Background", "Root OLED / screen base"),
+enum class ColorTarget(val label: String, val subtitle: String, val allowAlpha: Boolean = true) {
+    BG("Background", "Root OLED base (alpha locked 100%)", allowAlpha = false),
     SURFACE("Surface Card", "Tiles, sheets and dock fill"),
     ACCENT("Primary Accent", "Active icons, pills and sliders"),
     SECONDARY("Secondary Accent", "Highlights and status tags"),
@@ -70,6 +70,7 @@ data class MotionConfig(
     val speedMultiplier: Float = 1.0f,
     val transitionStyle: TransitionStyle = TransitionStyle.SCALE,
     val hapticsEnabled: Boolean = true,
+    val hapticStrength: HapticStrength = HapticStrength.CRISP,
     val reduceMotion: Boolean = false
 ) {
     fun effectiveDurationMs(): Int {
@@ -100,38 +101,19 @@ data class MotionConfig(
 
     fun withPreset(target: MotionPreset): MotionConfig = when (target) {
         MotionPreset.SMOOTH -> copy(
-            preset = target,
-            durationMs = 280,
-            dampingRatio = 0.78f,
-            stiffness = 420f,
-            pressScale = 0.94f,
-            staggerMs = 35,
-            reduceMotion = false
+            preset = target, durationMs = 280, dampingRatio = 0.78f, stiffness = 420f,
+            pressScale = 0.94f, staggerMs = 35, reduceMotion = false
         )
         MotionPreset.SNAPPY -> copy(
-            preset = target,
-            durationMs = 150,
-            dampingRatio = 0.92f,
-            stiffness = 900f,
-            pressScale = 0.96f,
-            staggerMs = 18,
-            reduceMotion = false
+            preset = target, durationMs = 150, dampingRatio = 0.92f, stiffness = 900f,
+            pressScale = 0.96f, staggerMs = 18, reduceMotion = false
         )
         MotionPreset.BOUNCY -> copy(
-            preset = target,
-            durationMs = 420,
-            dampingRatio = 0.48f,
-            stiffness = 340f,
-            pressScale = 0.90f,
-            staggerMs = 50,
-            reduceMotion = false
+            preset = target, durationMs = 420, dampingRatio = 0.48f, stiffness = 340f,
+            pressScale = 0.90f, staggerMs = 50, reduceMotion = false
         )
         MotionPreset.INSTANT -> copy(
-            preset = target,
-            durationMs = 0,
-            pressScale = 1.0f,
-            staggerMs = 0,
-            reduceMotion = true
+            preset = target, durationMs = 0, pressScale = 1.0f, staggerMs = 0, reduceMotion = true
         )
     }
 }
@@ -151,9 +133,10 @@ data class ThemeConfig(
     val surfaceAlpha: Float = 0.92f,
     val borderWidthDp: Float = 1.0f,
     val borderAlpha: Float = 0.75f,
-    val rimHighlightAlpha: Float = 0.20f,
-    val glowIntensity: Float = 0.28f,
+    val rimHighlightAlpha: Float = 0.22f,
+    val glowIntensity: Float = 0.26f,
     val cornerRadiusDp: Float = 20f,
+    val tileCornerRadiusDp: Float = 18f,
     val dockCornerRadiusDp: Float = 28f,
     val outerPaddingDp: Float = 16f,
     val gridGapDp: Float = 12f,
@@ -173,7 +156,7 @@ data class ThemeConfig(
     val motion: MotionConfig = MotionConfig()
 ) {
     fun getColor(target: ColorTarget): Long = when (target) {
-        ColorTarget.BG -> bgColor
+        ColorTarget.BG -> bgColor or 0xFF000000L
         ColorTarget.SURFACE -> surfaceColor
         ColorTarget.ACCENT -> accentColor
         ColorTarget.SECONDARY -> secondaryAccent
@@ -184,7 +167,8 @@ data class ThemeConfig(
     }
 
     fun withColor(target: ColorTarget, argb: Long): ThemeConfig {
-        val clean = argb and 0xFFFFFFFFL
+        val raw = argb and 0xFFFFFFFFL
+        val clean = if (target == ColorTarget.BG) (raw or 0xFF000000L) else raw
         val updatedRecent = (listOf(clean) + recentColors.filter { it != clean }).take(12)
         return when (target) {
             ColorTarget.BG -> copy(bgColor = clean, recentColors = updatedRecent, presetName = "Custom")
@@ -200,12 +184,7 @@ data class ThemeConfig(
 
     companion object {
         val DEFAULT_RECENT_COLORS = listOf(
-            0xFF2563EBL,
-            0xFF38BDF8L,
-            0xFFFF1212L,
-            0xFF22C55EL,
-            0xFFA855F7L,
-            0xFFE6EDF3L
+            0xFF2563EBL, 0xFF38BDF8L, 0xFFFF1212L, 0xFF22C55EL, 0xFFA855F7L, 0xFFE6EDF3L
         )
     }
 }
@@ -214,64 +193,36 @@ object DesignPresets {
     val all: List<ThemeConfig> = listOf(
         ThemeConfig(
             presetName = "OLED Blue",
-            bgColor = 0xFF000000L,
-            surfaceColor = 0xFF0D1117L,
-            accentColor = 0xFF2563EBL,
-            secondaryAccent = 0xFF38BDF8L,
-            borderColor = 0xFF1E293BL,
-            glowColor = 0xFF2563EBL,
-            surfaceMode = SurfaceMode.TINTED_GLASS,
-            cornerRadiusDp = 20f
+            bgColor = 0xFF000000L, surfaceColor = 0xFF0D1117L, accentColor = 0xFF2563EBL,
+            secondaryAccent = 0xFF38BDF8L, borderColor = 0xFF1E293BL, glowColor = 0xFF2563EBL,
+            surfaceMode = SurfaceMode.TINTED_GLASS, cornerRadiusDp = 20f, tileCornerRadiusDp = 18f
         ),
         ThemeConfig(
             presetName = "Graphite Glass",
-            bgColor = 0xFF080A0FL,
-            surfaceColor = 0xFF151922L,
-            accentColor = 0xFF60A5FAL,
-            secondaryAccent = 0xFF94A3B8L,
-            borderColor = 0xFF2D3548L,
-            glowColor = 0xFF64748BL,
-            surfaceMode = SurfaceMode.FROSTED_SOFT,
-            surfaceAlpha = 0.78f,
-            rimHighlightAlpha = 0.34f,
-            cornerRadiusDp = 24f
+            bgColor = 0xFF080A0FL, surfaceColor = 0xFF151922L, accentColor = 0xFF60A5FAL,
+            secondaryAccent = 0xFF94A3B8L, borderColor = 0xFF2D3548L, glowColor = 0xFF64748BL,
+            surfaceMode = SurfaceMode.FROSTED_SOFT, surfaceAlpha = 0.78f, rimHighlightAlpha = 0.34f,
+            cornerRadiusDp = 24f, tileCornerRadiusDp = 20f
         ),
         ThemeConfig(
             presetName = "Crimson Night",
-            bgColor = 0xFF000000L,
-            surfaceColor = 0xFF120B0EL,
-            accentColor = 0xFFFF1212L,
-            secondaryAccent = 0xFFFB7185L,
-            borderColor = 0xFF3B1A22L,
-            glowColor = 0xFFDC2626L,
-            surfaceMode = SurfaceMode.TINTED_GLASS,
-            cornerRadiusDp = 18f
+            bgColor = 0xFF000000L, surfaceColor = 0xFF120B0EL, accentColor = 0xFFFF1212L,
+            secondaryAccent = 0xFFFB7185L, borderColor = 0xFF3B1A22L, glowColor = 0xFFDC2626L,
+            surfaceMode = SurfaceMode.TINTED_GLASS, cornerRadiusDp = 18f, tileCornerRadiusDp = 16f
         ),
         ThemeConfig(
             presetName = "Emerald Matrix",
-            bgColor = 0xFF000000L,
-            surfaceColor = 0xFF08120DL,
-            accentColor = 0xFF10B981L,
-            secondaryAccent = 0xFF34D399L,
-            borderColor = 0xFF143828L,
-            glowColor = 0xFF059669L,
-            surfaceMode = SurfaceMode.FLAT_OLED,
-            cornerRadiusDp = 14f,
+            bgColor = 0xFF000000L, surfaceColor = 0xFF08120DL, accentColor = 0xFF10B981L,
+            secondaryAccent = 0xFF34D399L, borderColor = 0xFF143828L, glowColor = 0xFF059669L,
+            surfaceMode = SurfaceMode.FLAT_OLED, cornerRadiusDp = 14f, tileCornerRadiusDp = 12f,
             fontSource = FontSource.SYSTEM_MONO
         ),
         ThemeConfig(
             presetName = "Mono Stealth",
-            bgColor = 0xFF000000L,
-            surfaceColor = 0xFF111111L,
-            accentColor = 0xFFE5E7EBL,
-            secondaryAccent = 0xFF9CA3AFL,
-            borderColor = 0xFF2A2A2AL,
-            textPrimary = 0xFFF9FAFBL,
-            textMuted = 0xFF737373L,
-            glowColor = 0xFF525252L,
-            glowIntensity = 0.14f,
-            surfaceMode = SurfaceMode.FLAT_OLED,
-            cornerRadiusDp = 10f
+            bgColor = 0xFF000000L, surfaceColor = 0xFF111111L, accentColor = 0xFFE5E7EBL,
+            secondaryAccent = 0xFF9CA3AFL, borderColor = 0xFF2A2A2AL, textPrimary = 0xFFF9FAFBL,
+            textMuted = 0xFF737373L, glowColor = 0xFF525252L, glowIntensity = 0.14f,
+            surfaceMode = SurfaceMode.FLAT_OLED, cornerRadiusDp = 10f, tileCornerRadiusDp = 10f
         )
     )
 }
