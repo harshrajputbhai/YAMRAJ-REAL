@@ -5,177 +5,313 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
 object YamrajIcons {
-    private val strokeBrush = SolidColor(Color.White)
-
-    private fun buildIcon(name: String, draw: PathBuilder.() -> Unit): ImageVector {
+    private fun strokeIcon(name: String, block: ImageVector.Builder.() -> Unit): ImageVector {
         return ImageVector.Builder(
             name = name,
             defaultWidth = 24.dp,
             defaultHeight = 24.dp,
             viewportWidth = 24f,
             viewportHeight = 24f
-        ).path(
-            fill = null,
-            stroke = strokeBrush,
-            strokeLineWidth = 1.8f,
+        ).apply(block).build()
+    }
+
+    private fun ImageVector.Builder.strokePath(d: String, width: Float = 1.9f) {
+        val parts = d.trim().split(Regex("\\s+"))
+        path(
+            stroke = SolidColor(Color.White),
+            strokeLineWidth = width,
             strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
-            pathBuilder = draw
-        ).build()
+            strokeLineJoin = StrokeJoin.Round
+        ) {
+            var i = 0
+            while (i < parts.size) {
+                when (parts[i]) {
+                    "M" -> { moveTo(parts[i + 1].toFloat(), parts[i + 2].toFloat()); i += 3 }
+                    "L" -> { lineTo(parts[i + 1].toFloat(), parts[i + 2].toFloat()); i += 3 }
+                    "Q" -> {
+                        quadTo(
+                            parts[i + 1].toFloat(), parts[i + 2].toFloat(),
+                            parts[i + 3].toFloat(), parts[i + 4].toFloat()
+                        )
+                        i += 5
+                    }
+                    "C" -> {
+                        curveTo(
+                            parts[i + 1].toFloat(), parts[i + 2].toFloat(),
+                            parts[i + 3].toFloat(), parts[i + 4].toFloat(),
+                            parts[i + 5].toFloat(), parts[i + 6].toFloat()
+                        )
+                        i += 7
+                    }
+                    "Z" -> { close(); i += 1 }
+                    else -> i += 1
+                }
+            }
+        }
     }
 
-    private fun PathBuilder.drawCircle(cx: Float, cy: Float, r: Float) {
-        val k = 0.5522848f * r
-        moveTo(cx, cy - r)
-        curveTo(cx + k, cy - r, cx + r, cy - k, cx + r, cy)
-        curveTo(cx + r, cy + k, cx + k, cy + r, cx, cy + r)
-        curveTo(cx - k, cy + r, cx - r, cy + k, cx - r, cy)
-        curveTo(cx - r, cy - k, cx - k, cy - r, cx, cy - r)
-        close()
+    val Home: ImageVector by lazy {
+        strokeIcon("Home") {
+            strokePath("M 3 10.5 L 12 3.5 L 21 10.5")
+            strokePath("M 5.5 9.5 L 5.5 19.5 Q 5.5 20.5 6.5 20.5 L 17.5 20.5 Q 18.5 20.5 18.5 19.5 L 18.5 9.5")
+            strokePath("M 9.8 20.5 L 9.8 14.5 Q 9.8 13.8 10.5 13.8 L 13.5 13.8 Q 14.2 13.8 14.2 14.5 L 14.2 20.5")
+        }
     }
 
-    val Home: ImageVector = buildIcon("Home") {
-        moveTo(3.5f, 10.5f)
-        lineTo(12f, 3.5f)
-        lineTo(20.5f, 10.5f)
-        moveTo(5.5f, 9.5f)
-        lineTo(5.5f, 20f)
-        lineTo(18.5f, 20f)
-        lineTo(18.5f, 9.5f)
-        moveTo(9.5f, 20f)
-        lineTo(9.5f, 14f)
-        lineTo(14.5f, 14f)
-        lineTo(14.5f, 20f)
+    val Lock: ImageVector by lazy {
+        strokeIcon("Lock") {
+            strokePath("M 6 11 L 18 11 Q 19.5 11 19.5 12.5 L 19.5 19.5 Q 19.5 21 18 21 L 6 21 Q 4.5 21 4.5 19.5 L 4.5 12.5 Q 4.5 11 6 11 Z")
+            strokePath("M 8 11 L 8 7.5 C 8 5 10 3.5 12 3.5 C 14 3.5 16 5 16 7.5 L 16 11")
+            strokePath("M 12 15 L 12 17.2", width = 2.1f)
+        }
     }
 
-    val Vault: ImageVector = buildIcon("Vault") {
-        moveTo(6f, 11f)
-        lineTo(18f, 11f)
-        lineTo(18f, 20f)
-        lineTo(6f, 20f)
-        close()
-        moveTo(8.5f, 11f)
-        lineTo(8.5f, 7.8f)
-        curveTo(8.5f, 5.2f, 10f, 3.8f, 12f, 3.8f)
-        curveTo(14f, 3.8f, 15.5f, 5.2f, 15.5f, 7.8f)
-        lineTo(15.5f, 11f)
-        drawCircle(12f, 15.2f, 1.1f)
+    val Unlock: ImageVector by lazy {
+        strokeIcon("Unlock") {
+            strokePath("M 6 11 L 18 11 Q 19.5 11 19.5 12.5 L 19.5 19.5 Q 19.5 21 18 21 L 6 21 Q 4.5 21 4.5 19.5 L 4.5 12.5 Q 4.5 11 6 11 Z")
+            strokePath("M 8 11 L 8 7.5 C 8 5 10 3.5 12 3.5 C 13.8 3.5 15.4 4.5 15.8 6.4")
+            strokePath("M 12 15 L 12 17.2", width = 2.1f)
+        }
     }
 
-    val Notes: ImageVector = buildIcon("Notes") {
-        moveTo(6f, 4f)
-        lineTo(15f, 4f)
-        lineTo(19f, 8f)
-        lineTo(19f, 20f)
-        lineTo(6f, 20f)
-        close()
-        moveTo(9f, 11f); lineTo(16f, 11f)
-        moveTo(9f, 14.5f); lineTo(16f, 14.5f)
-        moveTo(9f, 18f); lineTo(13f, 18f)
+    val Labs: ImageVector by lazy {
+        strokeIcon("Labs") {
+            strokePath("M 9 3.5 L 15 3.5")
+            strokePath("M 10 3.5 L 10 9 L 5 18 Q 4 20 6 20 L 18 20 Q 20 20 19 18 L 14 9 L 14 3.5")
+            strokePath("M 7.5 15.2 L 16.5 15.2")
+        }
     }
 
-    val Labs: ImageVector = buildIcon("Labs") {
-        moveTo(9.5f, 3.5f); lineTo(14.5f, 3.5f)
-        moveTo(10.5f, 3.5f); lineTo(10.5f, 9.5f)
-        lineTo(5.2f, 18.8f)
-        curveTo(4.7f, 19.7f, 5.3f, 20.5f, 6.3f, 20.5f)
-        lineTo(17.7f, 20.5f)
-        curveTo(18.7f, 20.5f, 19.3f, 19.7f, 18.8f, 18.8f)
-        lineTo(13.5f, 9.5f); lineTo(13.5f, 3.5f)
-        moveTo(7.8f, 15f); lineTo(16.2f, 15f)
+    val Studio: ImageVector by lazy {
+        strokeIcon("Studio") {
+            strokePath("M 4 7 L 13 7")
+            strokePath("M 17 7 L 20 7")
+            strokePath("M 15 5 C 16.1 5 17 5.9 17 7 C 17 8.1 16.1 9 15 9 C 13.9 9 13 8.1 13 7 C 13 5.9 13.9 5 15 5 Z")
+            strokePath("M 4 12 L 7 12")
+            strokePath("M 11 12 L 20 12")
+            strokePath("M 9 10 C 10.1 10 11 10.9 11 12 C 11 13.1 10.1 14 9 14 C 7.9 14 7 13.1 7 12 C 7 10.9 7.9 10 9 10 Z")
+            strokePath("M 4 17 L 14 17")
+            strokePath("M 18 17 L 20 17")
+            strokePath("M 16 15 C 17.1 15 18 15.9 18 17 C 18 18.1 17.1 19 16 19 C 14.9 19 14 18.1 14 17 C 14 15.9 14.9 15 16 15 Z")
+        }
     }
 
-    val Settings: ImageVector = buildIcon("Settings") {
-        moveTo(4f, 7f); lineTo(20f, 7f)
-        moveTo(4f, 12f); lineTo(20f, 12f)
-        moveTo(4f, 17f); lineTo(20f, 17f)
-        drawCircle(8.5f, 7f, 2.0f)
-        drawCircle(15.5f, 12f, 2.0f)
-        drawCircle(10f, 17f, 2.0f)
+    val Notes: ImageVector by lazy {
+        strokeIcon("Notes") {
+            strokePath("M 6 3.5 L 15.5 3.5 L 19 7 L 19 19.5 Q 19 20.5 18 20.5 L 6 20.5 Q 5 20.5 5 19.5 L 5 4.5 Q 5 3.5 6 3.5 Z")
+            strokePath("M 8.5 10 L 15.5 10")
+            strokePath("M 8.5 13.5 L 15.5 13.5")
+            strokePath("M 8.5 17 L 12.5 17")
+        }
     }
 
-    val Tools: ImageVector = buildIcon("Tools") {
-        moveTo(4f, 5.5f); lineTo(10f, 5.5f); lineTo(10f, 11.5f); lineTo(4f, 11.5f); close()
-        moveTo(14f, 5.5f); lineTo(20f, 5.5f); lineTo(20f, 11.5f); lineTo(14f, 11.5f); close()
-        moveTo(4f, 14f); lineTo(10f, 14f); lineTo(10f, 20f); lineTo(4f, 20f); close()
-        drawCircle(17f, 17f, 3f)
+    val Tools: ImageVector by lazy {
+        strokeIcon("Tools") {
+            strokePath("M 14.7 6.3 C 16.2 4.8 18.7 4.7 20.2 6.2 C 20.5 6.5 20.6 7 20.3 7.3 L 18.1 9.5 L 14.5 5.9 L 16.7 3.7")
+            strokePath("M 14.5 9.5 L 6.3 17.7 C 5.6 18.4 5.6 19.5 6.3 20.2 C 7 20.9 8.1 20.9 8.8 20.2 L 17 12")
+            strokePath("M 4 5.5 L 8.5 10")
+            strokePath("M 13.5 14 L 19 19.5")
+        }
     }
 
-    val Torch: ImageVector = buildIcon("Torch") {
-        moveTo(13.5f, 3f)
-        lineTo(6f, 13f)
-        lineTo(11.5f, 13f)
-        lineTo(10.5f, 21f)
-        lineTo(18f, 11f)
-        lineTo(12.5f, 11f)
-        close()
+    val Battery: ImageVector by lazy {
+        strokeIcon("Battery") {
+            strokePath("M 3.5 8 L 17.5 8 Q 19 8 19 9.5 L 19 14.5 Q 19 16 17.5 16 L 3.5 16 Q 2 16 2 14.5 L 2 9.5 Q 2 8 3.5 8 Z")
+            strokePath("M 21.5 10.5 L 21.5 13.5", width = 2.2f)
+            strokePath("M 11.2 9.6 L 8.8 12.3 L 11.2 12.3 L 9.8 14.4", width = 1.6f)
+        }
     }
 
-    val Battery: ImageVector = buildIcon("Battery") {
-        moveTo(3f, 8f); lineTo(18.5f, 8f); lineTo(18.5f, 16f); lineTo(3f, 16f); close()
-        moveTo(20.5f, 10.5f); lineTo(20.5f, 13.5f)
-        moveTo(6.5f, 11f); lineTo(12.5f, 11f)
-        moveTo(6.5f, 13f); lineTo(12.5f, 13f)
+    val Torch: ImageVector by lazy {
+        strokeIcon("Torch") {
+            strokePath("M 13 2.5 L 5.5 13 L 11.5 13 L 10.5 21.5 L 18.5 10.5 L 12.5 10.5 Z")
+        }
     }
 
-    val Display: ImageVector = buildIcon("Display") {
-        drawCircle(12f, 12f, 4f)
-        moveTo(12f, 3f); lineTo(12f, 5.5f)
-        moveTo(12f, 18.5f); lineTo(12f, 21f)
-        moveTo(3f, 12f); lineTo(5.5f, 12f)
-        moveTo(18.5f, 12f); lineTo(21f, 12f)
-        moveTo(5.6f, 5.6f); lineTo(7.4f, 7.4f)
-        moveTo(16.6f, 16.6f); lineTo(18.4f, 18.4f)
-        moveTo(18.4f, 5.6f); lineTo(16.6f, 7.4f)
-        moveTo(7.4f, 16.6f); lineTo(5.6f, 18.4f)
+    val Network: ImageVector by lazy {
+        strokeIcon("Network") {
+            strokePath("M 3 9 C 8.2 4.4 15.8 4.4 21 9")
+            strokePath("M 6.2 12.5 C 9.6 9.5 14.4 9.5 17.8 12.5")
+            strokePath("M 9.6 16 C 11 14.8 13 14.8 14.4 16")
+            strokePath("M 12 19.2 L 12 19.3", width = 2.6f)
+        }
     }
 
-    val Network: ImageVector = buildIcon("Network") {
-        moveTo(3f, 9f); curveTo(8f, 4.5f, 16f, 4.5f, 21f, 9f)
-        moveTo(6.2f, 12.6f); curveTo(9.5f, 9.6f, 14.5f, 9.6f, 17.8f, 12.6f)
-        moveTo(9.2f, 16.2f); curveTo(10.8f, 14.8f, 13.2f, 14.8f, 14.8f, 16.2f)
-        drawCircle(12f, 19.2f, 0.9f)
+    val Shield: ImageVector by lazy {
+        strokeIcon("Shield") {
+            strokePath("M 12 3 L 19 6 L 19 11.5 C 19 16 16 19.3 12 21 C 8 19.3 5 16 5 11.5 L 5 6 Z")
+            strokePath("M 9 12 L 11.2 14.2 L 15.4 9.8")
+        }
     }
 
-    val Palette: ImageVector = buildIcon("Palette") {
-        drawCircle(12f, 12f, 8.5f)
-        drawCircle(9f, 9.5f, 1.0f)
-        drawCircle(14.5f, 9.0f, 1.0f)
-        drawCircle(15.5f, 13.5f, 1.0f)
-        drawCircle(9.5f, 14.8f, 1.0f)
+    val Fingerprint: ImageVector by lazy {
+        strokeIcon("Fingerprint") {
+            strokePath("M 5 11 C 5 6.8 8.2 3.8 12 3.8 C 15.8 3.8 19 6.8 19 11")
+            strokePath("M 8 12 C 8 9 9.8 6.8 12 6.8 C 14.2 6.8 16 9 16 12 C 16 15.5 15 18 13.5 20")
+            strokePath("M 12 10.5 C 12 14 11.5 17 9.5 20")
+            strokePath("M 6.5 15.5 C 7 17 7.6 18.2 8.2 19.2")
+            strokePath("M 18.5 14.5 C 18.2 16.2 17.6 17.8 16.8 19")
+        }
     }
 
-    val Plus: ImageVector = buildIcon("Plus") {
-        moveTo(12f, 5f); lineTo(12f, 19f)
-        moveTo(5f, 12f); lineTo(19f, 12f)
+    val Key: ImageVector by lazy {
+        strokeIcon("Key") {
+            strokePath("M 8.5 11.5 C 10.7 11.5 12.5 9.7 12.5 7.5 C 12.5 5.3 10.7 3.5 8.5 3.5 C 6.3 3.5 4.5 5.3 4.5 7.5 C 4.5 9.7 6.3 11.5 8.5 11.5 Z")
+            strokePath("M 11.5 10.5 L 19.5 18.5")
+            strokePath("M 16.5 15.5 L 18.8 13.2")
+            strokePath("M 14.5 13.5 L 16.2 11.8")
+        }
     }
 
-    val Reset: ImageVector = buildIcon("Reset") {
-        moveTo(5f, 12f)
-        curveTo(5f, 8.1f, 8.1f, 5f, 12f, 5f)
-        curveTo(15.9f, 5f, 19f, 8.1f, 19f, 12f)
-        curveTo(19f, 15.9f, 15.9f, 19f, 12f, 19f)
-        curveTo(9.7f, 19f, 7.6f, 17.9f, 6.4f, 16f)
-        moveTo(5f, 7.5f); lineTo(5f, 12f); lineTo(9.5f, 12f)
+    val Plus: ImageVector by lazy {
+        strokeIcon("Plus") {
+            strokePath("M 12 5 L 12 19")
+            strokePath("M 5 12 L 19 12")
+        }
     }
 
-    val ChevronRight: ImageVector = buildIcon("ChevronRight") {
-        moveTo(9f, 6f); lineTo(15f, 12f); lineTo(9f, 18f)
+    val Back: ImageVector by lazy {
+        strokeIcon("Back") {
+            strokePath("M 15 5 L 8 12 L 15 19")
+        }
     }
 
-    val Spark: ImageVector = buildIcon("Spark") {
-        moveTo(12f, 3f); lineTo(14.4f, 9.6f); lineTo(21f, 12f); lineTo(14.4f, 14.4f)
-        lineTo(12f, 21f); lineTo(9.6f, 14.4f); lineTo(3f, 12f); lineTo(9.6f, 9.6f); close()
+    val ChevronRight: ImageVector by lazy {
+        strokeIcon("ChevronRight") {
+            strokePath("M 9.5 6 L 15.5 12 L 9.5 18")
+        }
     }
 
-    val Trash: ImageVector = buildIcon("Trash") {
-        moveTo(5f, 7f); lineTo(19f, 7f)
-        moveTo(9f, 7f); lineTo(9f, 4.5f); lineTo(15f, 4.5f); lineTo(15f, 7f)
-        moveTo(7f, 7f); lineTo(8f, 20f); lineTo(16f, 20f); lineTo(17f, 7f)
+    val Search: ImageVector by lazy {
+        strokeIcon("Search") {
+            strokePath("M 10.8 4.2 C 14.4 4.2 17.4 7.2 17.4 10.8 C 17.4 14.4 14.4 17.4 10.8 17.4 C 7.2 17.4 4.2 14.4 4.2 10.8 C 4.2 7.2 7.2 4.2 10.8 4.2 Z")
+            strokePath("M 15.8 15.8 L 20.2 20.2")
+        }
+    }
+
+    val Trash: ImageVector by lazy {
+        strokeIcon("Trash") {
+            strokePath("M 4.5 7 L 19.5 7")
+            strokePath("M 9 7 L 9 4.5 L 15 4.5 L 15 7")
+            strokePath("M 6.5 7 L 7.5 19.5 Q 7.6 20.5 8.6 20.5 L 15.4 20.5 Q 16.4 20.5 16.5 19.5 L 17.5 7")
+            strokePath("M 10.2 10.5 L 10.5 16.8")
+            strokePath("M 13.8 10.5 L 13.5 16.8")
+        }
+    }
+
+    val Pin: ImageVector by lazy {
+        strokeIcon("Pin") {
+            strokePath("M 9 4 L 15 4 L 14.2 10 L 17.5 13 L 6.5 13 L 9.8 10 Z")
+            strokePath("M 12 13 L 12 20.5")
+        }
+    }
+
+    val Check: ImageVector by lazy {
+        strokeIcon("Check") {
+            strokePath("M 4.8 12.5 L 9.8 17.5 L 19.5 6.8", width = 2.2f)
+        }
+    }
+
+    val Close: ImageVector by lazy {
+        strokeIcon("Close") {
+            strokePath("M 6 6 L 18 18")
+            strokePath("M 18 6 L 6 18")
+        }
+    }
+
+    val Copy: ImageVector by lazy {
+        strokeIcon("Copy") {
+            strokePath("M 9 9 L 18.5 9 Q 19.5 9 19.5 10 L 19.5 19.5 Q 19.5 20.5 18.5 20.5 L 9 20.5 Q 8 20.5 8 19.5 L 8 10 Q 8 9 9 9 Z")
+            strokePath("M 15.5 9 L 15.5 5.5 Q 15.5 4.5 14.5 4.5 L 5.5 4.5 Q 4.5 4.5 4.5 5.5 L 4.5 14.5 Q 4.5 15.5 5.5 15.5 L 8 15.5")
+        }
+    }
+
+    val Edit: ImageVector by lazy {
+        strokeIcon("Edit") {
+            strokePath("M 4.5 19.5 L 8.2 18.8 L 19 8 L 16 5 L 5.2 15.8 Z")
+            strokePath("M 13.8 7.2 L 16.8 10.2")
+        }
+    }
+
+    val Download: ImageVector by lazy {
+        strokeIcon("Download") {
+            strokePath("M 12 4 L 12 15")
+            strokePath("M 7.5 10.8 L 12 15.2 L 16.5 10.8")
+            strokePath("M 4.5 19 L 19.5 19")
+        }
+    }
+
+    val Upload: ImageVector by lazy {
+        strokeIcon("Upload") {
+            strokePath("M 12 15.5 L 12 4.5")
+            strokePath("M 7.5 8.8 L 12 4.2 L 16.5 8.8")
+            strokePath("M 4.5 19 L 19.5 19")
+        }
+    }
+
+    val Refresh: ImageVector by lazy {
+        strokeIcon("Refresh") {
+            strokePath("M 19.5 12 C 19.5 16.1 16.1 19.5 12 19.5 C 7.9 19.5 4.5 16.1 4.5 12 C 4.5 7.9 7.9 4.5 12 4.5 C 14.8 4.5 17.2 6 18.5 8.3")
+            strokePath("M 19 4.5 L 18.7 8.5 L 14.7 8.2")
+        }
+    }
+
+    val Eye: ImageVector by lazy {
+        strokeIcon("Eye") {
+            strokePath("M 2.5 12 C 5.2 7.2 8.5 5 12 5 C 15.5 5 18.8 7.2 21.5 12 C 18.8 16.8 15.5 19 12 19 C 8.5 19 5.2 16.8 2.5 12 Z")
+            strokePath("M 12 9.2 C 13.5 9.2 14.8 10.5 14.8 12 C 14.8 13.5 13.5 14.8 12 14.8 C 10.5 14.8 9.2 13.5 9.2 12 C 9.2 10.5 10.5 9.2 12 9.2 Z")
+        }
+    }
+
+    val Warning: ImageVector by lazy {
+        strokeIcon("Warning") {
+            strokePath("M 12 3.8 L 20.5 19 L 3.5 19 Z")
+            strokePath("M 12 9.5 L 12 13.5")
+            strokePath("M 12 16.2 L 12 16.4", width = 2.4f)
+        }
+    }
+
+    val Palette: ImageVector by lazy {
+        strokeIcon("Palette") {
+            strokePath("M 12 3.5 C 16.7 3.5 20.5 7 20.5 11.2 C 20.5 13.8 18.5 15.2 16.2 15.2 L 14.5 15.2 C 13.3 15.2 12.6 16.2 13 17.4 C 13.5 18.9 12.4 20.5 10.8 20.5 C 6.6 20.5 3.5 16.7 3.5 12 C 3.5 7.2 7.3 3.5 12 3.5 Z")
+            strokePath("M 8.2 10 L 8.2 10.1", width = 2.4f)
+            strokePath("M 11.8 7.6 L 11.8 7.7", width = 2.4f)
+            strokePath("M 15.5 9.6 L 15.5 9.7", width = 2.4f)
+        }
+    }
+
+    val Cpu: ImageVector by lazy {
+        strokeIcon("Cpu") {
+            strokePath("M 8 7 L 16 7 Q 17 7 17 8 L 17 16 Q 17 17 16 17 L 8 17 Q 7 17 7 16 L 7 8 Q 7 7 8 7 Z")
+            strokePath("M 10.2 10.2 L 13.8 10.2 L 13.8 13.8 L 10.2 13.8 Z")
+            strokePath("M 9.5 3.5 L 9.5 6.8")
+            strokePath("M 14.5 3.5 L 14.5 6.8")
+            strokePath("M 9.5 17.2 L 9.5 20.5")
+            strokePath("M 14.5 17.2 L 14.5 20.5")
+            strokePath("M 3.5 9.5 L 6.8 9.5")
+            strokePath("M 3.5 14.5 L 6.8 14.5")
+            strokePath("M 17.2 9.5 L 20.5 9.5")
+            strokePath("M 17.2 14.5 L 20.5 14.5")
+        }
+    }
+
+    val Image: ImageVector by lazy {
+        strokeIcon("Image") {
+            strokePath("M 4.5 5.5 L 19.5 5.5 Q 20.5 5.5 20.5 6.5 L 20.5 17.5 Q 20.5 18.5 19.5 18.5 L 4.5 18.5 Q 3.5 18.5 3.5 17.5 L 3.5 6.5 Q 3.5 5.5 4.5 5.5 Z")
+            strokePath("M 5 16.5 L 9.5 11.8 L 13 15 L 15.8 12.2 L 19.5 16.5")
+            strokePath("M 8.5 9.2 L 8.6 9.2", width = 2.4f)
+        }
+    }
+
+    val Save: ImageVector by lazy {
+        strokeIcon("Save") {
+            strokePath("M 5.5 4 L 16.5 4 L 20 7.5 L 20 18.5 Q 20 19.5 19 19.5 L 5.5 19.5 Q 4.5 19.5 4.5 18.5 L 4.5 5 Q 4.5 4 5.5 4 Z")
+            strokePath("M 8 4 L 8 9 L 15 9 L 15 4")
+            strokePath("M 8 19.5 L 8 13.5 L 16 13.5 L 16 19.5")
+        }
     }
 }

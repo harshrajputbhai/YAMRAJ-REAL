@@ -1,150 +1,219 @@
 package com.yamraj.real.core.design
 
 import android.content.Context
-import org.json.JSONArray
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
+import android.net.Uri
+import android.provider.OpenableColumns
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.max
+
+sealed class ImportResult<out T> {
+    data class Ok<T>(val value: T) : ImportResult<T>()
+    data class Error(val message: String) : ImportResult<Nothing>()
+}
 
 object ThemeStore {
-    private const val PREFS_NAME = "yamraj_theme_store"
-    private const val KEY_CONFIG = "active_config_json"
+    private const val PREFS_NAME = "yamraj_real_theme_store_v4"
+    private const val KEY_ACTIVE_CONFIG = "active_theme_json"
+    private const val MAX_JSON_BYTES = 2 * 1024 * 1024 // 2MB guard
+    private const val MAX_FONT_BYTES = 16 * 1024 * 1024 // 16MB guard
 
-    fun toJsonString(config: ThemeConfig): String {
-        val recent = JSONArray().apply { config.recentColors.take(12).forEach { put(it) } }
-        val motion = JSONObject().apply {
-            put("preset", config.motion.preset.name)
-            put("durationMs", config.motion.durationMs)
-            put("dampingRatio", config.motion.dampingRatio.toDouble())
-            put("stiffness", config.motion.stiffness.toDouble())
-            put("pressScale", config.motion.pressScale.toDouble())
-            put("staggerMs", config.motion.staggerMs)
-            put("speedMultiplier", config.motion.speedMultiplier.toDouble())
-            put("transitionStyle", config.motion.transitionStyle.name)
-            put("hapticsEnabled", config.motion.hapticsEnabled)
-            put("hapticStrength", config.motion.hapticStrength.name)
-            put("reduceMotion", config.motion.reduceMotion)
-        }
-        val root = JSONObject().apply {
-            put("schema", 3)
-            put("presetName", config.presetName)
-            put("bgColor", config.bgColor or 0xFF000000L)
-            put("surfaceColor", config.surfaceColor)
-            put("accentColor", config.accentColor)
-            put("secondaryAccent", config.secondaryAccent)
-            put("borderColor", config.borderColor)
-            put("textPrimary", config.textPrimary)
-            put("textMuted", config.textMuted)
-            put("glowColor", config.glowColor)
-            put("surfaceMode", config.surfaceMode.name)
-            put("surfaceAlpha", config.surfaceAlpha.toDouble())
-            put("borderWidthDp", config.borderWidthDp.toDouble())
-            put("borderAlpha", config.borderAlpha.toDouble())
-            put("rimHighlightAlpha", config.rimHighlightAlpha.toDouble())
-            put("glowIntensity", config.glowIntensity.toDouble())
-            put("cornerRadiusDp", config.cornerRadiusDp.toDouble())
-            put("tileCornerRadiusDp", config.tileCornerRadiusDp.toDouble())
-            put("dockCornerRadiusDp", config.dockCornerRadiusDp.toDouble())
-            put("outerPaddingDp", config.outerPaddingDp.toDouble())
-            put("gridGapDp", config.gridGapDp.toDouble())
-            put("cardPaddingDp", config.cardPaddingDp.toDouble())
-            put("gridColumns", config.gridColumns)
-            put("tileHeightDp", config.tileHeightDp.toDouble())
-            put("fontSource", config.fontSource.name)
-            put("customFontName", config.customFontName)
-            put("followSystemFontScale", config.followSystemFontScale)
-            put("fontScale", config.fontScale.toDouble())
-            put("letterSpacingSp", config.letterSpacingSp.toDouble())
-            put("layoutPreset", config.layoutPreset.name)
-            put("dockStyle", config.dockStyle.name)
-            put("showHeader", config.showHeader)
-            put("showStatusPill", config.showStatusPill)
-            put("recentColors", recent)
-            put("motion", motion)
-        }
-        return root.toString(2)
-    }
-
-    fun fromJsonString(raw: String): ThemeConfig {
-        val d = ThemeConfig()
-        val dm = MotionConfig()
+    fun loadActive(context: Context): ThemeConfig {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_ACTIVE_CONFIG, null) ?: return YamrajPresets.CyberKernel
         return runCatching {
-            val root = JSONObject(raw)
-            val m = root.optJSONObject("motion")
-            val recentJson = root.optJSONArray("recentColors")
-            val recentList = if (recentJson != null && recentJson.length() > 0) {
-                List(recentJson.length()) { i -> recentJson.optLong(i, d.accentColor) and 0xFFFFFFFFL }
-                    .distinct().take(12)
-            } else d.recentColors
-            val motion = if (m != null) {
-                MotionConfig(
-                    preset = enumOrDefault(m.optString("preset"), dm.preset),
-                    durationMs = m.optInt("durationMs", dm.durationMs).coerceIn(0, 1000),
-                    dampingRatio = m.optDouble("dampingRatio", dm.dampingRatio.toDouble()).toFloat().coerceIn(0.35f, 1.0f),
-                    stiffness = m.optDouble("stiffness", dm.stiffness.toDouble()).toFloat().coerceIn(60f, 1800f),
-                    pressScale = m.optDouble("pressScale", dm.pressScale.toDouble()).toFloat().coerceIn(0.85f, 1.0f),
-                    staggerMs = m.optInt("staggerMs", dm.staggerMs).coerceIn(0, 120),
-                    speedMultiplier = m.optDouble("speedMultiplier", dm.speedMultiplier.toDouble()).toFloat().coerceIn(0.4f, 2.5f),
-                    transitionStyle = enumOrDefault(m.optString("transitionStyle"), dm.transitionStyle),
-                    hapticsEnabled = m.optBoolean("hapticsEnabled", dm.hapticsEnabled),
-                    hapticStrength = enumOrDefault(m.optString("hapticStrength"), dm.hapticStrength),
-                    reduceMotion = m.optBoolean("reduceMotion", dm.reduceMotion)
-                )
-            } else dm
-
-            ThemeConfig(
-                presetName = root.optString("presetName", d.presetName),
-                bgColor = (root.optLong("bgColor", d.bgColor) and 0xFFFFFFFFL) or 0xFF000000L,
-                surfaceColor = root.optLong("surfaceColor", d.surfaceColor) and 0xFFFFFFFFL,
-                accentColor = root.optLong("accentColor", d.accentColor) and 0xFFFFFFFFL,
-                secondaryAccent = root.optLong("secondaryAccent", d.secondaryAccent) and 0xFFFFFFFFL,
-                borderColor = root.optLong("borderColor", d.borderColor) and 0xFFFFFFFFL,
-                textPrimary = root.optLong("textPrimary", d.textPrimary) and 0xFFFFFFFFL,
-                textMuted = root.optLong("textMuted", d.textMuted) and 0xFFFFFFFFL,
-                glowColor = root.optLong("glowColor", d.glowColor) and 0xFFFFFFFFL,
-                surfaceMode = enumOrDefault(root.optString("surfaceMode"), d.surfaceMode),
-                surfaceAlpha = root.optDouble("surfaceAlpha", d.surfaceAlpha.toDouble()).toFloat().coerceIn(0.25f, 1.0f),
-                borderWidthDp = root.optDouble("borderWidthDp", d.borderWidthDp.toDouble()).toFloat().coerceIn(0f, 3.0f),
-                borderAlpha = root.optDouble("borderAlpha", d.borderAlpha.toDouble()).toFloat().coerceIn(0f, 1.0f),
-                rimHighlightAlpha = root.optDouble("rimHighlightAlpha", d.rimHighlightAlpha.toDouble()).toFloat().coerceIn(0f, 0.85f),
-                glowIntensity = root.optDouble("glowIntensity", d.glowIntensity.toDouble()).toFloat().coerceIn(0f, 1.0f),
-                cornerRadiusDp = root.optDouble("cornerRadiusDp", d.cornerRadiusDp.toDouble()).toFloat().coerceIn(0f, 36f),
-                tileCornerRadiusDp = root.optDouble("tileCornerRadiusDp", d.tileCornerRadiusDp.toDouble()).toFloat().coerceIn(0f, 32f),
-                dockCornerRadiusDp = root.optDouble("dockCornerRadiusDp", d.dockCornerRadiusDp.toDouble()).toFloat().coerceIn(10f, 40f),
-                outerPaddingDp = root.optDouble("outerPaddingDp", d.outerPaddingDp.toDouble()).toFloat().coerceIn(8f, 28f),
-                gridGapDp = root.optDouble("gridGapDp", d.gridGapDp.toDouble()).toFloat().coerceIn(6f, 24f),
-                cardPaddingDp = root.optDouble("cardPaddingDp", d.cardPaddingDp.toDouble()).toFloat().coerceIn(8f, 24f),
-                gridColumns = root.optInt("gridColumns", d.gridColumns).coerceIn(3, 5),
-                tileHeightDp = root.optDouble("tileHeightDp", d.tileHeightDp.toDouble()).toFloat().coerceIn(68f, 128f),
-                fontSource = enumOrDefault(root.optString("fontSource"), d.fontSource),
-                customFontName = root.optString("customFontName", d.customFontName),
-                followSystemFontScale = root.optBoolean("followSystemFontScale", d.followSystemFontScale),
-                fontScale = root.optDouble("fontScale", d.fontScale.toDouble()).toFloat().coerceIn(0.8f, 1.4f),
-                letterSpacingSp = root.optDouble("letterSpacingSp", d.letterSpacingSp.toDouble()).toFloat().coerceIn(-0.4f, 2.0f),
-                layoutPreset = enumOrDefault(root.optString("layoutPreset"), d.layoutPreset),
-                dockStyle = enumOrDefault(root.optString("dockStyle"), d.dockStyle),
-                showHeader = root.optBoolean("showHeader", d.showHeader),
-                showStatusPill = root.optBoolean("showStatusPill", d.showStatusPill),
-                recentColors = recentList,
-                motion = motion
-            )
-        }.getOrElse { d }
+            ThemeConfig.fromJson(JSONObject(raw), fallback = YamrajPresets.CyberKernel)
+        }.getOrDefault(YamrajPresets.CyberKernel)
     }
 
-    fun save(context: Context, config: ThemeConfig) {
-        runCatching {
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .putString(KEY_CONFIG, toJsonString(config))
-                .apply()
+    fun saveActive(context: Context, config: ThemeConfig) {
+        val safe = config.sanitized()
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_ACTIVE_CONFIG, safe.toJson(includeLocalPaths = true).toString()).apply()
+    }
+
+    fun exportYmThemeJson(config: ThemeConfig): String {
+        return config.sanitized().toJson(includeLocalPaths = false).toString(2)
+    }
+
+    fun importYmThemeJson(raw: String): ImportResult<ThemeConfig> {
+        if (raw.isBlank()) return ImportResult.Error("Empty .ymtheme content")
+        if (raw.toByteArray(Charsets.UTF_8).size > MAX_JSON_BYTES) {
+            return ImportResult.Error("File too large (max 2 MB)")
+        }
+        return runCatching {
+            val obj = JSONObject(raw)
+            val parsed = ThemeConfig.fromJson(obj, fallback = YamrajPresets.CyberKernel)
+            ImportResult.Ok(parsed)
+        }.getOrElse {
+            ImportResult.Error("Invalid JSON format: ${it.localizedMessage ?: "parse failed"}")
         }
     }
 
-    fun load(context: Context): ThemeConfig {
-        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_CONFIG, null) ?: return ThemeConfig()
-        return fromJsonString(raw)
+    fun importFontFromUri(context: Context, uri: Uri): ImportResult<ImportedFontItem> {
+        return runCatching {
+            val rawName = queryDisplayName(context, uri) ?: "imported_font_${System.currentTimeMillis()}.ttf"
+            val ext = if (rawName.endsWith(".otf", true)) ".otf" else ".ttf"
+            val safeBase = rawName.substringBeforeLast('.')
+                .replace(Regex("[^A-Za-z0-9_-]"), "_")
+                .take(36)
+                .ifBlank { "font_${System.currentTimeMillis()}" }
+
+            val dir = File(context.filesDir, "yamraj_fonts").apply { mkdirs() }
+            val outFile = File(dir, "$safeBase$ext")
+
+            val input = context.contentResolver.openInputStream(uri)
+                ?: return ImportResult.Error("Cannot open selected font")
+
+            var totalBytes = 0L
+            input.use { stream ->
+                FileOutputStream(outFile).use { out ->
+                    val buf = ByteArray(8192)
+                    while (true) {
+                        val read = stream.read(buf)
+                        if (read <= 0) break
+                        totalBytes += read
+                        if (totalBytes > MAX_FONT_BYTES) {
+                            outFile.delete()
+                            return ImportResult.Error("Font file exceeds 16 MB limit")
+                        }
+                        out.write(buf, 0, read)
+                    }
+                }
+            }
+
+            if (!isValidFontHeader(outFile)) {
+                outFile.delete()
+                return ImportResult.Error("File is not a valid .ttf or .otf font")
+            }
+
+            FontManager.clearCache()
+            ImportResult.Ok(
+                ImportedFontItem(
+                    name = safeBase.replace('_', ' '),
+                    path = outFile.absolutePath,
+                    sizeBytes = outFile.length()
+                )
+            )
+        }.getOrElse {
+            ImportResult.Error("Font import failed: ${it.localizedMessage ?: "unknown error"}")
+        }
     }
 
-    private inline fun <reified T : Enum<T>> enumOrDefault(raw: String, fallback: T): T {
-        return enumValues<T>().firstOrNull { it.name == raw } ?: fallback
+    private fun isValidFontHeader(file: File): Boolean {
+        if (!file.exists() || file.length() < 64) return false
+        return runCatching {
+            val header = ByteArray(4)
+            file.inputStream().use { if (it.read(header) < 4) return false }
+            val b0 = header[0].toInt() and 0xFF
+            val b1 = header[1].toInt() and 0xFF
+            val b2 = header[2].toInt() and 0xFF
+            val b3 = header[3].toInt() and 0xFF
+            val isTtf = (b0 == 0x00 && b1 == 0x01 && b2 == 0x00 && b3 == 0x00)
+            val tag = String(header, Charsets.US_ASCII)
+            isTtf || tag == "OTTO" || tag == "true" || tag == "ttcf"
+        }.getOrDefault(false)
+    }
+
+    fun importWallpaperFromUri(context: Context, uri: Uri): ImportResult<String> {
+        return runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, bounds)
+            } ?: return ImportResult.Error("Cannot open selected image")
+
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                return ImportResult.Error("Invalid image format")
+            }
+
+            val maxDim = max(bounds.outWidth, bounds.outHeight)
+            var sample = 1
+            while (maxDim / sample > 1600) {
+                sample *= 2
+            }
+
+            val decodeOpts = BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            val rawBitmap = context.contentResolver.openInputStream(uri)?.use {
+                BitmapFactory.decodeStream(it, null, decodeOpts)
+            } ?: return ImportResult.Error("Failed to decode wallpaper")
+
+            val orientation = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { ins ->
+                    ExifInterface(ins).getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION,
+                        ExifInterface.ORIENTATION_NORMAL
+                    )
+                } ?: ExifInterface.ORIENTATION_NORMAL
+            }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+
+            val bitmap = when (orientation) {
+                ExifInterface.ORIENTATION_ROTATE_90 -> rotateBitmap(rawBitmap, 90f)
+                ExifInterface.ORIENTATION_ROTATE_180 -> rotateBitmap(rawBitmap, 180f)
+                ExifInterface.ORIENTATION_ROTATE_270 -> rotateBitmap(rawBitmap, 270f)
+                else -> rawBitmap
+            }
+
+            val dir = File(context.filesDir, "yamraj_wallpapers").apply { mkdirs() }
+            // Keep folder clean with latest wallpaper
+            dir.listFiles()?.forEach { it.delete() }
+            val outFile = File(dir, "bg_${System.currentTimeMillis()}.jpg")
+            FileOutputStream(outFile).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 88, out)
+            }
+            bitmap.recycle()
+            ImportResult.Ok(outFile.absolutePath)
+        }.getOrElse {
+            ImportResult.Error("Wallpaper import failed: ${it.localizedMessage ?: "error"}")
+        }
+    }
+
+    fun readTextFromUri(context: Context, uri: Uri): ImportResult<String> {
+        return runCatching {
+            val text = context.contentResolver.openInputStream(uri)?.use { stream ->
+                val bytes = stream.readBytes()
+                if (bytes.size > MAX_JSON_BYTES) return ImportResult.Error("File exceeds 2 MB limit")
+                String(bytes, Charsets.UTF_8)
+            } ?: return ImportResult.Error("Cannot read selected file")
+            ImportResult.Ok(text)
+        }.getOrElse {
+            ImportResult.Error("Read failed: ${it.localizedMessage ?: "error"}")
+        }
+    }
+
+    fun writeTextToUri(context: Context, uri: Uri, content: String): ImportResult<Unit> {
+        return runCatching {
+            context.contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(content.toByteArray(Charsets.UTF_8))
+                out.flush()
+            } ?: return ImportResult.Error("Cannot write to selected location")
+            ImportResult.Ok(Unit)
+        }.getOrElse {
+            ImportResult.Error("Export failed: ${it.localizedMessage ?: "error"}")
+        }
+    }
+
+    private fun rotateBitmap(src: Bitmap, degrees: Float): Bitmap {
+        return runCatching {
+            val matrix = Matrix().apply { postRotate(degrees) }
+            val rotated = Bitmap.createBitmap(src, 0, 0, src.width, src.height, matrix, true)
+            if (rotated !== src) src.recycle()
+            rotated
+        }.getOrDefault(src)
+    }
+
+    private fun queryDisplayName(context: Context, uri: Uri): String? {
+        return runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        }.getOrNull()
     }
 }

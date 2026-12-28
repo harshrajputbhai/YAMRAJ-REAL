@@ -2,218 +2,269 @@ package com.yamraj.real
 
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.core.graphics.ColorUtils
-import com.yamraj.real.core.design.FontManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.yamraj.real.core.db.YamrajDb
+import com.yamraj.real.core.design.ColorMath
+import com.yamraj.real.core.design.HapticsEngine
+import com.yamraj.real.core.design.ThemeConfig
 import com.yamraj.real.core.design.ThemeStore
-import com.yamraj.real.core.design.TransitionStyle
-import com.yamraj.real.core.design.YamrajIcons
 import com.yamraj.real.core.design.YamrajRealTheme
-import com.yamraj.real.core.design.toComposeColor
-import com.yamraj.real.ui.components.DockItem
+import com.yamraj.real.core.design.YamrajRootBackground
+import com.yamraj.real.core.design.YamrajThemeController
+import com.yamraj.real.core.hardware.BatterySnapshot
+import com.yamraj.real.core.hardware.BatteryTelemetry
+import com.yamraj.real.core.hardware.NetworkMonitor
+import com.yamraj.real.core.hardware.NetworkSnapshot
+import com.yamraj.real.core.hardware.TorchController
+import com.yamraj.real.ui.components.DockTab
 import com.yamraj.real.ui.components.ElasticDock
+import com.yamraj.real.ui.screens.BatteryScreen
+import com.yamraj.real.ui.screens.HomeDestination
 import com.yamraj.real.ui.screens.HomeScreen
 import com.yamraj.real.ui.screens.LabsScreen
+import com.yamraj.real.ui.screens.NetworkScreen
 import com.yamraj.real.ui.screens.NotesScreen
 import com.yamraj.real.ui.screens.SettingsScreen
+import com.yamraj.real.ui.screens.ToolsScreen
+import com.yamraj.real.ui.screens.TorchScreen
 import com.yamraj.real.ui.screens.VaultScreen
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private sealed class AppRoute {
+    data class Tab(val tab: DockTab) : AppRoute()
+    data object Notes : AppRoute()
+    data object Torch : AppRoute()
+    data object Battery : AppRoute()
+    data object Network : AppRoute()
+    data object Tools : AppRoute()
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val initialConfig = ThemeStore.load(applicationContext)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        @Suppress("DEPRECATION")
+        run {
+            window.statusBarColor = AndroidColor.TRANSPARENT
+            window.navigationBarColor = AndroidColor.TRANSPARENT
+        }
 
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
-        )
+        val initialConfig = ThemeStore.loadActive(this)
+        val db = YamrajDb.getInstance(this)
+        val haptics = HapticsEngine(this)
+        val torchController = TorchController(this)
 
         setContent {
-            var config by remember { mutableStateOf(initialConfig) }
-            var initialized by remember { mutableStateOf(false) }
-            var showNotes by remember { mutableStateOf(false) }
-
-            val solidBg = config.bgColor or 0xFF000000L
-            val isLightBg = remember(solidBg) {
-                ColorUtils.calculateLuminance(solidBg.toInt()) > 0.52
-            }
-
-            LaunchedEffect(isLightBg) {
-                val style = if (isLightBg) {
-                    SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
-                } else {
-                    SystemBarStyle.dark(AndroidColor.TRANSPARENT)
-                }
-                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-            }
-
-            LaunchedEffect(config) {
-                if (!initialized) {
-                    initialized = true
-                } else {
-                    delay(200)
-                    ThemeStore.save(applicationContext, config)
-                }
-            }
-
-            val fontFamily = remember(config.fontSource, config.customFontName) {
-                FontManager.resolveFontFamily(applicationContext, config.fontSource, config.customFontName)
-            }
-
-            val dockItems = remember {
-                listOf(
-                    DockItem(0, "Home", YamrajIcons.Home),
-                    DockItem(1, "Vault", YamrajIcons.Vault),
-                    DockItem(2, "Labs", YamrajIcons.Labs),
-                    DockItem(3, "Studio", YamrajIcons.Settings)
-                )
-            }
-
-            YamrajRealTheme(config = config, fontFamily = fontFamily) {
-                val pagerState = rememberPagerState(initialPage = 0) { 4 }
-                val scope = rememberCoroutineScope()
-
-                val navigateTo: (Int) -> Unit = { page ->
-                    showNotes = false
-                    scope.launch {
-                        pagerState.animateScrollToPage(
-                            page = page.coerceIn(0, 3),
-                            animationSpec = config.motion.spec()
-                        )
+            YamrajAppRoot(
+                initialConfig = initialConfig,
+                db = db,
+                haptics = haptics,
+                torchController = torchController,
+                onApplySystemBarAppearance = { bgArgb ->
+                    val lightBars = ColorMath.isLightColor(bgArgb)
+                    WindowInsetsControllerCompat(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = lightBars
+                        isAppearanceLightNavigationBars = lightBars
                     }
                 }
+            )
+        }
+    }
+}
 
-                val glow = config.glowColor.toComposeColor()
+@Composable
+private fun YamrajAppRoot(
+    initialConfig: ThemeConfig,
+    db: YamrajDb,
+    haptics: HapticsEngine,
+    torchController: TorchController,
+    onApplySystemBarAppearance: (Int) -> Unit
+) {
+    val context = LocalContext.current
+    var config by remember { mutableStateOf(initialConfig) }
+    var route by remember { mutableStateOf<AppRoute>(AppRoute.Tab(DockTab.HOME)) }
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(solidBg.toComposeColor())
-                        .drawBehind {
-                            if (config.glowIntensity > 0.02f) {
-                                val r = size.width * 0.9f
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            glow.copy(alpha = (0.30f * config.glowIntensity).coerceAtMost(0.38f)),
-                                            Color.Transparent
-                                        ),
-                                        center = Offset(size.width * 0.5f, size.height * 0.04f),
-                                        radius = r
-                                    ),
-                                    center = Offset(size.width * 0.5f, size.height * 0.04f),
-                                    radius = r
-                                )
-                            }
+    var notesCount by remember { mutableIntStateOf(0) }
+    var vaultCount by remember { mutableIntStateOf(0) }
+    var battery by remember { mutableStateOf(BatterySnapshot()) }
+    var network by remember { mutableStateOf(NetworkSnapshot()) }
+    var torch by remember { mutableStateOf(torchController.initialState()) }
+
+    val controller = remember(haptics, context) {
+        YamrajThemeController(
+            updateConfig = { transform ->
+                val next = transform(config).sanitized()
+                config = next
+                ThemeStore.saveActive(context, next)
+            },
+            replaceConfig = { nextRaw ->
+                val next = nextRaw.sanitized()
+                config = next
+                ThemeStore.saveActive(context, next)
+            },
+            haptic = { kind ->
+                haptics.play(kind, config.motion.hapticStrength)
+            },
+            hapticsEngine = haptics,
+            notifyToast = { msg ->
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            }
+        )
+    }
+
+    LaunchedEffect(config.bgColor) {
+        onApplySystemBarAppearance(ThemeConfig.enforceOpaque(config.bgColor))
+    }
+
+    LaunchedEffect(Unit) {
+        notesCount = withContext(Dispatchers.IO) { db.countNotes() }
+        vaultCount = withContext(Dispatchers.IO) { db.countVaultItems() }
+        battery = BatteryTelemetry.readSnapshot(context)
+        network = NetworkMonitor.readSnapshot(context)
+    }
+
+    // Lifecycle-scoped hardware monitors (auto-unregistered on screen dispose!)
+    DisposableEffect(context) {
+        val batteryReceiver = BatteryTelemetry.registerReceiver(context) { snap -> battery = snap }
+        val networkCallback = NetworkMonitor.registerCallback(context) { snap -> network = snap }
+        val torchCallback = torchController.registerCallback { enabled ->
+            torch = torch.copy(isOn = enabled)
+        }
+        onDispose {
+            runCatching { context.unregisterReceiver(batteryReceiver) }
+            NetworkMonitor.unregisterCallback(context, networkCallback)
+            torchController.unregisterCallback(torchCallback)
+        }
+    }
+
+    BackHandler(enabled = route != AppRoute.Tab(DockTab.HOME)) {
+        route = AppRoute.Tab(DockTab.HOME)
+    }
+
+    fun toggleTorch(nextOn: Boolean? = null, level: Int = torch.currentLevel) {
+        val target = nextOn ?: !torch.isOn
+        torchController.setTorch(target, level)
+            .onSuccess { updated -> torch = updated }
+            .onFailure { err ->
+                torch = torch.copy(error = err.localizedMessage ?: "Torch busy or unavailable")
+                controller.notifyToast("Torch unavailable: ${err.localizedMessage ?: "busy"}")
+            }
+    }
+
+    val activeDockTab = when (val r = route) {
+        is AppRoute.Tab -> r.tab
+        else -> DockTab.HOME
+    }
+
+    YamrajRealTheme(config = config, controller = controller) {
+        YamrajRootBackground(config = config) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+            ) {
+                AnimatedContent(
+                    targetState = route,
+                    transitionSpec = {
+                        val dur = config.motion.effectiveDuration(220)
+                        if (config.motion.reduceMotion) {
+                            fadeIn(tween(80)) togetherWith fadeOut(tween(80))
+                        } else {
+                            (fadeIn(tween(dur)) + slideInHorizontally(tween(dur)) { it / 14 }) togetherWith
+                                (fadeOut(tween(dur / 2)) + slideOutHorizontally(tween(dur)) { -it / 20 })
                         }
-                ) {
-                    if (showNotes) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .displayCutoutPadding()
-                                .statusBarsPadding()
-                                .imePadding()
-                        ) {
-                            NotesScreen(
-                                config = config,
-                                onBack = { showNotes = false }
-                            )
-                        }
-                    } else {
-                        HorizontalPager(
-                            state = pagerState,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .displayCutoutPadding()
-                                .statusBarsPadding()
-                                .imePadding()
-                        ) { page ->
-                            val offset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
-                                .coerceIn(-1f, 1f)
-                            val absOff = abs(offset)
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .graphicsLayer {
-                                        if (!config.motion.reduceMotion) {
-                                            when (config.motion.transitionStyle) {
-                                                TransitionStyle.SLIDE -> Unit
-                                                TransitionStyle.FADE -> alpha = 1f - absOff * 0.45f
-                                                TransitionStyle.SCALE -> {
-                                                    val s = 1f - absOff * 0.06f
-                                                    scaleX = s; scaleY = s; alpha = 1f - absOff * 0.25f
-                                                }
-                                                TransitionStyle.ZOOM -> {
-                                                    val s = 1f - absOff * 0.14f
-                                                    scaleX = s; scaleY = s; alpha = 1f - absOff * 0.40f
-                                                }
-                                            }
-                                        }
+                    },
+                    label = "root_route"
+                ) { current ->
+                    when (current) {
+                        is AppRoute.Tab -> when (current.tab) {
+                            DockTab.HOME -> HomeScreen(
+                                notesCount = notesCount,
+                                vaultCount = vaultCount,
+                                battery = battery,
+                                network = network,
+                                torch = torch,
+                                onToggleTorchQuick = { toggleTorch() },
+                                onNavigate = { dest ->
+                                    route = when (dest) {
+                                        HomeDestination.NOTES -> AppRoute.Notes
+                                        HomeDestination.VAULT -> AppRoute.Tab(DockTab.VAULT)
+                                        HomeDestination.TORCH -> AppRoute.Torch
+                                        HomeDestination.BATTERY -> AppRoute.Battery
+                                        HomeDestination.NETWORK -> AppRoute.Network
+                                        HomeDestination.TOOLS -> AppRoute.Tools
+                                        HomeDestination.STUDIO -> AppRoute.Tab(DockTab.STUDIO)
+                                        HomeDestination.LABS -> AppRoute.Tab(DockTab.LABS)
                                     }
-                            ) {
-                                when (page) {
-                                    0 -> HomeScreen(
-                                        config = config,
-                                        onUpdateConfig = { config = it },
-                                        onNavigate = navigateTo,
-                                        onOpenNotes = { showNotes = true }
-                                    )
-                                    1 -> VaultScreen(
-                                        config = config,
-                                        onOpenSettings = { navigateTo(3) }
-                                    )
-                                    2 -> LabsScreen(
-                                        config = config,
-                                        onUpdateConfig = { config = it },
-                                        onOpenSettings = { navigateTo(3) }
-                                    )
-                                    3 -> SettingsScreen(
-                                        config = config,
-                                        onUpdateConfig = { config = it }
-                                    )
                                 }
-                            }
+                            )
+                            DockTab.VAULT -> VaultScreen(
+                                db = db,
+                                onCountChanged = { vaultCount = it }
+                            )
+                            DockTab.LABS -> LabsScreen()
+                            DockTab.STUDIO -> SettingsScreen(db = db)
                         }
-
-                        ElasticDock(
-                            items = dockItems,
-                            currentPage = pagerState.currentPage,
-                            pagerOffsetFraction = pagerState.currentPageOffsetFraction,
-                            config = config,
-                            onSelect = navigateTo,
-                            modifier = Modifier.align(Alignment.BottomCenter)
+                        AppRoute.Notes -> NotesScreen(
+                            db = db,
+                            onBack = { route = AppRoute.Tab(DockTab.HOME) },
+                            onCountChanged = { notesCount = it }
+                        )
+                        AppRoute.Torch -> TorchScreen(
+                            torch = torch,
+                            onToggle = { toggleTorch() },
+                            onSetLevel = { lvl ->
+                                torch = torch.copy(currentLevel = lvl)
+                                if (torch.isOn) toggleTorch(true, lvl)
+                            },
+                            onBack = { route = AppRoute.Tab(DockTab.HOME) }
+                        )
+                        AppRoute.Battery -> BatteryScreen(
+                            battery = battery,
+                            onBack = { route = AppRoute.Tab(DockTab.HOME) }
+                        )
+                        AppRoute.Network -> NetworkScreen(
+                            network = network,
+                            onBack = { route = AppRoute.Tab(DockTab.HOME) }
+                        )
+                        AppRoute.Tools -> ToolsScreen(
+                            onBack = { route = AppRoute.Tab(DockTab.HOME) }
                         )
                     }
                 }
+
+                ElasticDock(
+                    selectedTab = activeDockTab,
+                    onSelect = { tab -> route = AppRoute.Tab(tab) },
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
             }
         }
     }

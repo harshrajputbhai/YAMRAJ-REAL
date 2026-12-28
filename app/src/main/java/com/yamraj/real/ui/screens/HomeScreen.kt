@@ -1,14 +1,15 @@
 package com.yamraj.real.ui.screens
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,444 +18,372 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import com.yamraj.real.core.design.ColorTarget
-import com.yamraj.real.core.design.DockStyle
-import com.yamraj.real.core.design.HapticsEngine
-import com.yamraj.real.core.design.LayoutPreset
-import com.yamraj.real.core.design.ThemeConfig
+import com.yamraj.real.core.design.HapticKind
+import com.yamraj.real.core.design.LocalYamrajConfig
+import com.yamraj.real.core.design.LocalYamrajController
 import com.yamraj.real.core.design.YamrajIcons
-import com.yamraj.real.core.design.argbToHex
-import com.yamraj.real.core.design.toComposeColor
+import com.yamraj.real.core.design.YamrajPresets
 import com.yamraj.real.core.design.yamrajPressScale
-import com.yamraj.real.core.design.yamrajSurfaceCard
-import com.yamraj.real.ui.components.YamrajColorPickerDialog
+import com.yamraj.real.core.design.yamrajSurface
+import com.yamraj.real.core.hardware.BatterySnapshot
+import com.yamraj.real.core.hardware.NetworkSnapshot
+import com.yamraj.real.core.hardware.TorchState
+import com.yamraj.real.ui.components.YamrajChip
+import com.yamraj.real.ui.components.YamrajSectionCard
 import com.yamraj.real.ui.components.YamrajSlider
-import kotlinx.coroutines.delay
+import com.yamraj.real.ui.components.YamrajStatPill
 
-private data class HomeModule(
+enum class HomeDestination {
+    NOTES,
+    VAULT,
+    TORCH,
+    BATTERY,
+    NETWORK,
+    TOOLS,
+    STUDIO,
+    LABS
+}
+
+private data class HomeTileItem(
     val title: String,
-    val subtitle: String,
     val badge: String,
     val icon: ImageVector,
-    val targetPage: Int? = null,
-    val openNotes: Boolean = false
-)
-
-private val homeModules = listOf(
-    HomeModule("Vault", "Biometric lock shell", "Phase 4", YamrajIcons.Vault, targetPage = 1),
-    HomeModule("Notes", "Offline SQLite notes", "Live", YamrajIcons.Notes, openNotes = true),
-    HomeModule("Labs", "Motion playground", "Live", YamrajIcons.Labs, targetPage = 2),
-    HomeModule("Tools", "Utilities & scripts", "Phase 4", YamrajIcons.Tools),
-    HomeModule("Battery", "Live level & temp", "Phase 4", YamrajIcons.Battery),
-    HomeModule("Torch", "CameraManager flash", "Phase 4", YamrajIcons.Torch),
-    HomeModule("Display", "Appearance engine", "Live", YamrajIcons.Display, targetPage = 3),
-    HomeModule("Network", "Connectivity panel", "Phase 4", YamrajIcons.Network)
+    val destination: HomeDestination,
+    val accentArgb: Int? = null,
+    val active: Boolean = false
 )
 
 @Composable
 fun HomeScreen(
-    config: ThemeConfig,
-    onUpdateConfig: (ThemeConfig) -> Unit,
-    onNavigate: (Int) -> Unit,
-    onOpenNotes: () -> Unit
+    notesCount: Int,
+    vaultCount: Int,
+    battery: BatterySnapshot,
+    network: NetworkSnapshot,
+    torch: TorchState,
+    onToggleTorchQuick: () -> Unit,
+    onNavigate: (HomeDestination) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    var selectedInfo by remember { mutableStateOf<HomeModule?>(null) }
-    var showAccentPicker by remember { mutableStateOf(false) }
+    val config = LocalYamrajConfig.current
+    val ctrl = LocalYamrajController.current
+    val accent = Color(config.accentColor)
 
-    val bottomClearance = if (config.dockStyle == DockStyle.FLOATING_GLASS) 116.dp
-    else if (config.dockStyle == DockStyle.PINNED_BAR) 90.dp else 28.dp
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = config.outerPaddingDp.dp,
-            end = config.outerPaddingDp.dp,
-            top = 12.dp,
-            bottom = bottomClearance
+    val tiles = listOf(
+        HomeTileItem("Notes", "$notesCount saved", YamrajIcons.Notes, HomeDestination.NOTES),
+        HomeTileItem("Vault", "$vaultCount locked", YamrajIcons.Shield, HomeDestination.VAULT, accentArgb = 0xFF38BDF8.toInt()),
+        HomeTileItem(
+            title = "Torch",
+            badge = if (torch.isOn) "ON" else "Ready",
+            icon = YamrajIcons.Torch,
+            destination = HomeDestination.TORCH,
+            accentArgb = if (torch.isOn) 0xFFF59E0B.toInt() else null,
+            active = torch.isOn
         ),
-        verticalArrangement = Arrangement.spacedBy(config.gridGapDp.dp)
-    ) {
-        if (config.showHeader) {
-            item(key = "header") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    horizontalAlignment = if (config.layoutPreset == LayoutPreset.GRID_DOCK) {
-                        Alignment.CenterHorizontally
-                    } else Alignment.Start
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(9.dp)
-                                .background(config.accentColor.toComposeColor(), CircleShape)
-                        )
-                        Text(
-                            text = "YAMRAJ REAL",
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = config.textPrimary.toComposeColor(),
-                            letterSpacing = 2.sp
-                        )
-                    }
-                    if (config.showStatusPill) {
-                        Spacer(Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(config.accentColor.toComposeColor().copy(alpha = 0.14f))
-                                .border(1.dp, config.accentColor.toComposeColor().copy(alpha = 0.35f), CircleShape)
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Phase 3 • ${config.presetName} • ${config.motion.preset.label}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = config.secondaryAccent.toComposeColor()
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        HomeTileItem("Battery", "${battery.percent}%", YamrajIcons.Battery, HomeDestination.BATTERY, accentArgb = if (battery.isCharging) 0xFF22C55E.toInt() else null),
+        HomeTileItem("Network", network.transportLabel.take(10), YamrajIcons.Network, HomeDestination.NETWORK),
+        HomeTileItem("Tools", "Inspector", YamrajIcons.Tools, HomeDestination.TOOLS),
+        HomeTileItem("Studio", config.surfaceMode.label, YamrajIcons.Studio, HomeDestination.STUDIO),
+        HomeTileItem("Labs", config.motion.preset.label, YamrajIcons.Labs, HomeDestination.LABS)
+    )
 
-        if (config.layoutPreset == LayoutPreset.DASHBOARD) {
-            items(homeModules.size, key = { "dash_$it" }) { idx ->
-                val mod = homeModules[idx]
-                StaggeredReveal(index = idx, config = config) {
-                    DashboardModuleCard(
-                        module = mod,
-                        config = config,
-                        onClick = {
-                            if (config.motion.hapticsEnabled) HapticsEngine.click(context, config.motion.hapticStrength)
-                            when {
-                                mod.openNotes -> onOpenNotes()
-                                mod.targetPage != null -> onNavigate(mod.targetPage)
-                                else -> selectedInfo = mod
-                            }
-                        }
-                    )
-                }
-            }
-        } else {
-            val rows = homeModules.chunked(config.gridColumns.coerceIn(3, 5))
-            items(rows.size, key = { "row_$it" }) { rowIndex ->
-                val rowItems = rows[rowIndex]
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(config.gridGapDp.dp)
-                ) {
-                    rowItems.forEachIndexed { colIndex, mod ->
-                        val flatIdx = rowIndex * config.gridColumns + colIndex
-                        Box(modifier = Modifier.weight(1f)) {
-                            StaggeredReveal(index = flatIdx, config = config) {
-                                GridModuleTile(
-                                    module = mod,
-                                    config = config,
-                                    onClick = {
-                                        if (config.motion.hapticsEnabled) HapticsEngine.click(context, config.motion.hapticStrength)
-                                        when {
-                                            mod.openNotes -> onOpenNotes()
-                                            mod.targetPage != null -> onNavigate(mod.targetPage)
-                                            else -> selectedInfo = mod
-                                        }
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    repeat((config.gridColumns - rowItems.size).coerceAtLeast(0)) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-                }
-            }
-        }
-
-        item(key = "quick_appearance") {
-            StaggeredReveal(index = homeModules.size + 1, config = config) {
-                QuickAppearanceCard(
-                    config = config,
-                    onUpdateConfig = onUpdateConfig,
-                    onOpenPicker = { showAccentPicker = true },
-                    onOpenStudio = { onNavigate(3) }
-                )
-            }
-        }
-
-        if (config.layoutPreset == LayoutPreset.MIX) {
-            item(key = "mix_status") {
-                StaggeredReveal(index = homeModules.size + 2, config = config) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .yamrajSurfaceCard(config)
-                            .clickable { onNavigate(2) }
-                            .padding(config.cardPaddingDp.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Motion Playground", style = MaterialTheme.typography.titleMedium, color = config.textPrimary.toComposeColor())
-                            Text(
-                                "Tap to test ${config.motion.preset.label} • ${config.motion.durationMs}ms springs",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = config.textMuted.toComposeColor()
-                            )
-                        }
-                        Icon(YamrajIcons.ChevronRight, contentDescription = null, tint = config.accentColor.toComposeColor(), modifier = Modifier.size(20.dp))
-                    }
-                }
-            }
-        }
-    }
-
-    selectedInfo?.let { mod ->
-        Dialog(onDismissRequest = { selectedInfo = null }) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .yamrajSurfaceCard(config, accentHighlight = true)
-                    .padding(20.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(mod.icon, contentDescription = null, tint = config.accentColor.toComposeColor(), modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text(mod.title, style = MaterialTheme.typography.titleLarge, color = config.textPrimary.toComposeColor())
-                }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "${mod.subtitle}. Ye module ${mod.badge} mein non-root Android API ke saath connect hoga.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = config.textMuted.toComposeColor()
-                )
-                Spacer(Modifier.height(16.dp))
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.End)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(config.accentColor.toComposeColor().copy(alpha = 0.22f))
-                        .clickable { selectedInfo = null }
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    Text("OK", style = MaterialTheme.typography.labelLarge, color = config.accentColor.toComposeColor())
-                }
-            }
-        }
-    }
-
-    if (showAccentPicker) {
-        YamrajColorPickerDialog(
-            title = "Accent Color",
-            initialArgb = config.accentColor,
-            recentColors = config.recentColors,
-            config = config,
-            onDismiss = { showAccentPicker = false },
-            onConfirm = { picked ->
-                onUpdateConfig(config.withColor(ColorTarget.ACCENT, picked).copy(glowColor = picked))
-                showAccentPicker = false
-            }
-        )
-    }
-}
-
-@Composable
-private fun GridModuleTile(
-    module: HomeModule,
-    config: ThemeConfig,
-    onClick: () -> Unit
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val isLive = module.badge == "Live"
+    val cols = config.layout.gridColumns.coerceIn(3, 5)
+    val rows = tiles.chunked(cols)
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(config.tileHeightDp.dp)
-            .yamrajPressScale(interaction, config.motion)
-            .yamrajSurfaceCard(config, cornerRadiusDp = config.tileCornerRadiusDp.dp, accentHighlight = isLive)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp)
+            .padding(top = if (config.layout.compactHeader) 10.dp else 16.dp, bottom = 112.dp)
     ) {
-        Icon(
-            imageVector = module.icon,
-            contentDescription = module.title,
-            tint = if (isLive) config.accentColor.toComposeColor() else config.textPrimary.toComposeColor().copy(alpha = 0.85f),
-            modifier = Modifier.size(24.dp)
-        )
-        Spacer(Modifier.height(7.dp))
-        Text(
-            text = module.title,
-            style = MaterialTheme.typography.labelMedium,
-            color = config.textPrimary.toComposeColor(),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun DashboardModuleCard(
-    module: HomeModule,
-    config: ThemeConfig,
-    onClick: () -> Unit
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val isLive = module.badge == "Live"
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .yamrajPressScale(interaction, config.motion)
-            .yamrajSurfaceCard(config, accentHighlight = isLive)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(config.cardPaddingDp.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(42.dp)
-                .clip(RoundedCornerShape((config.tileCornerRadiusDp * 0.65f).coerceAtLeast(8f).dp))
-                .background(
-                    (if (isLive) config.accentColor else config.borderColor)
-                        .toComposeColor()
-                        .copy(alpha = if (isLive) 0.2f else 0.4f)
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(module.icon, contentDescription = module.title, tint = if (isLive) config.accentColor.toComposeColor() else config.textPrimary.toComposeColor(), modifier = Modifier.size(21.dp))
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(module.title, style = MaterialTheme.typography.titleMedium, color = config.textPrimary.toComposeColor())
-            Text(module.subtitle, style = MaterialTheme.typography.bodySmall, color = config.textMuted.toComposeColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Text(module.badge, style = MaterialTheme.typography.labelSmall, color = if (isLive) config.secondaryAccent.toComposeColor() else config.textMuted.toComposeColor())
-    }
-}
-
-@Composable
-private fun QuickAppearanceCard(
-    config: ThemeConfig,
-    onUpdateConfig: (ThemeConfig) -> Unit,
-    onOpenPicker: () -> Unit,
-    onOpenStudio: () -> Unit
-) {
-    val context = LocalContext.current
-    val quickAccents = listOf(0xFF2563EBL, 0xFF38BDF8L, 0xFFFF1212L, 0xFF10B981L, 0xFFA855F7L)
-    val accent = config.accentColor.toComposeColor()
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .yamrajSurfaceCard(config)
-            .padding(config.cardPaddingDp.dp)
-    ) {
+        // Hero Header
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
-                Text("Settings • Appearance", style = MaterialTheme.typography.titleSmall, color = config.textPrimary.toComposeColor())
-                Text("Accent ${argbToHex(config.accentColor)} • Card ${config.cornerRadiusDp.toInt()}dp • Tile ${config.tileCornerRadiusDp.toInt()}dp", style = MaterialTheme.typography.bodySmall, color = config.textMuted.toComposeColor())
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "YAMRAJ REAL",
+                    style = if (config.layout.compactHeader) MaterialTheme.typography.titleLarge else MaterialTheme.typography.displayLarge,
+                    color = Color(config.textPrimary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "${config.name} • ${config.surfaceMode.label} • Non-root",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(config.textSecondary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            Text(
-                "Studio",
-                style = MaterialTheme.typography.labelLarge,
-                color = accent,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onOpenStudio).padding(horizontal = 8.dp, vertical = 4.dp)
+
+            // Quick Torch toggle pill
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(
+                        if (torch.isOn) Color(0xFFF59E0B).copy(alpha = 0.24f) else Color(config.surfaceElevated),
+                        CircleShape
+                    )
+                    .border(
+                        BorderStroke(
+                            1.dp,
+                            if (torch.isOn) Color(0xFFF59E0B) else Color(config.borderColor)
+                        ),
+                        CircleShape
+                    )
+                    .clickable {
+                        ctrl.haptic(HapticKind.CLICK)
+                        onToggleTorchQuick()
+                    }
+                    .padding(horizontal = 12.dp, vertical = 9.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = YamrajIcons.Torch,
+                        contentDescription = "Quick Torch",
+                        tint = if (torch.isOn) Color(0xFFF59E0B) else Color(config.textSecondary),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = if (torch.isOn) "ON" else "OFF",
+                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+                        color = if (torch.isOn) Color(0xFFF59E0B) else Color(config.textPrimary)
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // Live Telemetry Strip
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            YamrajStatPill(
+                label = "Battery",
+                value = "${battery.percent}%${if (battery.isCharging) " ⚡" else ""}",
+                accent = if (battery.percent <= 20 && !battery.isCharging) Color(config.dangerColor) else accent,
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable {
+                        ctrl.haptic(HapticKind.TICK)
+                        onNavigate(HomeDestination.BATTERY)
+                    }
+            )
+            YamrajStatPill(
+                label = "Network",
+                value = if (network.hasValidatedInternet) network.transportLabel else "Offline",
+                accent = if (network.hasValidatedInternet) Color(config.accentSecondary) else Color(config.warningColor),
+                modifier = Modifier
+                    .weight(1.25f)
+                    .clickable {
+                        ctrl.haptic(HapticKind.TICK)
+                        onNavigate(HomeDestination.NETWORK)
+                    }
+            )
+            YamrajStatPill(
+                label = "Vault",
+                value = "$vaultCount",
+                accent = Color(config.textPrimary),
+                modifier = Modifier
+                    .weight(0.75f)
+                    .clickable {
+                        ctrl.haptic(HapticKind.TICK)
+                        onNavigate(HomeDestination.VAULT)
+                    }
             )
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(18.dp))
 
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            quickAccents.forEach { swatch ->
-                val selected = (swatch and 0x00FFFFFFL) == (config.accentColor and 0x00FFFFFFL)
-                Box(
-                    modifier = Modifier
-                        .size(26.dp)
-                        .clip(CircleShape)
-                        .background(swatch.toComposeColor())
-                        .border(if (selected) 2.5.dp else 1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.2f), CircleShape)
-                        .clickable {
-                            if (config.motion.hapticsEnabled) HapticsEngine.click(context, config.motion.hapticStrength)
-                            onUpdateConfig(config.withColor(ColorTarget.ACCENT, swatch).copy(glowColor = swatch))
-                        }
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(26.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.08f))
-                    .border(1.dp, Color.White.copy(alpha = 0.3f), CircleShape)
-                    .clickable(onClick = onOpenPicker),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(YamrajIcons.Plus, contentDescription = "Custom color", tint = config.textPrimary.toComposeColor(), modifier = Modifier.size(14.dp))
+        // Adaptive Super-App Grid
+        Text(
+            text = "Modules",
+            style = MaterialTheme.typography.titleMedium,
+            color = Color(config.textPrimary)
+        )
+        Spacer(Modifier.height(10.dp))
+
+        Column(verticalArrangement = Arrangement.spacedBy(config.layout.tileGapDp.dp)) {
+            rows.forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(config.layout.tileGapDp.dp)
+                ) {
+                    rowItems.forEach { item ->
+                        HomeModuleTile(
+                            item = item,
+                            onClick = {
+                                ctrl.haptic(HapticKind.CLICK)
+                                onNavigate(item.destination)
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    repeat(cols - rowItems.size) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(20.dp))
 
-        YamrajSlider(
-            value = config.cornerRadiusDp,
-            onValueChange = { onUpdateConfig(config.copy(cornerRadiusDp = it)) },
-            valueRange = 0f..36f,
-            activeColor = accent,
-            trackColor = config.borderColor.toComposeColor().copy(alpha = 0.65f)
-        )
+        // Live Appearance Quick Card
+        YamrajSectionCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Appearance • Live",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color(config.textPrimary)
+                    )
+                    Text(
+                        text = "Instant token control • zero rebuild",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(config.textSecondary)
+                    )
+                }
+                Text(
+                    text = "Studio →",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = accent,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            ctrl.haptic(HapticKind.TICK)
+                            onNavigate(HomeDestination.STUDIO)
+                        }
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                YamrajPresets.all.take(5).forEach { preset ->
+                    YamrajChip(
+                        label = preset.name,
+                        selected = config.id == preset.id,
+                        accentOverride = Color(preset.accentColor),
+                        onClick = {
+                            ctrl.replaceConfig(preset.copy(recentColors = config.recentColors))
+                            ctrl.notifyToast("Applied ${preset.name}")
+                        }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            YamrajSlider(
+                value = config.tileRadiusDp,
+                onValueChange = { r -> ctrl.updateConfig { it.copy(tileRadiusDp = r) } },
+                valueRange = 8f..32f,
+                label = "Tile Radius",
+                valueLabel = "${config.tileRadiusDp.toInt()} dp"
+            )
+            YamrajSlider(
+                value = config.glowIntensity,
+                onValueChange = { g -> ctrl.updateConfig { it.copy(glowIntensity = g) } },
+                valueRange = 0f..0.75f,
+                label = "Ambient Glow",
+                valueLabel = "${(config.glowIntensity * 100).toInt()}%"
+            )
+        }
     }
 }
 
 @Composable
-private fun StaggeredReveal(
-    index: Int,
-    config: ThemeConfig,
-    content: @Composable () -> Unit
+private fun HomeModuleTile(
+    item: HomeTileItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    var visible by remember { mutableStateOf(config.motion.reduceMotion) }
-    LaunchedEffect(config.motion.reduceMotion) {
-        if (config.motion.reduceMotion) {
-            visible = true
-        } else {
-            delay((index * config.motion.effectiveStaggerMs()).coerceAtMost(450L))
-            visible = true
+    val config = LocalYamrajConfig.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val tint = item.accentArgb?.let { Color(it) } ?: Color(config.accentColor)
+    val shape = RoundedCornerShape(config.tileRadiusDp.dp)
+
+    Column(
+        modifier = modifier
+            .yamrajPressScale(pressed, config.motion)
+            .yamrajSurface(config, shape = shape, elevated = item.active, accentHighlight = item.active)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            )
+            .padding(vertical = 14.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size((config.layout.iconSizeDp + 18f).dp)
+                .clip(CircleShape)
+                .background(tint.copy(alpha = if (item.active) 0.28f else 0.14f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = item.icon,
+                contentDescription = item.title,
+                tint = tint,
+                modifier = Modifier.size(config.layout.iconSizeDp.dp)
+            )
         }
-    }
-    val alpha by animateFloatAsState(if (visible) 1f else 0f, config.motion.spec(), label = "reveal_alpha")
-    val offsetY by animateFloatAsState(if (visible) 0f else 22f, config.motion.spec(), label = "reveal_y")
-    Box(modifier = Modifier.graphicsLayer { this.alpha = alpha; translationY = offsetY }) {
-        content()
+        if (config.layout.showTileLabels) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = item.title,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(config.textPrimary),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = item.badge,
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(config.textMuted),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }

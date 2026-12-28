@@ -1,253 +1,623 @@
 package com.yamraj.real.core.design
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.Locale
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
 
-enum class LayoutPreset(val label: String) {
-    GRID_DOCK("Grid + Dock"),
-    DASHBOARD("Dashboard"),
-    MIX("Mix")
+enum class SurfaceMode(val label: String, val subtitle: String) {
+    OLED_SOLID("OLED", "Pure black matte"),
+    SOFT_GLASS("Soft Glass", "Tinted + specular rim"),
+    FROSTED_GLASS("Frosted", "Deep glass sheen"),
+    OUTLINE_ONLY("Wire", "Hairline minimal"),
+    MATERIAL_3("Material 3", "Tonal elevation")
 }
 
-enum class SurfaceMode(val label: String) {
-    FLAT_OLED("Flat OLED"),
-    TINTED_GLASS("Tinted Glass"),
-    FROSTED_SOFT("Frosted Soft")
+enum class BgMode(val label: String) {
+    SOLID("Solid"),
+    GRADIENT_LINEAR("Linear"),
+    GRADIENT_RADIAL("Radial"),
+    WALLPAPER("Wallpaper")
 }
 
-enum class FontSource(val label: String) {
+enum class MotionPreset(
+    val label: String,
+    val stiffness: Float,
+    val dampingRatio: Float,
+    val durationScale: Float,
+    val staggerMs: Int,
+    val pressScale: Float
+) {
+    SNAPPY("Snappy", 620f, 0.78f, 0.75f, 24, 0.96f),
+    BALANCED("Balanced", 420f, 0.80f, 1.00f, 36, 0.95f),
+    IOS_FLUID("iOS Fluid", 340f, 0.86f, 1.08f, 42, 0.95f),
+    BOUNCY("Bouncy", 280f, 0.58f, 1.15f, 48, 0.92f),
+    REDUCED("Reduced", 900f, 1.00f, 0.25f, 0, 0.985f)
+}
+
+enum class HapticStrength(val label: String, val scale: Float) {
+    OFF("Off", 0f),
+    LIGHT("Light", 0.45f),
+    CRISP("Crisp", 0.75f),
+    STRONG("Strong", 1.0f)
+}
+
+enum class FontSourceType(val label: String) {
     SYSTEM_SANS("System Sans"),
     SYSTEM_MONO("Mono"),
     BUNDLED_INTER("Bundled Inter"),
-    CUSTOM_IMPORT("Imported")
+    BUNDLED_MONO("Bundled Mono"),
+    IMPORTED("Imported")
 }
 
-enum class MotionPreset(val label: String) {
-    SMOOTH("Smooth"),
-    SNAPPY("Snappy"),
-    BOUNCY("Bouncy"),
-    INSTANT("Instant")
+enum class HeaderWeightOption(val label: String, val weightValue: Int) {
+    REGULAR("Regular", 400),
+    MEDIUM("Medium", 500),
+    SEMIBOLD("SemiBold", 600),
+    BOLD("Bold", 700)
 }
 
-enum class TransitionStyle(val label: String) {
-    SLIDE("Slide"),
-    FADE("Fade"),
-    SCALE("Scale"),
-    ZOOM("Zoom")
-}
-
-enum class DockStyle(val label: String) {
-    FLOATING_GLASS("Floating Glass"),
-    PINNED_BAR("Pinned Bar"),
-    HIDDEN("Hidden")
-}
-
-enum class ColorTarget(val label: String, val subtitle: String, val allowAlpha: Boolean = true) {
-    BG("Background", "Root OLED base (alpha locked 100%)", allowAlpha = false),
-    SURFACE("Surface Card", "Tiles, sheets and dock fill"),
-    ACCENT("Primary Accent", "Active icons, pills and sliders"),
-    SECONDARY("Secondary Accent", "Highlights and status tags"),
-    BORDER("Border", "Hairline edges around cards"),
-    TEXT_PRIMARY("Text Primary", "Headings and main labels"),
-    TEXT_MUTED("Text Muted", "Subtitles and helper copy"),
-    GLOW("Glow Aura", "Ambient top & active dock glow")
-}
-
-@Immutable
 data class MotionConfig(
-    val preset: MotionPreset = MotionPreset.SMOOTH,
-    val durationMs: Int = 280,
-    val dampingRatio: Float = 0.78f,
-    val stiffness: Float = 420f,
-    val pressScale: Float = 0.94f,
-    val staggerMs: Int = 35,
-    val speedMultiplier: Float = 1.0f,
-    val transitionStyle: TransitionStyle = TransitionStyle.SCALE,
-    val hapticsEnabled: Boolean = true,
+    val preset: MotionPreset = MotionPreset.IOS_FLUID,
+    val stiffness: Float = MotionPreset.IOS_FLUID.stiffness,
+    val dampingRatio: Float = MotionPreset.IOS_FLUID.dampingRatio,
+    val durationScale: Float = MotionPreset.IOS_FLUID.durationScale,
+    val staggerMs: Int = MotionPreset.IOS_FLUID.staggerMs,
+    val pressScale: Float = MotionPreset.IOS_FLUID.pressScale,
+    val reduceMotion: Boolean = false,
+    val enable3DTilt: Boolean = true,
     val hapticStrength: HapticStrength = HapticStrength.CRISP,
-    val reduceMotion: Boolean = false
+    val hapticOnScrollTicks: Boolean = true
 ) {
-    fun effectiveDurationMs(): Int {
-        if (reduceMotion || preset == MotionPreset.INSTANT) return 0
-        val scaled = (durationMs / speedMultiplier.coerceIn(0.4f, 2.5f)).toInt()
-        return scaled.coerceIn(50, 1200)
+    fun effectiveDuration(baseMs: Int): Int {
+        if (reduceMotion) return max(40, (baseMs * 0.22f).toInt())
+        return max(60, (baseMs * durationScale).toInt())
     }
 
-    fun effectiveStaggerMs(): Long {
-        if (reduceMotion || preset == MotionPreset.INSTANT) return 0L
-        return (staggerMs / speedMultiplier.coerceIn(0.4f, 2.5f)).toLong().coerceIn(0L, 120L)
-    }
+    fun sanitized(): MotionConfig = copy(
+        stiffness = stiffness.coerceIn(120f, 1200f),
+        dampingRatio = dampingRatio.coerceIn(0.35f, 1.0f),
+        durationScale = durationScale.coerceIn(0.2f, 2.2f),
+        staggerMs = staggerMs.coerceIn(0, 120),
+        pressScale = pressScale.coerceIn(0.88f, 0.99f)
+    )
 
-    fun <T> spec(): FiniteAnimationSpec<T> {
-        if (reduceMotion || preset == MotionPreset.INSTANT) return snap()
-        return when (preset) {
-            MotionPreset.SNAPPY -> tween(
-                durationMillis = effectiveDurationMs(),
-                easing = FastOutSlowInEasing
-            )
-            MotionPreset.SMOOTH, MotionPreset.BOUNCY -> spring(
-                dampingRatio = dampingRatio.coerceIn(0.35f, 1.0f),
-                stiffness = (stiffness * speedMultiplier.coerceIn(0.4f, 2.5f)).coerceIn(60f, 1800f)
-            )
-            MotionPreset.INSTANT -> snap()
-        }
-    }
-
-    fun withPreset(target: MotionPreset): MotionConfig = when (target) {
-        MotionPreset.SMOOTH -> copy(
-            preset = target, durationMs = 280, dampingRatio = 0.78f, stiffness = 420f,
-            pressScale = 0.94f, staggerMs = 35, reduceMotion = false
-        )
-        MotionPreset.SNAPPY -> copy(
-            preset = target, durationMs = 150, dampingRatio = 0.92f, stiffness = 900f,
-            pressScale = 0.96f, staggerMs = 18, reduceMotion = false
-        )
-        MotionPreset.BOUNCY -> copy(
-            preset = target, durationMs = 420, dampingRatio = 0.48f, stiffness = 340f,
-            pressScale = 0.90f, staggerMs = 50, reduceMotion = false
-        )
-        MotionPreset.INSTANT -> copy(
-            preset = target, durationMs = 0, pressScale = 1.0f, staggerMs = 0, reduceMotion = true
-        )
-    }
-}
-
-@Immutable
-data class ThemeConfig(
-    val presetName: String = "OLED Blue",
-    val bgColor: Long = 0xFF000000L,
-    val surfaceColor: Long = 0xFF0D1117L,
-    val accentColor: Long = 0xFF2563EBL,
-    val secondaryAccent: Long = 0xFF38BDF8L,
-    val borderColor: Long = 0xFF1E293BL,
-    val textPrimary: Long = 0xFFE6EDF3L,
-    val textMuted: Long = 0xFF8B949EL,
-    val glowColor: Long = 0xFF2563EBL,
-    val surfaceMode: SurfaceMode = SurfaceMode.TINTED_GLASS,
-    val surfaceAlpha: Float = 0.92f,
-    val borderWidthDp: Float = 1.0f,
-    val borderAlpha: Float = 0.75f,
-    val rimHighlightAlpha: Float = 0.22f,
-    val glowIntensity: Float = 0.26f,
-    val cornerRadiusDp: Float = 20f,
-    val tileCornerRadiusDp: Float = 18f,
-    val dockCornerRadiusDp: Float = 28f,
-    val outerPaddingDp: Float = 16f,
-    val gridGapDp: Float = 12f,
-    val cardPaddingDp: Float = 14f,
-    val gridColumns: Int = 4,
-    val tileHeightDp: Float = 86f,
-    val fontSource: FontSource = FontSource.BUNDLED_INTER,
-    val customFontName: String = "",
-    val followSystemFontScale: Boolean = false,
-    val fontScale: Float = 1.0f,
-    val letterSpacingSp: Float = 0.1f,
-    val layoutPreset: LayoutPreset = LayoutPreset.MIX,
-    val dockStyle: DockStyle = DockStyle.FLOATING_GLASS,
-    val showHeader: Boolean = true,
-    val showStatusPill: Boolean = true,
-    val recentColors: List<Long> = DEFAULT_RECENT_COLORS,
-    val motion: MotionConfig = MotionConfig()
-) {
-    fun getColor(target: ColorTarget): Long = when (target) {
-        ColorTarget.BG -> bgColor or 0xFF000000L
-        ColorTarget.SURFACE -> surfaceColor
-        ColorTarget.ACCENT -> accentColor
-        ColorTarget.SECONDARY -> secondaryAccent
-        ColorTarget.BORDER -> borderColor
-        ColorTarget.TEXT_PRIMARY -> textPrimary
-        ColorTarget.TEXT_MUTED -> textMuted
-        ColorTarget.GLOW -> glowColor
-    }
-
-    fun withColor(target: ColorTarget, argb: Long): ThemeConfig {
-        val raw = argb and 0xFFFFFFFFL
-        val clean = if (target == ColorTarget.BG) (raw or 0xFF000000L) else raw
-        val updatedRecent = (listOf(clean) + recentColors.filter { it != clean }).take(12)
-        return when (target) {
-            ColorTarget.BG -> copy(bgColor = clean, recentColors = updatedRecent, presetName = "Custom")
-            ColorTarget.SURFACE -> copy(surfaceColor = clean, recentColors = updatedRecent, presetName = "Custom")
-            ColorTarget.ACCENT -> copy(accentColor = clean, recentColors = updatedRecent, presetName = "Custom")
-            ColorTarget.SECONDARY -> copy(secondaryAccent = clean, recentColors = updatedRecent, presetName = "Custom")
-            ColorTarget.BORDER -> copy(borderColor = clean, recentColors = updatedRecent, presetName = "Custom")
-            ColorTarget.TEXT_PRIMARY -> copy(textPrimary = clean, recentColors = updatedRecent, presetName = "Custom")
-            ColorTarget.TEXT_MUTED -> copy(textMuted = clean, recentColors = updatedRecent, presetName = "Custom")
-            ColorTarget.GLOW -> copy(glowColor = clean, recentColors = updatedRecent, presetName = "Custom")
-        }
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("preset", preset.name)
+        put("stiffness", stiffness.toDouble())
+        put("dampingRatio", dampingRatio.toDouble())
+        put("durationScale", durationScale.toDouble())
+        put("staggerMs", staggerMs)
+        put("pressScale", pressScale.toDouble())
+        put("reduceMotion", reduceMotion)
+        put("enable3DTilt", enable3DTilt)
+        put("hapticStrength", hapticStrength.name)
+        put("hapticOnScrollTicks", hapticOnScrollTicks)
     }
 
     companion object {
-        val DEFAULT_RECENT_COLORS = listOf(
-            0xFF2563EBL, 0xFF38BDF8L, 0xFFFF1212L, 0xFF22C55EL, 0xFFA855F7L, 0xFFE6EDF3L
-        )
+        fun fromJson(obj: JSONObject?): MotionConfig {
+            if (obj == null) return MotionConfig()
+            val preset = runCatching {
+                MotionPreset.valueOf(obj.optString("preset", MotionPreset.IOS_FLUID.name))
+            }.getOrDefault(MotionPreset.IOS_FLUID)
+            val haptic = runCatching {
+                HapticStrength.valueOf(obj.optString("hapticStrength", HapticStrength.CRISP.name))
+            }.getOrDefault(HapticStrength.CRISP)
+            return MotionConfig(
+                preset = preset,
+                stiffness = obj.optDouble("stiffness", preset.stiffness.toDouble()).toFloat(),
+                dampingRatio = obj.optDouble("dampingRatio", preset.dampingRatio.toDouble()).toFloat(),
+                durationScale = obj.optDouble("durationScale", preset.durationScale.toDouble()).toFloat(),
+                staggerMs = obj.optInt("staggerMs", preset.staggerMs),
+                pressScale = obj.optDouble("pressScale", preset.pressScale.toDouble()).toFloat(),
+                reduceMotion = obj.optBoolean("reduceMotion", false),
+                enable3DTilt = obj.optBoolean("enable3DTilt", true),
+                hapticStrength = haptic,
+                hapticOnScrollTicks = obj.optBoolean("hapticOnScrollTicks", true)
+            ).sanitized()
+        }
     }
 }
 
-object DesignPresets {
-    val all: List<ThemeConfig> = listOf(
-        ThemeConfig(
-            presetName = "OLED Blue",
-            bgColor = 0xFF000000L, surfaceColor = 0xFF0D1117L, accentColor = 0xFF2563EBL,
-            secondaryAccent = 0xFF38BDF8L, borderColor = 0xFF1E293BL, glowColor = 0xFF2563EBL,
-            surfaceMode = SurfaceMode.TINTED_GLASS, cornerRadiusDp = 20f, tileCornerRadiusDp = 18f
-        ),
-        ThemeConfig(
-            presetName = "Graphite Glass",
-            bgColor = 0xFF080A0FL, surfaceColor = 0xFF151922L, accentColor = 0xFF60A5FAL,
-            secondaryAccent = 0xFF94A3B8L, borderColor = 0xFF2D3548L, glowColor = 0xFF64748BL,
-            surfaceMode = SurfaceMode.FROSTED_SOFT, surfaceAlpha = 0.78f, rimHighlightAlpha = 0.34f,
-            cornerRadiusDp = 24f, tileCornerRadiusDp = 20f
-        ),
-        ThemeConfig(
-            presetName = "Crimson Night",
-            bgColor = 0xFF000000L, surfaceColor = 0xFF120B0EL, accentColor = 0xFFFF1212L,
-            secondaryAccent = 0xFFFB7185L, borderColor = 0xFF3B1A22L, glowColor = 0xFFDC2626L,
-            surfaceMode = SurfaceMode.TINTED_GLASS, cornerRadiusDp = 18f, tileCornerRadiusDp = 16f
-        ),
-        ThemeConfig(
-            presetName = "Emerald Matrix",
-            bgColor = 0xFF000000L, surfaceColor = 0xFF08120DL, accentColor = 0xFF10B981L,
-            secondaryAccent = 0xFF34D399L, borderColor = 0xFF143828L, glowColor = 0xFF059669L,
-            surfaceMode = SurfaceMode.FLAT_OLED, cornerRadiusDp = 14f, tileCornerRadiusDp = 12f,
-            fontSource = FontSource.SYSTEM_MONO
-        ),
-        ThemeConfig(
-            presetName = "Mono Stealth",
-            bgColor = 0xFF000000L, surfaceColor = 0xFF111111L, accentColor = 0xFFE5E7EBL,
-            secondaryAccent = 0xFF9CA3AFL, borderColor = 0xFF2A2A2AL, textPrimary = 0xFFF9FAFBL,
-            textMuted = 0xFF737373L, glowColor = 0xFF525252L, glowIntensity = 0.14f,
-            surfaceMode = SurfaceMode.FLAT_OLED, cornerRadiusDp = 10f, tileCornerRadiusDp = 10f
+data class LayoutConfig(
+    val proModeEnabled: Boolean = false,
+    val gridColumns: Int = 4,
+    val tileGapDp: Float = 12f,
+    val cardPaddingDp: Float = 16f,
+    val iconSizeDp: Float = 24f,
+    val borderWidthDp: Float = 1.0f,
+    val dockBottomOffsetDp: Float = 10f,
+    val showTileLabels: Boolean = true,
+    val compactHeader: Boolean = false
+) {
+    fun sanitized(): LayoutConfig = copy(
+        gridColumns = gridColumns.coerceIn(3, 5),
+        tileGapDp = tileGapDp.coerceIn(6f, 22f),
+        cardPaddingDp = cardPaddingDp.coerceIn(10f, 24f),
+        iconSizeDp = iconSizeDp.coerceIn(18f, 34f),
+        borderWidthDp = borderWidthDp.coerceIn(0.5f, 2.5f),
+        dockBottomOffsetDp = dockBottomOffsetDp.coerceIn(2f, 28f)
+    )
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("proModeEnabled", proModeEnabled)
+        put("gridColumns", gridColumns)
+        put("tileGapDp", tileGapDp.toDouble())
+        put("cardPaddingDp", cardPaddingDp.toDouble())
+        put("iconSizeDp", iconSizeDp.toDouble())
+        put("borderWidthDp", borderWidthDp.toDouble())
+        put("dockBottomOffsetDp", dockBottomOffsetDp.toDouble())
+        put("showTileLabels", showTileLabels)
+        put("compactHeader", compactHeader)
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject?): LayoutConfig {
+            if (obj == null) return LayoutConfig()
+            return LayoutConfig(
+                proModeEnabled = obj.optBoolean("proModeEnabled", false),
+                gridColumns = obj.optInt("gridColumns", 4),
+                tileGapDp = obj.optDouble("tileGapDp", 12.0).toFloat(),
+                cardPaddingDp = obj.optDouble("cardPaddingDp", 16.0).toFloat(),
+                iconSizeDp = obj.optDouble("iconSizeDp", 24.0).toFloat(),
+                borderWidthDp = obj.optDouble("borderWidthDp", 1.0).toFloat(),
+                dockBottomOffsetDp = obj.optDouble("dockBottomOffsetDp", 10.0).toFloat(),
+                showTileLabels = obj.optBoolean("showTileLabels", true),
+                compactHeader = obj.optBoolean("compactHeader", false)
+            ).sanitized()
+        }
+    }
+}
+
+data class ThemeConfig(
+    val schemaVersion: Int = CURRENT_SCHEMA_VERSION,
+    val id: String = "cyber_kernel",
+    val name: String = "Cyber Kernel",
+    val isDark: Boolean = true,
+    val surfaceMode: SurfaceMode = SurfaceMode.SOFT_GLASS,
+    val bgMode: BgMode = BgMode.GRADIENT_RADIAL,
+    val bgColor: Int = 0xFF050806.toInt(),
+    val bgGradientEnd: Int = 0xFF08140C.toInt(),
+    val bgGradientAngle: Float = 145f,
+    val wallpaperPath: String = "",
+    val wallpaperDim: Float = 0.62f,
+    val surfaceColor: Int = 0xE60D1410.toInt(),
+    val surfaceElevated: Int = 0xF0141E18.toInt(),
+    val accentColor: Int = 0xFF22C55E.toInt(),
+    val accentSecondary: Int = 0xFF2563EB.toInt(),
+    val glowColor: Int = 0xFF16A34A.toInt(),
+    val glowIntensity: Float = 0.28f,
+    val rimOpacity: Float = 0.22f,
+    val borderColor: Int = 0x3334D399.toInt(),
+    val textPrimary: Int = 0xFFF1F5F9.toInt(),
+    val textSecondary: Int = 0xFF9FB3A7.toInt(),
+    val textMuted: Int = 0xFF6B8074.toInt(),
+    val successColor: Int = 0xFF22C55E.toInt(),
+    val warningColor: Int = 0xFFF59E0B.toInt(),
+    val dangerColor: Int = 0xFFEF4444.toInt(),
+    val tileRadiusDp: Float = 20f,
+    val cardRadiusDp: Float = 22f,
+    val dockRadiusDp: Float = 30f,
+    val buttonRadiusDp: Float = 16f,
+    val useIosControls: Boolean = true,
+    val fontSource: FontSourceType = FontSourceType.SYSTEM_SANS,
+    val importedFontPath: String = "",
+    val importedFontName: String = "",
+    val followSystemFontScale: Boolean = false,
+    val appFontScale: Float = 1.0f,
+    val letterSpacingSp: Float = 0.1f,
+    val lineHeightMultiplier: Float = 1.32f,
+    val headerWeight: HeaderWeightOption = HeaderWeightOption.SEMIBOLD,
+    val layout: LayoutConfig = LayoutConfig(),
+    val motion: MotionConfig = MotionConfig(),
+    val recentColors: List<Int> = DEFAULT_RECENT_COLORS
+) {
+    /**
+     * Prevents transparent root backgrounds (such as #82FFFFFF) from causing hazy washes.
+     * Wallpaper dim and card translucency stay safely decoupled from root background alpha.
+     */
+    fun sanitized(): ThemeConfig = copy(
+        schemaVersion = CURRENT_SCHEMA_VERSION,
+        name = name.trim().take(40).ifEmpty { "Custom Theme" },
+        bgColor = enforceOpaque(bgColor),
+        bgGradientEnd = enforceOpaque(bgGradientEnd),
+        bgGradientAngle = ((bgGradientAngle % 360f) + 360f) % 360f,
+        wallpaperDim = wallpaperDim.coerceIn(0.15f, 0.94f),
+        glowIntensity = glowIntensity.coerceIn(0f, 0.85f),
+        rimOpacity = rimOpacity.coerceIn(0f, 0.60f),
+        tileRadiusDp = tileRadiusDp.coerceIn(6f, 36f),
+        cardRadiusDp = cardRadiusDp.coerceIn(6f, 36f),
+        dockRadiusDp = dockRadiusDp.coerceIn(10f, 40f),
+        buttonRadiusDp = buttonRadiusDp.coerceIn(6f, 32f),
+        appFontScale = appFontScale.coerceIn(0.78f, 1.38f),
+        letterSpacingSp = letterSpacingSp.coerceIn(-0.4f, 2.0f),
+        lineHeightMultiplier = lineHeightMultiplier.coerceIn(1.10f, 1.75f),
+        layout = layout.sanitized(),
+        motion = motion.sanitized(),
+        recentColors = recentColors.distinct().take(12)
+    )
+
+    fun withRecentColor(argb: Int): ThemeConfig {
+        val next = listOf(argb) + recentColors.filterNot { it == argb }
+        return copy(recentColors = next.take(12))
+    }
+
+    fun toJson(includeLocalPaths: Boolean = true): JSONObject = JSONObject().apply {
+        put("format", "ymtheme")
+        put("schemaVersion", CURRENT_SCHEMA_VERSION)
+        put("id", id)
+        put("name", name)
+        put("isDark", isDark)
+        put("surfaceMode", surfaceMode.name)
+        put("bgMode", bgMode.name)
+        put("bgColor", enforceOpaque(bgColor))
+        put("bgGradientEnd", enforceOpaque(bgGradientEnd))
+        put("bgGradientAngle", bgGradientAngle.toDouble())
+        put("wallpaperPath", if (includeLocalPaths) wallpaperPath else "")
+        put("wallpaperDim", wallpaperDim.toDouble())
+        put("surfaceColor", surfaceColor)
+        put("surfaceElevated", surfaceElevated)
+        put("accentColor", accentColor)
+        put("accentSecondary", accentSecondary)
+        put("glowColor", glowColor)
+        put("glowIntensity", glowIntensity.toDouble())
+        put("rimOpacity", rimOpacity.toDouble())
+        put("borderColor", borderColor)
+        put("textPrimary", textPrimary)
+        put("textSecondary", textSecondary)
+        put("textMuted", textMuted)
+        put("successColor", successColor)
+        put("warningColor", warningColor)
+        put("dangerColor", dangerColor)
+        put("tileRadiusDp", tileRadiusDp.toDouble())
+        put("cardRadiusDp", cardRadiusDp.toDouble())
+        put("dockRadiusDp", dockRadiusDp.toDouble())
+        put("buttonRadiusDp", buttonRadiusDp.toDouble())
+        put("useIosControls", useIosControls)
+        put("fontSource", fontSource.name)
+        put("importedFontPath", if (includeLocalPaths) importedFontPath else "")
+        put("importedFontName", if (includeLocalPaths) importedFontName else "")
+        put("followSystemFontScale", followSystemFontScale)
+        put("appFontScale", appFontScale.toDouble())
+        put("letterSpacingSp", letterSpacingSp.toDouble())
+        put("lineHeightMultiplier", lineHeightMultiplier.toDouble())
+        put("headerWeight", headerWeight.name)
+        put("layout", layout.toJson())
+        put("motion", motion.toJson())
+        put("recentColors", JSONArray().apply { recentColors.forEach { put(it) } })
+    }
+
+    companion object {
+        const val CURRENT_SCHEMA_VERSION = 4
+
+        val DEFAULT_RECENT_COLORS = listOf(
+            0xFF22C55E.toInt(),
+            0xFF2563EB.toInt(),
+            0xFF0A84FF.toInt(),
+            0xFF38BDF8.toInt(),
+            0xFFEF4444.toInt(),
+            0xFFF59E0B.toInt(),
+            0xFFA855F7.toInt(),
+            0xFF14B8A6.toInt()
         )
+
+        fun enforceOpaque(argb: Int): Int = (0xFF shl 24) or (argb and 0x00FFFFFF)
+
+        fun fromJson(obj: JSONObject, fallback: ThemeConfig = YamrajPresets.CyberKernel): ThemeConfig {
+            val sMode = runCatching {
+                SurfaceMode.valueOf(obj.optString("surfaceMode", fallback.surfaceMode.name))
+            }.getOrDefault(fallback.surfaceMode)
+            val bMode = runCatching {
+                BgMode.valueOf(obj.optString("bgMode", fallback.bgMode.name))
+            }.getOrDefault(fallback.bgMode)
+            val fSrc = runCatching {
+                FontSourceType.valueOf(obj.optString("fontSource", fallback.fontSource.name))
+            }.getOrDefault(fallback.fontSource)
+            val hWeight = runCatching {
+                HeaderWeightOption.valueOf(obj.optString("headerWeight", fallback.headerWeight.name))
+            }.getOrDefault(fallback.headerWeight)
+
+            val recentArr = obj.optJSONArray("recentColors")
+            val recents = if (recentArr != null && recentArr.length() > 0) {
+                buildList {
+                    for (i in 0 until min(recentArr.length(), 12)) {
+                        add(recentArr.optInt(i))
+                    }
+                }
+            } else fallback.recentColors
+
+            // Legacy schema migration: Phase 2/3 single globalRadiusDp support
+            val legacyRadius = if (obj.has("globalRadiusDp")) {
+                obj.optDouble("globalRadiusDp", fallback.cardRadiusDp.toDouble()).toFloat()
+            } else null
+
+            return ThemeConfig(
+                schemaVersion = CURRENT_SCHEMA_VERSION,
+                id = obj.optString("id", fallback.id).ifBlank { fallback.id },
+                name = obj.optString("name", fallback.name),
+                isDark = obj.optBoolean("isDark", fallback.isDark),
+                surfaceMode = sMode,
+                bgMode = bMode,
+                bgColor = obj.optInt("bgColor", fallback.bgColor),
+                bgGradientEnd = obj.optInt("bgGradientEnd", fallback.bgGradientEnd),
+                bgGradientAngle = obj.optDouble("bgGradientAngle", fallback.bgGradientAngle.toDouble()).toFloat(),
+                wallpaperPath = obj.optString("wallpaperPath", ""),
+                wallpaperDim = obj.optDouble("wallpaperDim", fallback.wallpaperDim.toDouble()).toFloat(),
+                surfaceColor = obj.optInt("surfaceColor", fallback.surfaceColor),
+                surfaceElevated = obj.optInt("surfaceElevated", fallback.surfaceElevated),
+                accentColor = obj.optInt("accentColor", fallback.accentColor),
+                accentSecondary = obj.optInt("accentSecondary", fallback.accentSecondary),
+                glowColor = obj.optInt("glowColor", fallback.glowColor),
+                glowIntensity = obj.optDouble("glowIntensity", fallback.glowIntensity.toDouble()).toFloat(),
+                rimOpacity = obj.optDouble("rimOpacity", fallback.rimOpacity.toDouble()).toFloat(),
+                borderColor = obj.optInt("borderColor", fallback.borderColor),
+                textPrimary = obj.optInt("textPrimary", fallback.textPrimary),
+                textSecondary = obj.optInt("textSecondary", fallback.textSecondary),
+                textMuted = obj.optInt("textMuted", fallback.textMuted),
+                successColor = obj.optInt("successColor", fallback.successColor),
+                warningColor = obj.optInt("warningColor", fallback.warningColor),
+                dangerColor = obj.optInt("dangerColor", fallback.dangerColor),
+                tileRadiusDp = obj.optDouble("tileRadiusDp", (legacyRadius ?: fallback.tileRadiusDp).toDouble()).toFloat(),
+                cardRadiusDp = obj.optDouble("cardRadiusDp", (legacyRadius ?: fallback.cardRadiusDp).toDouble()).toFloat(),
+                dockRadiusDp = obj.optDouble("dockRadiusDp", ((legacyRadius ?: 22f) + 8f).toDouble()).toFloat(),
+                buttonRadiusDp = obj.optDouble("buttonRadiusDp", (legacyRadius ?: fallback.buttonRadiusDp).toDouble()).toFloat(),
+                useIosControls = obj.optBoolean("useIosControls", fallback.useIosControls),
+                fontSource = fSrc,
+                importedFontPath = obj.optString("importedFontPath", ""),
+                importedFontName = obj.optString("importedFontName", ""),
+                followSystemFontScale = obj.optBoolean("followSystemFontScale", fallback.followSystemFontScale),
+                appFontScale = obj.optDouble("appFontScale", fallback.appFontScale.toDouble()).toFloat(),
+                letterSpacingSp = obj.optDouble("letterSpacingSp", fallback.letterSpacingSp.toDouble()).toFloat(),
+                lineHeightMultiplier = obj.optDouble("lineHeightMultiplier", fallback.lineHeightMultiplier.toDouble()).toFloat(),
+                headerWeight = hWeight,
+                layout = LayoutConfig.fromJson(obj.optJSONObject("layout")),
+                motion = MotionConfig.fromJson(obj.optJSONObject("motion")),
+                recentColors = recents
+            ).sanitized()
+        }
+    }
+}
+
+object YamrajPresets {
+    val CyberKernel = ThemeConfig(
+        id = "cyber_kernel",
+        name = "Cyber Kernel",
+        isDark = true,
+        surfaceMode = SurfaceMode.SOFT_GLASS,
+        bgMode = BgMode.GRADIENT_RADIAL,
+        bgColor = 0xFF040705.toInt(),
+        bgGradientEnd = 0xFF09160E.toInt(),
+        bgGradientAngle = 145f,
+        surfaceColor = 0xEA0C130F.toInt(),
+        surfaceElevated = 0xF2121D17.toInt(),
+        accentColor = 0xFF22C55E.toInt(),
+        accentSecondary = 0xFF10B981.toInt(),
+        glowColor = 0xFF16A34A.toInt(),
+        glowIntensity = 0.28f,
+        rimOpacity = 0.22f,
+        borderColor = 0x3334D399.toInt(),
+        textPrimary = 0xFFF1F5F9.toInt(),
+        textSecondary = 0xFF9EB5A7.toInt(),
+        textMuted = 0xFF6B8074.toInt(),
+        tileRadiusDp = 20f,
+        cardRadiusDp = 22f,
+        dockRadiusDp = 30f,
+        buttonRadiusDp = 16f,
+        useIosControls = true
+    )
+
+    val OledBlue = ThemeConfig(
+        id = "oled_blue",
+        name = "OLED Blue",
+        isDark = true,
+        surfaceMode = SurfaceMode.OLED_SOLID,
+        bgMode = BgMode.SOLID,
+        bgColor = 0xFF000000.toInt(),
+        bgGradientEnd = 0xFF0A1020.toInt(),
+        surfaceColor = 0xFF0D1117.toInt(),
+        surfaceElevated = 0xFF161B22.toInt(),
+        accentColor = 0xFF2563EB.toInt(),
+        accentSecondary = 0xFF38BDF8.toInt(),
+        glowColor = 0xFF2563EB.toInt(),
+        glowIntensity = 0.16f,
+        rimOpacity = 0.16f,
+        borderColor = 0xFF212836.toInt(),
+        textPrimary = 0xFFF0F6FC.toInt(),
+        textSecondary = 0xFF9FB0C4.toInt(),
+        textMuted = 0xFF6E7D91.toInt(),
+        tileRadiusDp = 18f,
+        cardRadiusDp = 20f,
+        dockRadiusDp = 28f,
+        buttonRadiusDp = 14f,
+        useIosControls = true
+    )
+
+    val IosMidnight = ThemeConfig(
+        id = "ios_midnight",
+        name = "iOS Midnight",
+        isDark = true,
+        surfaceMode = SurfaceMode.SOFT_GLASS,
+        bgMode = BgMode.GRADIENT_LINEAR,
+        bgColor = 0xFF05060A.toInt(),
+        bgGradientEnd = 0xFF0E1320.toInt(),
+        bgGradientAngle = 180f,
+        surfaceColor = 0xD9161922.toInt(),
+        surfaceElevated = 0xEB222634.toInt(),
+        accentColor = 0xFF0A84FF.toInt(),
+        accentSecondary = 0xFF5E5CE6.toInt(),
+        glowColor = 0xFF0A84FF.toInt(),
+        glowIntensity = 0.22f,
+        rimOpacity = 0.26f,
+        borderColor = 0x26FFFFFF,
+        textPrimary = 0xFFFFFFFF.toInt(),
+        textSecondary = 0xFFB0B8C9.toInt(),
+        textMuted = 0xFF7B8396.toInt(),
+        tileRadiusDp = 22f,
+        cardRadiusDp = 24f,
+        dockRadiusDp = 34f,
+        buttonRadiusDp = 18f,
+        useIosControls = true,
+        motion = MotionConfig(preset = MotionPreset.IOS_FLUID)
+    )
+
+    val FrostedGlass = ThemeConfig(
+        id = "frosted_glass",
+        name = "Frosted Glass",
+        isDark = true,
+        surfaceMode = SurfaceMode.FROSTED_GLASS,
+        bgMode = BgMode.GRADIENT_RADIAL,
+        bgColor = 0xFF060913.toInt(),
+        bgGradientEnd = 0xFF131D36.toInt(),
+        surfaceColor = 0x9E1A2236.toInt(),
+        surfaceElevated = 0xBF242E48.toInt(),
+        accentColor = 0xFF38BDF8.toInt(),
+        accentSecondary = 0xFFA78BFA.toInt(),
+        glowColor = 0xFF38BDF8.toInt(),
+        glowIntensity = 0.36f,
+        rimOpacity = 0.42f,
+        borderColor = 0x45BAE6FD.toInt(),
+        textPrimary = 0xFFF8FAFC.toInt(),
+        textSecondary = 0xFFCBD5E1.toInt(),
+        textMuted = 0xFF94A3B8.toInt(),
+        tileRadiusDp = 24f,
+        cardRadiusDp = 26f,
+        dockRadiusDp = 34f,
+        buttonRadiusDp = 20f,
+        useIosControls = true
+    )
+
+    val MaterialTonal = ThemeConfig(
+        id = "material_tonal",
+        name = "Material Tonal",
+        isDark = true,
+        surfaceMode = SurfaceMode.MATERIAL_3,
+        bgMode = BgMode.SOLID,
+        bgColor = 0xFF0F1218.toInt(),
+        bgGradientEnd = 0xFF161B24.toInt(),
+        surfaceColor = 0xFF1A1F29.toInt(),
+        surfaceElevated = 0xFF252C3A.toInt(),
+        accentColor = 0xFF8AB4F8.toInt(),
+        accentSecondary = 0xFFA8DAB5.toInt(),
+        glowColor = 0xFF8AB4F8.toInt(),
+        glowIntensity = 0.10f,
+        rimOpacity = 0.08f,
+        borderColor = 0xFF2F384A.toInt(),
+        textPrimary = 0xFFE3E8F0.toInt(),
+        textSecondary = 0xFFAEB7C6.toInt(),
+        textMuted = 0xFF7D8696.toInt(),
+        tileRadiusDp = 20f,
+        cardRadiusDp = 24f,
+        dockRadiusDp = 26f,
+        buttonRadiusDp = 24f,
+        useIosControls = false,
+        motion = MotionConfig(preset = MotionPreset.BALANCED)
+    )
+
+    val CrimsonObsidian = ThemeConfig(
+        id = "crimson_obsidian",
+        name = "Crimson Core",
+        isDark = true,
+        surfaceMode = SurfaceMode.SOFT_GLASS,
+        bgMode = BgMode.GRADIENT_RADIAL,
+        bgColor = 0xFF070405.toInt(),
+        bgGradientEnd = 0xFF1A090C.toInt(),
+        surfaceColor = 0xE6140C0E.toInt(),
+        surfaceElevated = 0xF0221216.toInt(),
+        accentColor = 0xFFF43F5E.toInt(),
+        accentSecondary = 0xFFFB923C.toInt(),
+        glowColor = 0xFFE11D48.toInt(),
+        glowIntensity = 0.28f,
+        rimOpacity = 0.24f,
+        borderColor = 0x38FB7185.toInt(),
+        textPrimary = 0xFFFFF1F2.toInt(),
+        textSecondary = 0xFFC7A8AF.toInt(),
+        textMuted = 0xFF8F6E75.toInt(),
+        tileRadiusDp = 20f,
+        cardRadiusDp = 22f,
+        dockRadiusDp = 30f,
+        buttonRadiusDp = 16f,
+        useIosControls = true
+    )
+
+    val PaperLight = ThemeConfig(
+        id = "paper_light",
+        name = "Paper Light",
+        isDark = false,
+        surfaceMode = SurfaceMode.MATERIAL_3,
+        bgMode = BgMode.GRADIENT_LINEAR,
+        bgColor = 0xFFF4F6FA.toInt(),
+        bgGradientEnd = 0xFFE8EEF8.toInt(),
+        surfaceColor = 0xFFFFFFFF.toInt(),
+        surfaceElevated = 0xFFF0F4FC.toInt(),
+        accentColor = 0xFF2563EB.toInt(),
+        accentSecondary = 0xFF0EA5E9.toInt(),
+        glowColor = 0xFF3B82F6.toInt(),
+        glowIntensity = 0.12f,
+        rimOpacity = 0.35f,
+        borderColor = 0xFFD8E0EC.toInt(),
+        textPrimary = 0xFF0F172A.toInt(),
+        textSecondary = 0xFF475569.toInt(),
+        textMuted = 0xFF64748B.toInt(),
+        tileRadiusDp = 20f,
+        cardRadiusDp = 22f,
+        dockRadiusDp = 30f,
+        buttonRadiusDp = 16f,
+        useIosControls = true
+    )
+
+    val all: List<ThemeConfig> = listOf(
+        CyberKernel,
+        OledBlue,
+        IosMidnight,
+        FrostedGlass,
+        MaterialTonal,
+        CrimsonObsidian,
+        PaperLight
     )
 }
 
-fun argbToHex(argb: Long, includeAlpha: Boolean = false): String {
-    val clean = argb and 0xFFFFFFFFL
-    val a = ((clean ushr 24) and 0xFF).toInt()
-    val r = ((clean ushr 16) and 0xFF).toInt()
-    val g = ((clean ushr 8) and 0xFF).toInt()
-    val b = (clean and 0xFF).toInt()
-    return if (includeAlpha && a < 255) {
-        String.format(Locale.US, "#%02X%02X%02X%02X", a, r, g, b)
-    } else {
-        String.format(Locale.US, "#%02X%02X%02X", r, g, b)
-    }
-}
+object ColorMath {
+    fun toComposeColor(argb: Int): Color = Color(argb)
 
-fun parseHexToArgb(raw: String): Long? {
-    val clean = raw.trim().removePrefix("#")
-    val normalized = when (clean.length) {
-        6 -> "FF$clean"
-        8 -> clean
-        else -> return null
+    fun toHex(argb: Int, includeAlpha: Boolean = true): String {
+        return if (includeAlpha) {
+            String.format(Locale.US, "#%08X", argb)
+        } else {
+            String.format(Locale.US, "#%06X", argb and 0x00FFFFFF)
+        }
     }
-    return normalized.toLongOrNull(16)?.and(0xFFFFFFFFL)
-}
 
-fun Long.toComposeColor(): Color = Color(this and 0xFFFFFFFFL)
+    fun parseHex(raw: String, fallback: Int): Int {
+        val cleaned = raw.trim().removePrefix("#")
+        return when (cleaned.length) {
+            6 -> cleaned.toLongOrNull(16)?.let { (0xFF000000L or it).toInt() } ?: fallback
+            8 -> cleaned.toLongOrNull(16)?.toInt() ?: fallback
+            else -> fallback
+        }
+    }
+
+    fun relativeLuminance(argb: Int): Double {
+        fun channel(c: Int): Double {
+            val s = c / 255.0
+            return if (s <= 0.03928) s / 12.92 else ((s + 0.055) / 1.055).pow(2.4)
+        }
+        val r = (argb ushr 16) and 0xFF
+        val g = (argb ushr 8) and 0xFF
+        val b = argb and 0xFF
+        return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+    }
+
+    fun contrastRatio(fgArgb: Int, bgArgb: Int): Double {
+        val l1 = relativeLuminance(fgArgb)
+        val l2 = relativeLuminance(bgArgb)
+        val lighter = max(l1, l2)
+        val darker = min(l1, l2)
+        return (lighter + 0.05) / (darker + 0.05)
+    }
+
+    fun isLightColor(argb: Int): Boolean = relativeLuminance(argb) > 0.42
+}
