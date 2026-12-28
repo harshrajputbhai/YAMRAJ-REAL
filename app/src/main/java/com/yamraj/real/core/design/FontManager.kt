@@ -98,6 +98,23 @@ object FontManager {
         return family
     }
 
+    /**
+     * Prevents Samsung One UI cursive system fonts from leaking into numbers & spec readouts.
+     * Uses bundled JetBrains Mono if available, else active clean primary font with tabular numerals ("tnum").
+     */
+    fun resolveNumericFamily(context: Context, config: ThemeConfig, primaryFamily: FontFamily): FontFamily {
+        if (config.useSystemMonoForNumbers) return FontFamily.Monospace
+        val bundledMono = loadBundledMono(context)
+        return bundledMono ?: primaryFamily
+    }
+
+    fun tabular(style: TextStyle, numericFamily: FontFamily): TextStyle {
+        return style.copy(
+            fontFamily = numericFamily,
+            fontFeatureSettings = "tnum"
+        )
+    }
+
     @SuppressLint("DiscouragedApi")
     private fun loadBundledPrimary(context: Context): FontFamily? {
         val res = context.resources
@@ -117,8 +134,12 @@ object FontManager {
 
     @SuppressLint("DiscouragedApi")
     private fun loadBundledMono(context: Context): FontFamily? {
+        val key = "__bundled_mono__"
+        familyCache[key]?.let { return it }
         val id = context.resources.getIdentifier("jetbrains_mono_regular", "font", context.packageName)
-        return if (id != 0) FontFamily(Font(resId = id, weight = FontWeight.Normal)) else null
+        val built = if (id != 0) FontFamily(Font(resId = id, weight = FontWeight.Normal)) else null
+        if (built != null) familyCache[key] = built
+        return built
     }
 
     private fun loadImportedFont(path: String): FontFamily? {

@@ -55,10 +55,6 @@ class SoundEngine(context: Context) {
         }
     }
 
-    /**
-     * Synthesizes crisp zero-latency micro-click WAV waveforms locally on a background thread.
-     * Avoids shipping binary audio assets in bundles while giving instant Taptic-matched SFX.
-     */
     fun ensureGeneratedOnBackground() {
         if (!initialized.compareAndSet(false, true)) return
         runCatching {
@@ -94,7 +90,6 @@ class SoundEngine(context: Context) {
             }
         }
 
-        // Lazy custom sound override for primary click/dock
         if ((event == SoundEvent.CLICK || event == SoundEvent.DOCK) && config.customClickPath.isNotBlank()) {
             val cid = ensureCustomLoaded(config.customClickPath)
             if (cid != 0 && readyIds[cid] == true) {
@@ -248,13 +243,7 @@ class SoundEngine(context: Context) {
         }
     }
 
-    private fun toneBurst(
-        durationMs: Int,
-        startHz: Double,
-        endHz: Double,
-        decay: Double,
-        gain: Double
-    ): ShortArray {
+    private fun toneBurst(durationMs: Int, startHz: Double, endHz: Double, decay: Double, gain: Double): ShortArray {
         val count = ((SAMPLE_RATE * durationMs) / 1000).coerceAtLeast(32)
         val out = ShortArray(count)
         var phase = 0.0
@@ -285,13 +274,13 @@ class SoundEngine(context: Context) {
             putInt(36 + dataBytes)
             put("WAVE".toByteArray(Charsets.US_ASCII))
             put("fmt ".toByteArray(Charsets.US_ASCII))
-            putInt(16) // PCM chunk size
-            putShort(1) // PCM format
-            putShort(1) // Mono
+            putInt(16)
+            putShort(1)
+            putShort(1)
             putInt(sampleRate)
-            putInt(sampleRate * 2) // Byte rate
-            putShort(2) // Block align
-            putShort(16) // Bits per sample
+            putInt(sampleRate * 2)
+            putShort(2)
+            putShort(16)
             put("data".toByteArray(Charsets.US_ASCII))
             putInt(dataBytes)
         }.array()
@@ -315,6 +304,6 @@ class SoundEngine(context: Context) {
 
     companion object {
         private const val SAMPLE_RATE = 44_100
-        private const val MAX_SFX_BYTES = 1 * 1024 * 1024L // 1 MB guard
+        private const val MAX_SFX_BYTES = 1 * 1024 * 1024L
     }
 }

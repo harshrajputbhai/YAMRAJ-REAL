@@ -47,12 +47,7 @@ object PasswordGenerator {
     private const val SYMBOLS = "!@#\$%^&*()-_=+?"
     private val rng = SecureRandom()
 
-    fun generate(
-        length: Int = 18,
-        includeUpper: Boolean = true,
-        includeDigits: Boolean = true,
-        includeSymbols: Boolean = true
-    ): String {
+    fun generate(length: Int = 18, includeUpper: Boolean = true, includeDigits: Boolean = true, includeSymbols: Boolean = true): String {
         val safeLen = length.coerceIn(8, 32)
         val pool = buildString {
             append(LOWER)
@@ -60,19 +55,11 @@ object PasswordGenerator {
             if (includeDigits) append(DIGITS)
             if (includeSymbols) append(SYMBOLS)
         }
-        val chars = CharArray(safeLen)
-        for (i in 0 until safeLen) {
-            chars[i] = pool[rng.nextInt(pool.length)]
-        }
+        val chars = CharArray(safeLen) { pool[rng.nextInt(pool.length)] }
         return String(chars)
     }
 
-    fun entropyBits(
-        length: Int,
-        includeUpper: Boolean,
-        includeDigits: Boolean,
-        includeSymbols: Boolean
-    ): Int {
+    fun entropyBits(length: Int, includeUpper: Boolean, includeDigits: Boolean, includeSymbols: Boolean): Int {
         var alphabet = LOWER.length
         if (includeUpper) alphabet += UPPER.length
         if (includeDigits) alphabet += DIGITS.length
@@ -100,7 +87,6 @@ object VaultCrypto {
         val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         val existing = ks.getKey(KEY_ALIAS, null) as? SecretKey
         if (existing != null) return existing
-
         val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         val spec = KeyGenParameterSpec.Builder(
             KEY_ALIAS,
@@ -122,61 +108,45 @@ object VaultCrypto {
         }
     }
 
-    fun encrypt(plaintext: String): CryptoResult<EncryptedPayload> {
-        return try {
-            val key = getOrCreateKey()
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.ENCRYPT_MODE, key)
-            val iv = cipher.iv
-            val cipherBytes = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
-            CryptoResult.Ok(
-                EncryptedPayload(
-                    ciphertextB64 = Base64.encodeToString(cipherBytes, Base64.NO_WRAP),
-                    ivB64 = Base64.encodeToString(iv, Base64.NO_WRAP)
-                )
-            )
-        } catch (e: KeyPermanentlyInvalidatedException) {
-            CryptoResult.Error("Security key invalidated after lock change", keyInvalidated = true)
-        } catch (e: UnrecoverableKeyException) {
-            CryptoResult.Error("KeyStore key cannot be recovered", keyInvalidated = true)
-        } catch (e: Exception) {
-            CryptoResult.Error("Encryption failed: ${e.localizedMessage ?: "error"}")
-        }
+    fun encrypt(plaintext: String): CryptoResult<EncryptedPayload> = try {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
+        val ct = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
+        CryptoResult.Ok(EncryptedPayload(Base64.encodeToString(ct, Base64.NO_WRAP), Base64.encodeToString(cipher.iv, Base64.NO_WRAP)))
+    } catch (_: KeyPermanentlyInvalidatedException) {
+        CryptoResult.Error("Security key invalidated after lock change", keyInvalidated = true)
+    } catch (_: UnrecoverableKeyException) {
+        CryptoResult.Error("KeyStore key cannot be recovered", keyInvalidated = true)
+    } catch (e: Exception) {
+        CryptoResult.Error("Encryption failed: ${e.localizedMessage ?: "error"}")
     }
 
-    fun decrypt(ciphertextB64: String, ivB64: String): CryptoResult<String> {
-        return try {
-            val key = getOrCreateKey()
-            val iv = Base64.decode(ivB64, Base64.NO_WRAP)
-            val cipherBytes = Base64.decode(ciphertextB64, Base64.NO_WRAP)
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            val spec = GCMParameterSpec(GCM_TAG_BITS, iv)
-            cipher.init(Cipher.DECRYPT_MODE, key, spec)
-            val plainBytes = cipher.doFinal(cipherBytes)
-            CryptoResult.Ok(String(plainBytes, Charsets.UTF_8))
-        } catch (e: AEADBadTagException) {
-            CryptoResult.Error("Integrity check failed (tampered or wrong key)", keyInvalidated = true)
-        } catch (e: KeyPermanentlyInvalidatedException) {
-            CryptoResult.Error("Security key invalidated after lock change", keyInvalidated = true)
-        } catch (e: UnrecoverableKeyException) {
-            CryptoResult.Error("KeyStore key unavailable", keyInvalidated = true)
-        } catch (e: Exception) {
-            CryptoResult.Error("Decryption failed: ${e.localizedMessage ?: "error"}")
-        }
+    fun decrypt(ciphertextB64: String, ivB64: String): CryptoResult<String> = try {
+        val iv = Base64.decode(ivB64, Base64.NO_WRAP)
+        val ct = Base64.decode(ciphertextB64, Base64.NO_WRAP)
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
+        CryptoResult.Ok(String(cipher.doFinal(ct), Charsets.UTF_8))
+    } catch (_: AEADBadTagException) {
+        CryptoResult.Error("Integrity check failed (tampered or wrong key)", keyInvalidated = true)
+    } catch (_: KeyPermanentlyInvalidatedException) {
+        CryptoResult.Error("Security key invalidated after lock change", keyInvalidated = true)
+    } catch (_: UnrecoverableKeyException) {
+        CryptoResult.Error("KeyStore key unavailable", keyInvalidated = true)
+    } catch (e: Exception) {
+        CryptoResult.Error("Decryption failed: ${e.localizedMessage ?: "error"}")
     }
 
     fun hasVaultPin(context: Context): Boolean {
         val prefs = context.getSharedPreferences(PREFS_PIN, Context.MODE_PRIVATE)
-        return !prefs.getString(KEY_PIN_HASH, null).isNullOrBlank() &&
-            !prefs.getString(KEY_PIN_SALT, null).isNullOrBlank()
+        return !prefs.getString(KEY_PIN_HASH, null).isNullOrBlank() && !prefs.getString(KEY_PIN_SALT, null).isNullOrBlank()
     }
 
     fun setVaultPin(context: Context, pin: String): Boolean {
         if (pin.length !in 4..8 || !pin.all { it.isDigit() }) return false
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         val hash = pbkdf2(pin.toCharArray(), salt)
-        val prefs = context.getSharedPreferences(PREFS_PIN, Context.MODE_PRIVATE)
-        prefs.edit()
+        context.getSharedPreferences(PREFS_PIN, Context.MODE_PRIVATE).edit()
             .putString(KEY_PIN_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
             .putString(KEY_PIN_HASH, Base64.encodeToString(hash, Base64.NO_WRAP))
             .putInt(KEY_FAIL_COUNT, 0)
@@ -186,9 +156,7 @@ object VaultCrypto {
     }
 
     fun remainingLockoutSeconds(context: Context): Int {
-        val prefs = context.getSharedPreferences(PREFS_PIN, Context.MODE_PRIVATE)
-        val until = prefs.getLong(KEY_LOCKOUT_UNTIL, 0L)
-        val diff = until - System.currentTimeMillis()
+        val diff = context.getSharedPreferences(PREFS_PIN, Context.MODE_PRIVATE).getLong(KEY_LOCKOUT_UNTIL, 0L) - System.currentTimeMillis()
         return if (diff > 0L) ((diff + 999L) / 1000L).toInt() else 0
     }
 
@@ -197,52 +165,36 @@ object VaultCrypto {
         if (remainingLockoutSeconds(context) > 0) return false
         val saltB64 = prefs.getString(KEY_PIN_SALT, null) ?: return false
         val hashB64 = prefs.getString(KEY_PIN_HASH, null) ?: return false
-        val salt = Base64.decode(saltB64, Base64.NO_WRAP)
-        val expected = Base64.decode(hashB64, Base64.NO_WRAP)
-        val candidate = pbkdf2(pin.toCharArray(), salt)
-        val matched = MessageDigest.isEqual(expected, candidate)
+        val matched = MessageDigest.isEqual(Base64.decode(hashB64, Base64.NO_WRAP), pbkdf2(pin.toCharArray(), Base64.decode(saltB64, Base64.NO_WRAP)))
         if (matched) {
             prefs.edit().putInt(KEY_FAIL_COUNT, 0).putLong(KEY_LOCKOUT_UNTIL, 0L).apply()
         } else {
             val fails = prefs.getInt(KEY_FAIL_COUNT, 0) + 1
-            val editor = prefs.edit().putInt(KEY_FAIL_COUNT, fails)
+            val ed = prefs.edit().putInt(KEY_FAIL_COUNT, fails)
             if (fails >= MAX_ATTEMPTS) {
-                editor.putLong(KEY_LOCKOUT_UNTIL, System.currentTimeMillis() + LOCKOUT_MS)
-                editor.putInt(KEY_FAIL_COUNT, 0)
+                ed.putLong(KEY_LOCKOUT_UNTIL, System.currentTimeMillis() + LOCKOUT_MS).putInt(KEY_FAIL_COUNT, 0)
             }
-            editor.apply()
+            ed.apply()
         }
         return matched
     }
 
-    private fun pbkdf2(chars: CharArray, salt: ByteArray): ByteArray {
-        val spec = PBEKeySpec(chars, salt, PBKDF2_ITERATIONS, 256)
-        val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-        return factory.generateSecret(spec).encoded
-    }
+    private fun pbkdf2(chars: CharArray, salt: ByteArray): ByteArray =
+        SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+            .generateSecret(PBEKeySpec(chars, salt, PBKDF2_ITERATIONS, 256)).encoded
 
     fun checkBiometricStatus(context: Context): BiometricStatus {
         val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         val isDeviceSecure = km?.isDeviceSecure == true
-
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-            return BiometricStatus.API_LEGACY
-        }
-
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return BiometricStatus.API_LEGACY
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val bm = context.getSystemService(BiometricManager::class.java)
             if (bm != null) {
-                val res = bm.canAuthenticate(
-                    BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                        BiometricManager.Authenticators.DEVICE_CREDENTIAL
-                )
-                return when (res) {
-                    BiometricManager.BIOMETRIC_SUCCESS -> BiometricStatus.AVAILABLE
-                    else -> if (isDeviceSecure) BiometricStatus.DEVICE_CREDENTIAL_ONLY else BiometricStatus.NOT_SET_UP
-                }
+                val res = bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                return if (res == BiometricManager.BIOMETRIC_SUCCESS) BiometricStatus.AVAILABLE
+                else if (isDeviceSecure) BiometricStatus.DEVICE_CREDENTIAL_ONLY else BiometricStatus.NOT_SET_UP
             }
         }
-
         return if (isDeviceSecure) BiometricStatus.DEVICE_CREDENTIAL_ONLY else BiometricStatus.NOT_SET_UP
     }
 
@@ -255,61 +207,32 @@ object VaultCrypto {
         onFallbackPin: () -> Unit,
         onError: (String) -> Unit
     ): CancellationSignal? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-            onFallbackPin()
-            return null
-        }
-
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) { onFallbackPin(); return null }
         return runCatching {
             val cancelSignal = CancellationSignal()
-            val builder = BiometricPrompt.Builder(context)
-                .setTitle(title)
-                .setSubtitle(subtitle)
-
+            val builder = BiometricPrompt.Builder(context).setTitle(title).setSubtitle(subtitle)
             when {
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
-                    builder.setAllowedAuthenticators(
-                        BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                            BiometricManager.Authenticators.DEVICE_CREDENTIAL
-                    )
-                }
-                Build.VERSION.SDK_INT == Build.VERSION_CODES.Q -> {
-                    builder.setDeviceCredentialAllowed(true)
-                }
-                else -> {
-                    builder.setNegativeButton(
-                        "Use Vault PIN",
-                        context.mainExecutor
-                    ) { _, _ -> onFallbackPin() }
-                }
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> builder.setAllowedAuthenticators(
+                    BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                )
+                Build.VERSION.SDK_INT == Build.VERSION_CODES.Q -> builder.setDeviceCredentialAllowed(true)
+                else -> builder.setNegativeButton("Use Vault PIN", context.mainExecutor) { _, _ -> onFallbackPin() }
             }
-
-            val callback = object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
-                    onSuccess()
-                }
-
+            val cb = object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) = onSuccess()
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
                     if (errorCode == BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS ||
                         errorCode == BiometricPrompt.BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL ||
                         errorCode == BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT
-                    ) {
-                        onFallbackPin()
-                    } else if (errorCode != BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED &&
+                    ) onFallbackPin()
+                    else if (errorCode != BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED &&
                         errorCode != BiometricPrompt.BIOMETRIC_ERROR_CANCELED
-                    ) {
-                        onError(errString?.toString() ?: "Authentication error ($errorCode)")
-                    }
+                    ) onError(errString?.toString() ?: "Authentication error ($errorCode)")
                 }
-
                 override fun onAuthenticationFailed() = Unit
             }
-
-            builder.build().authenticate(cancelSignal, context.mainExecutor, callback)
+            builder.build().authenticate(cancelSignal, context.mainExecutor, cb)
             cancelSignal
-        }.getOrElse {
-            onError(it.localizedMessage ?: "Biometric prompt unavailable")
-            null
-        }
+        }.getOrElse { onError(it.localizedMessage ?: "Biometric prompt unavailable"); null }
     }
 }

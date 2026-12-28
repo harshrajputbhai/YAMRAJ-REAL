@@ -11,11 +11,6 @@ data class ShizukuStatus(
     val summary: String
 )
 
-/**
- * Clean non-root integration slot.
- * Detects Shizuku without linking any unverified third-party runtime dependency.
- * Keeps Knox, OTA updates and UPI/banking apps unaffected.
- */
 object ShizukuBridge {
     const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
 
@@ -31,20 +26,10 @@ object ShizukuBridge {
         }.getOrNull()
 
         return if (info == null) {
-            ShizukuStatus(
-                installed = false,
-                versionName = "-",
-                bridgeEnabled = false,
-                summary = "Not installed • Optional add-on slot ready"
-            )
+            ShizukuStatus(false, "-", false, "Not installed • Optional add-on slot ready")
         } else {
             val ver = info.versionName ?: "Installed"
-            ShizukuStatus(
-                installed = true,
-                versionName = ver,
-                bridgeEnabled = false,
-                summary = "Shizuku v$ver detected • Bridge inactive (SDK slot ready)"
-            )
+            ShizukuStatus(true, ver, false, "Shizuku v$ver detected • Passive check only")
         }
     }
 }

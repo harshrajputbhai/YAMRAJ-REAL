@@ -16,7 +16,7 @@ data class ImportedMotionMeta(
 )
 
 object MotionAssetEngine {
-    private const val MAX_ASSET_BYTES = 8 * 1024 * 1024L // 8 MB guard
+    private const val MAX_ASSET_BYTES = 8 * 1024 * 1024L
 
     fun importMotionAsset(context: Context, uri: Uri): ImportResult<ImportedMotionMeta> {
         return runCatching {
@@ -26,7 +26,7 @@ object MotionAssetEngine {
                 lower.endsWith(".riv") -> "RIV"
                 lower.endsWith(".json") -> "JSON"
                 lower.endsWith(".agsl") -> "AGSL"
-                else -> return ImportResult.Error("Pick a .json (Lottie/spec), .riv (Rive) or .agsl file")
+                else -> return ImportResult.Error("Pick a .json (Lottie), .riv (Rive) or .agsl file")
             }
 
             val safeBase = rawName.substringBeforeLast('.')
@@ -60,8 +60,14 @@ object MotionAssetEngine {
 
             val summary = when (format) {
                 "JSON" -> inspectJsonAsset(outFile)
-                "RIV" -> "Rive binary stored (native Rive runtime plugin optional)"
-                else -> "AGSL shader source saved (${outFile.length() / 1024} KB)"
+                "RIV" -> "Rive binary stored (optional Phase 7+ native player)"
+                else -> {
+                    val res = LiquidGlassEngine.validateAndCompileCustomAgsl(outFile.readText(Charsets.UTF_8))
+                    when (res) {
+                        is AgslCompileResult.Ok -> "AGSL ready • ${res.summary}"
+                        is AgslCompileResult.Error -> "AGSL saved • ${res.message}"
+                    }
+                }
             }
 
             ImportResult.Ok(
@@ -79,19 +85,15 @@ object MotionAssetEngine {
     }
 
     private fun inspectJsonAsset(file: File): String {
+        val loaded = LottieJsonParser.loadFromFile(file.absolutePath)
+        if (loaded is LottieLoadResult.Ok) return loaded.comp.summary
         return runCatching {
             val txt = file.readText(Charsets.UTF_8)
             val obj = JSONObject(txt)
-            if (obj.has("layers") && obj.has("fr") && obj.has("w") && obj.has("h")) {
-                val w = obj.optInt("w")
-                val h = obj.optInt("h")
-                val fr = obj.optInt("fr", 30)
-                val layers = obj.optJSONArray("layers")?.length() ?: 0
-                "Lottie JSON ${w}×${h} • ${fr}fps • $layers layers (slot stored)"
-            } else if (obj.has("heroPreset")) {
-                "YAMRAJ Motion Spec • ${obj.optString("heroPreset")}"
+            if (obj.has("layers") && obj.has("w") && obj.has("h")) {
+                (loaded as LottieLoadResult.Error).message
             } else {
-                "Valid JSON asset (${file.length() / 1024} KB)"
+                "JSON asset stored (${file.length() / 1024} KB)"
             }
         }.getOrDefault("Stored file (invalid JSON syntax)")
     }

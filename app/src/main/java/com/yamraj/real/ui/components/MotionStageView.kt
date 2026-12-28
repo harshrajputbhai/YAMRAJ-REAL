@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,13 +41,34 @@ import com.yamraj.real.core.design.HapticKind
 import com.yamraj.real.core.design.HeroAnimPreset
 import com.yamraj.real.core.design.LocalYamrajConfig
 import com.yamraj.real.core.design.LocalYamrajController
+import com.yamraj.real.core.design.LottieJsonParser
+import com.yamraj.real.core.design.LottieLoadResult
 import com.yamraj.real.core.design.SoundEvent
+import com.yamraj.real.core.design.drawLottieComposition
 import com.yamraj.real.core.design.yamrajSurface
 import com.yamraj.real.core.hardware.findLifecycleOwner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
+
+@Composable
+private fun rememberLoopProgress(active: Boolean, durationMs: Int): Float {
+    if (!active) return 0.25f
+    val inf = rememberInfiniteTransition(label = "motion_stage_loop")
+    val p by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMs.coerceAtLeast(300), easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "motion_stage_p"
+    )
+    return p
+}
 
 @Composable
 fun MotionStageCard(
@@ -54,6 +76,7 @@ fun MotionStageCard(
     height: Dp = 112.dp,
     speed: Float = 1.0f,
     paused: Boolean = false,
+    lottieFilePath: String = "",
     tiltX: Float = 0f,
     tiltY: Float = 0f,
     modifier: Modifier = Modifier,
@@ -79,21 +102,23 @@ fun MotionStageCard(
         onDispose { lc?.removeObserver(obs) }
     }
 
+    val lottieResult by produceState<LottieLoadResult?>(initialValue = null, preset, lottieFilePath) {
+        if (preset != HeroAnimPreset.LOTTIE_ASSET || lottieFilePath.isBlank()) {
+            value = null
+            return@produceState
+        }
+        value = withContext(Dispatchers.IO) { LottieJsonParser.loadFromFile(lottieFilePath) }
+    }
+
     val animateNow = isResumed && !paused && !config.motion.reduceMotion
-    val phase = if (animateNow) {
-        val inf = rememberInfiniteTransition(label = "motion_stage")
-        val dur = (6000f / speed.coerceIn(0.25f, 2.5f)).toInt().coerceAtLeast(1800)
-        val p by inf.animateFloat(
-            initialValue = 0f,
-            targetValue = (2.0 * PI).toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(dur, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "motion_phase"
-        )
-        p
-    } else 0.7f
+    val lottieComp = (lottieResult as? LottieLoadResult.Ok)?.comp
+    val baseDurationMs = if (lottieComp != null) {
+        (lottieComp.durationMs / speed.coerceIn(0.25f, 2.5f)).toInt()
+    } else {
+        (6000f / speed.coerceIn(0.25f, 2.5f)).toInt()
+    }
+    val progress = rememberLoopProgress(animateNow, baseDurationMs)
+    val phase = progress * (2.0 * PI).toFloat()
 
     val accent = Color(config.accentColor)
     val secondary = Color(config.accentSecondary)
@@ -103,7 +128,7 @@ fun MotionStageCard(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .yamrajSurface(config, shape = shape, elevated = false, accentHighlight = true)
+            .yamrajSurface(config, shape = shape, elevated = false, accentHighlight = true, enableAnimatedShimmer = true)
             .clip(shape)
             .clickable(enabled = onClick != null) {
                 ctrl.haptic(HapticKind.TICK)
@@ -111,155 +136,111 @@ fun MotionStageCard(
                 onClick?.invoke()
             }
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            val cx = w * 0.5f + tiltY * 22f
-            val cy = h * 0.5f + tiltX * 14f
-            val baseR = min(w, h) * 0.36f
+        if (preset == HeroAnimPreset.LOTTIE_ASSET && lottieComp != null) {
+            val frame = lottieComp.inFrame + progress * lottieComp.totalFrames
+            Canvas(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+                drawLottieComposition(lottieComp, frame)
+            }
+        } else {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val cx = w * 0.5f + tiltY * 22f
+                val cy = h * 0.5f + tiltX * 14f
+                val baseR = min(w, h) * 0.36f
 
-            when (preset) {
-                HeroAnimPreset.LIQUID_ORB -> {
-                    val ox1 = cx + cos(phase) * (w * 0.18f)
-                    val oy1 = cy + sin(phase * 1.2f) * (h * 0.16f)
-                    val ox2 = cx - cos(phase * 0.9f) * (w * 0.22f)
-                    val oy2 = cy + sin(phase) * (h * 0.18f)
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(accent.copy(alpha = 0.65f), Color.Transparent),
-                            center = Offset(ox1, oy1),
-                            radius = baseR * 1.9f
-                        ),
-                        radius = baseR * 1.9f,
-                        center = Offset(ox1, oy1)
-                    )
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(secondary.copy(alpha = 0.58f), Color.Transparent),
-                            center = Offset(ox2, oy2),
-                            radius = baseR * 1.75f
-                        ),
-                        radius = baseR * 1.75f,
-                        center = Offset(ox2, oy2)
-                    )
-                    drawCircle(
-                        color = Color.White.copy(alpha = 0.25f),
-                        radius = baseR * (0.72f + sin(phase * 2f) * 0.08f),
-                        center = Offset(cx, cy),
-                        style = Stroke(width = 1.6.dp.toPx())
-                    )
-                }
-
-                HeroAnimPreset.PULSE_RADAR -> {
-                    for (i in 0..2) {
-                        val frac = ((phase / (2f * PI.toFloat())) + i / 3f) % 1f
-                        val r = baseR * (0.25f + frac * 1.8f)
+                when (if (preset == HeroAnimPreset.LOTTIE_ASSET) HeroAnimPreset.LIQUID_ORB else preset) {
+                    HeroAnimPreset.LIQUID_ORB -> {
+                        val ox1 = cx + cos(phase) * (w * 0.18f)
+                        val oy1 = cy + sin(phase * 1.2f) * (h * 0.16f)
+                        val ox2 = cx - cos(phase * 0.9f) * (w * 0.22f)
+                        val oy2 = cy + sin(phase) * (h * 0.18f)
                         drawCircle(
-                            color = accent.copy(alpha = (1f - frac) * 0.55f),
-                            radius = r,
+                            brush = Brush.radialGradient(listOf(accent.copy(alpha = 0.72f), Color.Transparent), Offset(ox1, oy1), baseR * 1.9f),
+                            radius = baseR * 1.9f, center = Offset(ox1, oy1)
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(listOf(secondary.copy(alpha = 0.64f), Color.Transparent), Offset(ox2, oy2), baseR * 1.75f),
+                            radius = baseR * 1.75f, center = Offset(ox2, oy2)
+                        )
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.28f),
+                            radius = baseR * (0.72f + sin(phase * 2f) * 0.08f),
                             center = Offset(cx, cy),
-                            style = Stroke(width = 1.8.dp.toPx())
+                            style = Stroke(width = 1.6.dp.toPx())
                         )
                     }
-                    val sx = cx + cos(phase) * (baseR * 1.8f)
-                    val sy = cy + sin(phase) * (baseR * 1.8f)
-                    drawLine(
-                        brush = Brush.linearGradient(listOf(accent, Color.Transparent), Offset(cx, cy), Offset(sx, sy)),
-                        start = Offset(cx, cy),
-                        end = Offset(sx, sy),
-                        strokeWidth = 2.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-                    drawCircle(accent, radius = 4.dp.toPx(), center = Offset(cx, cy))
-                }
-
-                HeroAnimPreset.NEURAL_GRID -> {
-                    val cols = 7
-                    val rows = 3
-                    val pts = ArrayList<Offset>(cols * rows)
-                    for (r in 0 until rows) {
-                        for (c in 0 until cols) {
-                            val px = w * (0.10f + 0.80f * (c / (cols - 1).toFloat()))
-                            val wave = sin(phase + c * 0.7f + r * 1.2f) * (h * 0.08f)
-                            val py = h * (0.24f + 0.52f * (r / (rows - 1).toFloat())) + wave
-                            pts.add(Offset(px, py))
+                    HeroAnimPreset.PULSE_RADAR -> {
+                        for (i in 0..2) {
+                            val frac = (progress + i / 3f) % 1f
+                            val r = baseR * (0.25f + frac * 1.8f)
+                            drawCircle(accent.copy(alpha = (1f - frac) * 0.60f), r, Offset(cx, cy), style = Stroke(1.8.dp.toPx()))
+                        }
+                        val sx = cx + cos(phase) * (baseR * 1.8f)
+                        val sy = cy + sin(phase) * (baseR * 1.8f)
+                        drawLine(Brush.linearGradient(listOf(accent, Color.Transparent), Offset(cx, cy), Offset(sx, sy)), Offset(cx, cy), Offset(sx, sy), 2.dp.toPx(), cap = StrokeCap.Round)
+                        drawCircle(accent, 4.dp.toPx(), Offset(cx, cy))
+                    }
+                    HeroAnimPreset.NEURAL_GRID -> {
+                        val cols = 7
+                        val rows = 3
+                        val pts = ArrayList<Offset>(cols * rows)
+                        for (r in 0 until rows) {
+                            for (c in 0 until cols) {
+                                val px = w * (0.10f + 0.80f * (c / (cols - 1).toFloat()))
+                                val py = h * (0.24f + 0.52f * (r / (rows - 1).toFloat())) + sin(phase + c * 0.7f + r * 1.2f) * (h * 0.08f)
+                                pts.add(Offset(px, py))
+                            }
+                        }
+                        for (i in pts.indices) {
+                            val p = pts[i]
+                            if ((i + 1) % cols != 0) drawLine(accent.copy(alpha = 0.28f), p, pts[i + 1], 1.dp.toPx())
+                            if (i + cols < pts.size) drawLine(secondary.copy(alpha = 0.24f), p, pts[i + cols], 1.dp.toPx())
+                            val pulse = sin(phase * 1.4f + i * 0.55f) * 0.5f + 0.5f
+                            drawCircle(if (i % 2 == 0) accent.copy(alpha = 0.40f + pulse * 0.60f) else secondary.copy(alpha = 0.40f + pulse * 0.60f), (2.2f + pulse * 2f).dp.toPx(), p)
                         }
                     }
-                    for (i in pts.indices) {
-                        val p = pts[i]
-                        if ((i + 1) % cols != 0) {
-                            drawLine(accent.copy(alpha = 0.25f), p, pts[i + 1], strokeWidth = 1.dp.toPx())
+                    HeroAnimPreset.ORBIT_RING -> {
+                        drawCircle(accent.copy(alpha = 0.26f), baseR * 1.15f, Offset(cx, cy), style = Stroke(1.4.dp.toPx()))
+                        drawCircle(secondary.copy(alpha = 0.26f), baseR * 0.72f, Offset(cx, cy), style = Stroke(1.4.dp.toPx()))
+                        for (k in 0..2) {
+                            val ang = phase + k * (2f * PI.toFloat() / 3f)
+                            drawCircle(accent, 4.5.dp.toPx(), Offset(cx + cos(ang) * baseR * 1.15f, cy + sin(ang) * baseR * 1.15f))
                         }
-                        if (i + cols < pts.size) {
-                            drawLine(secondary.copy(alpha = 0.22f), p, pts[i + cols], strokeWidth = 1.dp.toPx())
+                        drawCircle(secondary, 3.8.dp.toPx(), Offset(cx + cos(-phase * 1.6f) * baseR * 0.72f, cy + sin(-phase * 1.6f) * baseR * 0.72f))
+                        drawCircle(Color.White.copy(alpha = 0.88f), 3.dp.toPx(), Offset(cx, cy))
+                    }
+                    HeroAnimPreset.WAVEFORM -> {
+                        val path1 = Path()
+                        val path2 = Path()
+                        val steps = 44
+                        for (i in 0..steps) {
+                            val frac = i / steps.toFloat()
+                            val x = frac * w
+                            val y1 = cy + sin(frac * 10f + phase * 1.4f) * (h * 0.22f) * sin(frac * PI.toFloat())
+                            val y2 = cy + cos(frac * 8f - phase * 1.1f) * (h * 0.16f) * sin(frac * PI.toFloat())
+                            if (i == 0) { path1.moveTo(x, y1); path2.moveTo(x, y2) }
+                            else { path1.lineTo(x, y1); path2.lineTo(x, y2) }
                         }
-                        val pulse = (sin(phase * 1.4f + i * 0.55f) * 0.5f + 0.5f)
-                        drawCircle(
-                            color = if (i % 2 == 0) accent.copy(alpha = 0.35f + pulse * 0.65f) else secondary.copy(alpha = 0.35f + pulse * 0.65f),
-                            radius = (2.2f + pulse * 2.0f).dp.toPx(),
-                            center = p
-                        )
+                        drawPath(path1, Brush.horizontalGradient(listOf(accent, secondary)), style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
+                        drawPath(path2, Color.White.copy(alpha = 0.35f), style = Stroke(1.3.dp.toPx(), cap = StrokeCap.Round))
                     }
+                    HeroAnimPreset.NONE, HeroAnimPreset.LOTTIE_ASSET -> Unit
                 }
-
-                HeroAnimPreset.ORBIT_RING -> {
-                    drawCircle(
-                        color = accent.copy(alpha = 0.22f),
-                        radius = baseR * 1.15f,
-                        center = Offset(cx, cy),
-                        style = Stroke(1.4.dp.toPx())
-                    )
-                    drawCircle(
-                        color = secondary.copy(alpha = 0.22f),
-                        radius = baseR * 0.72f,
-                        center = Offset(cx, cy),
-                        style = Stroke(1.4.dp.toPx())
-                    )
-                    for (k in 0..2) {
-                        val ang = phase + k * (2f * PI.toFloat() / 3f)
-                        val ox = cx + cos(ang) * baseR * 1.15f
-                        val oy = cy + sin(ang) * baseR * 1.15f
-                        drawCircle(accent, radius = 4.5.dp.toPx(), center = Offset(ox, oy))
-                    }
-                    val ix = cx + cos(-phase * 1.6f) * baseR * 0.72f
-                    val iy = cy + sin(-phase * 1.6f) * baseR * 0.72f
-                    drawCircle(secondary, radius = 3.8.dp.toPx(), center = Offset(ix, iy))
-                    drawCircle(Color.White.copy(alpha = 0.85f), radius = 3.dp.toPx(), center = Offset(cx, cy))
-                }
-
-                HeroAnimPreset.WAVEFORM -> {
-                    val path1 = Path()
-                    val path2 = Path()
-                    val steps = 44
-                    for (i in 0..steps) {
-                        val frac = i / steps.toFloat()
-                        val x = frac * w
-                        val y1 = cy + sin(frac * 10f + phase * 1.4f) * (h * 0.22f) * sin(frac * PI.toFloat())
-                        val y2 = cy + cos(frac * 8f - phase * 1.1f) * (h * 0.16f) * sin(frac * PI.toFloat())
-                        if (i == 0) {
-                            path1.moveTo(x, y1)
-                            path2.moveTo(x, y2)
-                        } else {
-                            path1.lineTo(x, y1)
-                            path2.lineTo(x, y2)
-                        }
-                    }
-                    drawPath(path1, brush = Brush.horizontalGradient(listOf(accent, secondary)), style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
-                    drawPath(path2, color = Color.White.copy(alpha = 0.35f), style = Stroke(1.3.dp.toPx(), cap = StrokeCap.Round))
-                }
-
-                HeroAnimPreset.NONE -> Unit
             }
         }
 
-        if (!caption.isNullOrBlank()) {
+        val resolvedCaption = when {
+            preset == HeroAnimPreset.LOTTIE_ASSET && lottieComp != null -> lottieComp.summary
+            preset == HeroAnimPreset.LOTTIE_ASSET && lottieResult is LottieLoadResult.Error -> "Fallback Orb • ${(lottieResult as LottieLoadResult.Error).message}"
+            else -> caption
+        }
+        if (!resolvedCaption.isNullOrBlank()) {
             Text(
-                text = caption,
+                text = resolvedCaption,
                 style = MaterialTheme.typography.labelSmall,
                 color = Color(config.textSecondary),
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 12.dp, vertical = 8.dp)
             )
         }
     }

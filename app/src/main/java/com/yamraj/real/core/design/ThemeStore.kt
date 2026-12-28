@@ -18,37 +18,50 @@ sealed class ImportResult<out T> {
 }
 
 object ThemeStore {
-    private const val PREFS_NAME_V5 = "yamraj_real_theme_store_v5"
+    private const val PREFS_NAME_V6 = "yamraj_real_theme_store_v6"
+    private const val PREFS_NAME_V5_LEGACY = "yamraj_real_theme_store_v5"
     private const val PREFS_NAME_V4_LEGACY = "yamraj_real_theme_store_v4"
     private const val KEY_ACTIVE_CONFIG = "active_theme_json"
     private const val MAX_JSON_BYTES = 2 * 1024 * 1024
     private const val MAX_FONT_BYTES = 16 * 1024 * 1024
 
     fun loadActive(context: Context): ThemeConfig {
-        val prefsV5 = context.getSharedPreferences(PREFS_NAME_V5, Context.MODE_PRIVATE)
-        val rawV5 = prefsV5.getString(KEY_ACTIVE_CONFIG, null)
-        if (!rawV5.isNullOrBlank()) {
+        val v6 = context.getSharedPreferences(PREFS_NAME_V6, Context.MODE_PRIVATE)
+        val raw6 = v6.getString(KEY_ACTIVE_CONFIG, null)
+        if (!raw6.isNullOrBlank()) {
             return runCatching {
-                ThemeConfig.fromJson(JSONObject(rawV5), fallback = YamrajPresets.CyberKernel)
+                ThemeConfig.fromJson(JSONObject(raw6), fallback = YamrajPresets.CyberKernel)
             }.getOrDefault(YamrajPresets.CyberKernel)
         }
 
-        // Seamless Phase 4 -> Phase 5 preference migration
-        val prefsV4 = context.getSharedPreferences(PREFS_NAME_V4_LEGACY, Context.MODE_PRIVATE)
-        val rawV4 = prefsV4.getString(KEY_ACTIVE_CONFIG, null)
-        if (!rawV4.isNullOrBlank()) {
-            val migrated = runCatching {
-                ThemeConfig.fromJson(JSONObject(rawV4), fallback = YamrajPresets.CyberKernel)
-            }.getOrDefault(YamrajPresets.CyberKernel)
-            saveActive(context, migrated)
-            return migrated
+        // Seamless v5 / v4 migration preserving custom font, colors & presets
+        for (legacyName in listOf(PREFS_NAME_V5_LEGACY, PREFS_NAME_V4_LEGACY)) {
+            val legacy = context.getSharedPreferences(legacyName, Context.MODE_PRIVATE)
+            val raw = legacy.getString(KEY_ACTIVE_CONFIG, null)
+            if (!raw.isNullOrBlank()) {
+                val migrated = runCatching {
+                    val base = ThemeConfig.fromJson(JSONObject(raw), fallback = YamrajPresets.CyberKernel)
+                    // Refresh LiquidAurora washed-out legacy colors automatically while keeping user choice
+                    if (base.id == "liquid_aurora" && base.surfaceColor == 0xA6151C32.toInt()) {
+                        base.copy(
+                            surfaceColor = YamrajPresets.LiquidAurora.surfaceColor,
+                            surfaceElevated = YamrajPresets.LiquidAurora.surfaceElevated,
+                            textPrimary = YamrajPresets.LiquidAurora.textPrimary,
+                            textSecondary = YamrajPresets.LiquidAurora.textSecondary,
+                            textMuted = YamrajPresets.LiquidAurora.textMuted
+                        )
+                    } else base
+                }.getOrDefault(YamrajPresets.CyberKernel)
+                saveActive(context, migrated)
+                return migrated
+            }
         }
         return YamrajPresets.CyberKernel
     }
 
     fun saveActive(context: Context, config: ThemeConfig) {
         val safe = config.sanitized()
-        val prefs = context.getSharedPreferences(PREFS_NAME_V5, Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences(PREFS_NAME_V6, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_ACTIVE_CONFIG, safe.toJson(includeLocalPaths = true).toString()).apply()
     }
 
@@ -63,8 +76,7 @@ object ThemeStore {
         }
         return runCatching {
             val obj = JSONObject(raw)
-            val parsed = ThemeConfig.fromJson(obj, fallback = YamrajPresets.CyberKernel)
-            ImportResult.Ok(parsed)
+            ImportResult.Ok(ThemeConfig.fromJson(obj, fallback = YamrajPresets.CyberKernel))
         }.getOrElse {
             ImportResult.Error("Invalid JSON format: ${it.localizedMessage ?: "parse failed"}")
         }
@@ -148,9 +160,7 @@ object ThemeStore {
 
             val maxDim = max(bounds.outWidth, bounds.outHeight)
             var sample = 1
-            while (maxDim / sample > 1600) {
-                sample *= 2
-            }
+            while (maxDim / sample > 1600) sample *= 2
 
             val decodeOpts = BitmapFactory.Options().apply {
                 inSampleSize = sample
@@ -162,10 +172,7 @@ object ThemeStore {
 
             val orientation = runCatching {
                 context.contentResolver.openInputStream(uri)?.use { ins ->
-                    ExifInterface(ins).getAttributeInt(
-                        ExifInterface.TAG_ORIENTATION,
-                        ExifInterface.ORIENTATION_NORMAL
-                    )
+                    ExifInterface(ins).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
                 } ?: ExifInterface.ORIENTATION_NORMAL
             }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
 
@@ -179,9 +186,7 @@ object ThemeStore {
             val dir = File(context.filesDir, "yamraj_wallpapers").apply { mkdirs() }
             dir.listFiles()?.forEach { it.delete() }
             val outFile = File(dir, "bg_${System.currentTimeMillis()}.jpg")
-            FileOutputStream(outFile).use { out ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 88, out)
-            }
+            FileOutputStream(outFile).use { out -> bitmap.compress(Bitmap.CompressFormat.JPEG, 88, out) }
             bitmap.recycle()
             ImportResult.Ok(outFile.absolutePath)
         }.getOrElse {

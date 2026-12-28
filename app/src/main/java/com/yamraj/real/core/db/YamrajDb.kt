@@ -56,7 +56,6 @@ class YamrajDb private constructor(context: Context) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Strictly non-destructive upgrade: keeps ALL existing Phase 4 notes, themes & vault rows
         createTables(db)
         ensureColumn(db, TABLE_NOTES, "tag", "TEXT NOT NULL DEFAULT 'General'")
         ensureColumn(db, TABLE_NOTES, "color_argb", "INTEGER NOT NULL DEFAULT ${0xFF22C55E.toInt()}")
@@ -137,9 +136,7 @@ class YamrajDb private constructor(context: Context) :
             }
             found
         }
-        if (!exists) {
-            runCatching { db.execSQL("ALTER TABLE $table ADD COLUMN $column $definition") }
-        }
+        if (!exists) runCatching { db.execSQL("ALTER TABLE $table ADD COLUMN $column $definition") }
     }
 
     // ----------------------------- NOTES CRUD -----------------------------
@@ -164,30 +161,14 @@ class YamrajDb private constructor(context: Context) :
             buildList {
                 while (c.moveToNext()) {
                     add(
-                        NoteRecord(
-                            id = c.getLong(0),
-                            title = c.getString(1),
-                            body = c.getString(2),
-                            tag = c.getString(3),
-                            colorArgb = c.getInt(4),
-                            isPinned = c.getInt(5) == 1,
-                            createdAt = c.getLong(6),
-                            updatedAt = c.getLong(7)
-                        )
+                        NoteRecord(c.getLong(0), c.getString(1), c.getString(2), c.getString(3), c.getInt(4), c.getInt(5) == 1, c.getLong(6), c.getLong(7))
                     )
                 }
             }
         }
     }
 
-    fun upsertNote(
-        id: Long?,
-        title: String,
-        body: String,
-        tag: String,
-        colorArgb: Int,
-        isPinned: Boolean
-    ): Long {
+    fun upsertNote(id: Long?, title: String, body: String, tag: String, colorArgb: Int, isPinned: Boolean): Long {
         val now = System.currentTimeMillis()
         val cv = ContentValues().apply {
             put("title", title.trim().take(120).ifEmpty { "Untitled" })
@@ -218,10 +199,8 @@ class YamrajDb private constructor(context: Context) :
         writableDatabase.delete(TABLE_NOTES, "id = ?", arrayOf(id.toString()))
     }
 
-    fun countNotes(): Int {
-        return readableDatabase.rawQuery("SELECT COUNT(*) FROM $TABLE_NOTES", null).use {
-            if (it.moveToFirst()) it.getInt(0) else 0
-        }
+    fun countNotes(): Int = readableDatabase.rawQuery("SELECT COUNT(*) FROM $TABLE_NOTES", null).use {
+        if (it.moveToFirst()) it.getInt(0) else 0
     }
 
     // -------------------------- SAVED THEMES CRUD -------------------------
@@ -233,17 +212,7 @@ class YamrajDb private constructor(context: Context) :
         ).use { c ->
             buildList {
                 while (c.moveToNext()) {
-                    add(
-                        SavedThemeRecord(
-                            id = c.getLong(0),
-                            name = c.getString(1),
-                            jsonPayload = c.getString(2),
-                            accentArgb = c.getInt(3),
-                            bgArgb = c.getInt(4),
-                            isDark = c.getInt(5) == 1,
-                            updatedAt = c.getLong(6)
-                        )
-                    )
+                    add(SavedThemeRecord(c.getLong(0), c.getString(1), c.getString(2), c.getInt(3), c.getInt(4), c.getInt(5) == 1, c.getLong(6)))
                 }
             }
         }
@@ -266,9 +235,7 @@ class YamrajDb private constructor(context: Context) :
     fun renameTheme(id: Long, newName: String) {
         val clean = newName.trim().take(40).ifEmpty { return }
         val existing = getAllThemes().firstOrNull { it.id == id } ?: return
-        val updatedJson = runCatching {
-            JSONObject(existing.jsonPayload).put("name", clean).toString()
-        }.getOrDefault(existing.jsonPayload)
+        val updatedJson = runCatching { JSONObject(existing.jsonPayload).put("name", clean).toString() }.getOrDefault(existing.jsonPayload)
         val cv = ContentValues().apply {
             put("name", clean)
             put("json_payload", updatedJson)
@@ -279,9 +246,7 @@ class YamrajDb private constructor(context: Context) :
 
     fun duplicateTheme(id: Long): Long? {
         val existing = getAllThemes().firstOrNull { it.id == id } ?: return null
-        val config = runCatching {
-            ThemeConfig.fromJson(JSONObject(existing.jsonPayload))
-        }.getOrNull() ?: return null
+        val config = runCatching { ThemeConfig.fromJson(JSONObject(existing.jsonPayload)) }.getOrNull() ?: return null
         return saveTheme("${existing.name.take(33)} Copy", config)
     }
 
@@ -308,29 +273,13 @@ class YamrajDb private constructor(context: Context) :
         return cursor.use { c ->
             buildList {
                 while (c.moveToNext()) {
-                    add(
-                        VaultItemRecord(
-                            id = c.getLong(0),
-                            title = c.getString(1),
-                            category = c.getString(2),
-                            ciphertextB64 = c.getString(3),
-                            ivB64 = c.getString(4),
-                            createdAt = c.getLong(5),
-                            updatedAt = c.getLong(6)
-                        )
-                    )
+                    add(VaultItemRecord(c.getLong(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4), c.getLong(5), c.getLong(6)))
                 }
             }
         }
     }
 
-    fun upsertVaultItem(
-        id: Long?,
-        title: String,
-        category: String,
-        ciphertextB64: String,
-        ivB64: String
-    ): Long {
+    fun upsertVaultItem(id: Long?, title: String, category: String, ciphertextB64: String, ivB64: String): Long {
         val now = System.currentTimeMillis()
         val cv = ContentValues().apply {
             put("title", title.trim().take(80).ifEmpty { "Secret Entry" })
@@ -356,10 +305,8 @@ class YamrajDb private constructor(context: Context) :
         writableDatabase.delete(TABLE_VAULT, null, null)
     }
 
-    fun countVaultItems(): Int {
-        return readableDatabase.rawQuery("SELECT COUNT(*) FROM $TABLE_VAULT", null).use {
-            if (it.moveToFirst()) it.getInt(0) else 0
-        }
+    fun countVaultItems(): Int = readableDatabase.rawQuery("SELECT COUNT(*) FROM $TABLE_VAULT", null).use {
+        if (it.moveToFirst()) it.getInt(0) else 0
     }
 
     // -------------------------- MOTION ASSETS CRUD ------------------------
@@ -371,19 +318,21 @@ class YamrajDb private constructor(context: Context) :
         ).use { c ->
             buildList {
                 while (c.moveToNext()) {
-                    add(
-                        MotionAssetRecord(
-                            id = c.getLong(0),
-                            name = c.getString(1),
-                            format = c.getString(2),
-                            filePath = c.getString(3),
-                            summary = c.getString(4),
-                            sizeBytes = c.getLong(5),
-                            createdAt = c.getLong(6)
-                        )
-                    )
+                    add(MotionAssetRecord(c.getLong(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4), c.getLong(5), c.getLong(6)))
                 }
             }
+        }
+    }
+
+    fun getMotionAssetById(id: Long): MotionAssetRecord? {
+        if (id <= 0L) return null
+        return readableDatabase.rawQuery(
+            "SELECT id, name, format, file_path, summary, size_bytes, created_at FROM $TABLE_ASSETS WHERE id = ? LIMIT 1",
+            arrayOf(id.toString())
+        ).use { c ->
+            if (c.moveToFirst()) {
+                MotionAssetRecord(c.getLong(0), c.getString(1), c.getString(2), c.getString(3), c.getString(4), c.getLong(5), c.getLong(6))
+            } else null
         }
     }
 

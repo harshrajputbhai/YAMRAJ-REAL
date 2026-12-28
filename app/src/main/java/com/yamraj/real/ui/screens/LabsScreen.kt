@@ -26,12 +26,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,11 +53,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.yamraj.real.core.db.MotionAssetRecord
 import com.yamraj.real.core.db.YamrajDb
+import com.yamraj.real.core.design.AgslCompileResult
 import com.yamraj.real.core.design.ClickSoundStyle
+import com.yamraj.real.core.design.FontManager
+import com.yamraj.real.core.design.GpuTier
 import com.yamraj.real.core.design.HapticKind
 import com.yamraj.real.core.design.HapticStrength
 import com.yamraj.real.core.design.HeroAnimPreset
@@ -62,6 +67,7 @@ import com.yamraj.real.core.design.ImportResult
 import com.yamraj.real.core.design.LiquidGlassEngine
 import com.yamraj.real.core.design.LocalYamrajConfig
 import com.yamraj.real.core.design.LocalYamrajController
+import com.yamraj.real.core.design.LocalYamrajMonoFamily
 import com.yamraj.real.core.design.MotionAssetEngine
 import com.yamraj.real.core.design.MotionPreset
 import com.yamraj.real.core.design.SoundEvent
@@ -89,6 +95,7 @@ fun LabsScreen(
     val context = LocalContext.current
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
+    val mono = LocalYamrajMonoFamily.current
     val scope = rememberCoroutineScope()
     val accent = Color(config.accentColor)
     val motor = remember { ctrl.hapticsEngine.describeMotor() }
@@ -98,12 +105,21 @@ fun LabsScreen(
     var rotX by remember { mutableFloatStateOf(0f) }
     var rotY by remember { mutableFloatStateOf(0f) }
     var assets by remember { mutableStateOf<List<MotionAssetRecord>>(emptyList()) }
+    var activeLottiePath by remember { mutableStateOf("") }
+
+    var shaderDraft by remember {
+        mutableStateOf(config.glass.customAgslCode.ifBlank { LiquidGlassEngine.builtInTemplates.first().code })
+    }
+    var shaderStatus by remember { mutableStateOf<String?>(null) }
+    var shaderIsError by remember { mutableStateOf(false) }
 
     suspend fun reloadAssets() {
-        assets = withContext(Dispatchers.IO) { db.getAllMotionAssets() }
+        val list = withContext(Dispatchers.IO) { db.getAllMotionAssets() }
+        assets = list
+        activeLottiePath = list.firstOrNull { it.id == config.anim.activeAssetId && it.format == "JSON" }?.filePath ?: ""
     }
 
-    LaunchedEffect(Unit) { reloadAssets() }
+    LaunchedEffect(config.anim.activeAssetId) { reloadAssets() }
 
     val assetImporter = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -111,8 +127,13 @@ fun LabsScreen(
             val res = withContext(Dispatchers.IO) { MotionAssetEngine.importMotionAsset(context, uri) }
             when (res) {
                 is ImportResult.Ok -> {
-                    withContext(Dispatchers.IO) {
+                    val insertedId = withContext(Dispatchers.IO) {
                         db.insertMotionAsset(res.value.name, res.value.format, res.value.filePath, res.value.summary, res.value.fileSizeBytes)
+                    }
+                    if (res.value.format == "JSON") {
+                        ctrl.updateConfig { it.copy(anim = it.anim.copy(heroPreset = HeroAnimPreset.LOTTIE_ASSET, activeAssetId = insertedId)) }
+                    } else if (res.value.format == "AGSL") {
+                        runCatching { shaderDraft = File(res.value.filePath).readText(Charsets.UTF_8) }
                     }
                     reloadAssets()
                     ctrl.haptic(HapticKind.SUCCESS)
@@ -128,30 +149,25 @@ fun LabsScreen(
     val animRotY by animateFloatAsState(if (config.motion.enable3DTilt) rotY else 0f, spring(0.7f, 360f), label = "tilt_y")
     val density = LocalDensity.current
 
-    Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 112.dp)) {
-        YamrajTopBar(
-            title = "Labs",
-            subtitle = "Motion engine, SFX, shaders & .json/.riv slots"
-        )
+    Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 136.dp)) {
+        YamrajTopBar("Labs", "Native Lottie, AGSL Sandbox, SFX & Springs")
 
         Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Live Procedural Motion Stage
+            // Live Motion Stage (Procedural + Native Lottie JSON!)
             YamrajSectionCard {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Live Motion Stage", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
-                    YamrajChip(
-                        label = if (config.anim.paused) "Play" else "Pause",
-                        selected = !config.anim.paused,
-                        leadingIcon = if (config.anim.paused) YamrajIcons.Play else YamrajIcons.Pause,
-                        onClick = { ctrl.updateConfig { it.copy(anim = it.anim.copy(paused = !it.anim.paused)) } }
-                    )
+                    YamrajChip(if (config.anim.paused) "Play" else "Pause", !config.anim.paused, {
+                        ctrl.updateConfig { it.copy(anim = it.anim.copy(paused = !it.anim.paused)) }
+                    }, leadingIcon = if (config.anim.paused) YamrajIcons.Play else YamrajIcons.Pause)
                 }
                 Spacer(Modifier.height(10.dp))
                 MotionStageCard(
                     preset = if (config.anim.heroPreset == HeroAnimPreset.NONE) HeroAnimPreset.LIQUID_ORB else config.anim.heroPreset,
-                    height = 132.dp,
+                    height = 142.dp,
                     speed = config.anim.speed,
-                    paused = config.anim.paused
+                    paused = config.anim.paused,
+                    lottieFilePath = activeLottiePath
                 )
                 Spacer(Modifier.height(10.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -162,43 +178,44 @@ fun LabsScreen(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                YamrajSlider(
-                    value = config.anim.speed,
-                    onValueChange = { s -> ctrl.updateConfig { it.copy(anim = it.anim.copy(speed = s)) } },
-                    valueRange = 0.25f..2.5f,
-                    label = "Playback Speed",
-                    valueLabel = String.format(Locale.US, "%.2fx", config.anim.speed)
-                )
+                YamrajSlider(config.anim.speed, { s -> ctrl.updateConfig { it.copy(anim = it.anim.copy(speed = s)) } }, valueRange = 0.25f..2.5f, label = "Playback Speed", valueLabel = String.format(Locale.US, "%.2fx", config.anim.speed))
             }
 
-            // Lottie / Rive / AGSL Import Slots Registry
+            // Native Lottie / Rive / AGSL Import Registry
             YamrajSectionCard {
-                Text("Animation & Shader Slots", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                Text("Lottie (.json) / .riv / .agsl Assets", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                 Spacer(Modifier.height(4.dp))
-                Text("Import .json (Lottie/spec), .riv or .agsl files locally for .ympack.zip backup. Built-in procedural animations run natively with zero heavy binaries.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
+                Text("Built-in zero-dep Lottie shape-layer player renders rect, ellipse, star, bezier path, fill, stroke & eased keyframes directly. AE-only effects fall back safely.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                 Spacer(Modifier.height(10.dp))
-                YamrajPrimaryButton(
-                    text = "Import .json / .riv / .agsl",
-                    icon = YamrajIcons.Plus,
-                    outlined = true,
-                    onClick = { assetImporter.launch(arrayOf("*/*")) },
-                    modifier = Modifier.fillMaxWidth()
-                )
+                YamrajPrimaryButton("Import .json / .riv / .agsl", { assetImporter.launch(arrayOf("*/*")) }, icon = YamrajIcons.Plus, outlined = true, modifier = Modifier.fillMaxWidth())
                 if (assets.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
                     assets.forEach { rec ->
+                        val isPlaying = rec.id == config.anim.activeAssetId && config.anim.heroPreset == HeroAnimPreset.LOTTIE_ASSET
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(config.surfaceElevated))
+                                .background(if (isPlaying) accent.copy(alpha = 0.18f) else Color(config.surfaceElevated))
+                                .border(BorderStroke(1.dp, if (isPlaying) accent else Color(config.borderColor)), RoundedCornerShape(12.dp))
+                                .clickable {
+                                    if (rec.format == "JSON") {
+                                        ctrl.updateConfig { it.copy(anim = it.anim.copy(heroPreset = HeroAnimPreset.LOTTIE_ASSET, activeAssetId = rec.id)) }
+                                        ctrl.notifyToast("Loaded ${rec.name} in stage")
+                                    } else if (rec.format == "AGSL") {
+                                        runCatching { shaderDraft = File(rec.filePath).readText(Charsets.UTF_8) }
+                                        ctrl.notifyToast("Loaded ${rec.name} into AGSL Sandbox")
+                                    } else {
+                                        ctrl.notifyToast("Rive stored (native player planned for v1.1)")
+                                    }
+                                }
                                 .padding(horizontal = 12.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("${rec.name} (${rec.format})", style = MaterialTheme.typography.titleSmall, color = Color(config.textPrimary))
-                                Text(rec.summary, style = MaterialTheme.typography.labelSmall, color = Color(config.textMuted))
+                                Text(rec.summary, style = MaterialTheme.typography.labelSmall, color = Color(config.textSecondary))
                             }
                             Icon(YamrajIcons.Trash, "Remove", tint = Color(config.textMuted), modifier = Modifier.size(18.dp).clickable {
                                 scope.launch {
@@ -206,11 +223,77 @@ fun LabsScreen(
                                         runCatching { File(rec.filePath).delete() }
                                         db.deleteMotionAsset(rec.id)
                                     }
+                                    if (rec.id == config.anim.activeAssetId) {
+                                        ctrl.updateConfig { it.copy(anim = it.anim.copy(heroPreset = HeroAnimPreset.LIQUID_ORB, activeAssetId = -1L)) }
+                                    }
                                     reloadAssets()
                                 }
                             })
                         }
                     }
+                }
+            }
+
+            // Live Custom AGSL Shader Sandbox (API 33+)
+            YamrajSectionCard(accentHighlight = config.glass.customAgslEnabled) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(YamrajIcons.Code, null, tint = accent, modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Custom AGSL Shader Sandbox", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                }
+                Spacer(Modifier.height(4.dp))
+                Text("Edit & compile live SkSL shaders on Android 13+. Uniforms: uRes, uTime, uIntensity, uTintA, uTintB. Bad code never crashes the app.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LiquidGlassEngine.builtInTemplates.forEach { tpl ->
+                        YamrajChip(tpl.name, false, { shaderDraft = tpl.code; shaderStatus = null })
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = shaderDraft,
+                    onValueChange = { shaderDraft = it.take(16_000) },
+                    minLines = 6,
+                    maxLines = 12,
+                    textStyle = FontManager.tabular(MaterialTheme.typography.bodySmall, mono),
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = accent,
+                        unfocusedBorderColor = Color(config.borderColor),
+                        focusedTextColor = Color(config.textPrimary),
+                        unfocusedTextColor = Color(config.textPrimary),
+                        focusedContainerColor = Color(config.bgColor).copy(alpha = 0.72f),
+                        unfocusedContainerColor = Color(config.bgColor).copy(alpha = 0.65f)
+                    )
+                )
+                if (!shaderStatus.isNullOrBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(shaderStatus ?: "", style = MaterialTheme.typography.labelSmall, color = if (shaderIsError) Color(config.dangerColor) else Color(config.successColor))
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    YamrajPrimaryButton("Compile & Apply", {
+                        when (val res = LiquidGlassEngine.validateAndCompileCustomAgsl(shaderDraft)) {
+                            is AgslCompileResult.Ok -> {
+                                shaderIsError = false
+                                shaderStatus = res.summary + " • Applied on Ultra tier"
+                                ctrl.updateConfig {
+                                    it.copy(glass = it.glass.copy(gpuTier = GpuTier.ULTRA, customAgslEnabled = true, customAgslCode = shaderDraft))
+                                }
+                                ctrl.haptic(HapticKind.SUCCESS); ctrl.sound(SoundEvent.SUCCESS)
+                            }
+                            is AgslCompileResult.Error -> {
+                                shaderIsError = true
+                                shaderStatus = res.message
+                                ctrl.haptic(HapticKind.WARNING)
+                            }
+                        }
+                    }, icon = YamrajIcons.Sparkle, modifier = Modifier.weight(1.3f))
+                    YamrajPrimaryButton("Off", {
+                        shaderStatus = "Switched back to built-in Aurora"
+                        shaderIsError = false
+                        ctrl.updateConfig { it.copy(glass = it.glass.copy(customAgslEnabled = false)) }
+                    }, outlined = true, modifier = Modifier.weight(0.7f))
                 }
             }
 
@@ -241,29 +324,15 @@ fun LabsScreen(
             YamrajSectionCard {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Spring Playground", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
-                    Text("${config.motion.effectiveDuration(360)}ms", style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace), color = accent)
+                    Text("${config.motion.effectiveDuration(360)}ms", style = FontManager.tabular(MaterialTheme.typography.labelMedium, mono), color = accent)
                 }
                 Spacer(Modifier.height(8.dp))
                 BoxWithConstraints(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .clip(CircleShape)
-                        .background(Color(config.surfaceElevated), CircleShape)
-                        .border(BorderStroke(1.dp, Color(config.borderColor)), CircleShape)
-                        .clickable {
-                            ctrl.haptic(HapticKind.CLICK)
-                            ctrl.sound(SoundEvent.CLICK)
-                            springOnRight = !springOnRight
-                        }
-                        .padding(6.dp)
+                    modifier = Modifier.fillMaxWidth().height(54.dp).clip(CircleShape).background(Color(config.surfaceElevated), CircleShape).border(BorderStroke(1.dp, Color(config.borderColor)), CircleShape)
+                        .clickable { ctrl.haptic(HapticKind.CLICK); ctrl.sound(SoundEvent.CLICK); springOnRight = !springOnRight }.padding(6.dp)
                 ) {
                     val travel = (maxWidth - 42.dp).coerceAtLeast(0.dp)
-                    val ballOffset by animateDpAsState(
-                        targetValue = if (springOnRight) travel else 0.dp,
-                        animationSpec = if (config.motion.reduceMotion) tween(60) else spring(config.motion.dampingRatio, config.motion.stiffness),
-                        label = "spring_ball"
-                    )
+                    val ballOffset by animateDpAsState(if (springOnRight) travel else 0.dp, if (config.motion.reduceMotion) tween(60) else spring(config.motion.dampingRatio, config.motion.stiffness), label = "spring_ball")
                     Box(modifier = Modifier.offset(x = ballOffset).size(42.dp).clip(CircleShape).background(accent, CircleShape))
                 }
                 Spacer(Modifier.height(10.dp))
@@ -279,18 +348,14 @@ fun LabsScreen(
                 }
             }
 
-            // Interactive 3D Touch Tilt Liquid Glass Card
+            // 3D Tilt Liquid Glass Card
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .graphicsLayer {
-                        rotationX = animRotX
-                        rotationY = animRotY
-                        cameraDistance = 12f * density.density
-                    }
+                    .graphicsLayer { rotationX = animRotX; rotationY = animRotY; cameraDistance = 12f * density.density }
                     .clip(RoundedCornerShape(config.cardRadiusDp.dp))
-                    .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.30f), Color(config.surfaceElevated), Color(config.accentSecondary).copy(alpha = 0.24f))))
-                    .border(BorderStroke(1.2.dp, Color.White.copy(alpha = 0.30f)), RoundedCornerShape(config.cardRadiusDp.dp))
+                    .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.28f), Color(config.surfaceElevated), Color(config.accentSecondary).copy(alpha = 0.24f))))
+                    .border(BorderStroke(1.2.dp, Color.White.copy(alpha = 0.32f)), RoundedCornerShape(config.cardRadiusDp.dp))
                     .pointerInput(config.motion.enable3DTilt) {
                         detectDragGestures(
                             onDragEnd = { rotX = 0f; rotY = 0f },
@@ -313,8 +378,8 @@ fun LabsScreen(
                     if (cardExpanded) {
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            text = "RenderEffect Blur: ${if (LiquidGlassEngine.supportsBackdropBlur) "Active (API 31+)" else "Fallback"}\nAGSL RuntimeShader: ${if (LiquidGlassEngine.supportsAgslShaders) "Active (API 33+)" else "Fallback"}\nTier: ${config.glass.gpuTier.label}",
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                            text = "RenderEffect Blur: ${if (LiquidGlassEngine.supportsBackdropBlur) "Active (API 31+)" else "Fallback"}\nAGSL Shaders: ${if (LiquidGlassEngine.supportsAgslShaders) "Active (API 33+)" else "Fallback"}\nTier: ${config.glass.gpuTier.label}",
+                            style = FontManager.tabular(MaterialTheme.typography.bodySmall, mono),
                             color = accent
                         )
                     }
@@ -344,7 +409,6 @@ fun LabsScreen(
                 }
             }
 
-            // Surface Modes Gallery
             YamrajSectionCard {
                 Text("Surface Modes", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                 Spacer(Modifier.height(10.dp))
@@ -354,10 +418,7 @@ fun LabsScreen(
                         Box(
                             modifier = Modifier
                                 .yamrajSurface(config.copy(surfaceMode = mode), shape = RoundedCornerShape(14.dp), accentHighlight = active)
-                                .clickable {
-                                    ctrl.haptic(HapticKind.CLICK); ctrl.sound(SoundEvent.CLICK)
-                                    ctrl.updateConfig { it.copy(surfaceMode = mode) }
-                                }
+                                .clickable { ctrl.haptic(HapticKind.CLICK); ctrl.sound(SoundEvent.CLICK); ctrl.updateConfig { it.copy(surfaceMode = mode) } }
                                 .padding(horizontal = 14.dp, vertical = 10.dp)
                         ) {
                             Text(mode.label, style = MaterialTheme.typography.labelLarge, color = if (active) accent else Color(config.textPrimary))

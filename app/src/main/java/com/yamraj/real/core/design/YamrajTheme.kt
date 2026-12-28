@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -72,6 +73,25 @@ val LocalYamrajConfig = staticCompositionLocalOf { YamrajPresets.CyberKernel }
 val LocalYamrajController = staticCompositionLocalOf<YamrajThemeController> {
     error("LocalYamrajController not provided")
 }
+val LocalYamrajMonoFamily = staticCompositionLocalOf<FontFamily> { FontFamily.SansSerif }
+val LocalYamrajShaderClock = staticCompositionLocalOf { 1.6f }
+
+@Composable
+private fun rememberSharedShaderClock(active: Boolean, speed: Float): Float {
+    if (!active) return 1.6f
+    val inf = rememberInfiniteTransition(label = "yamraj_shared_shader_clock")
+    val durMs = (38_000f / speed.coerceIn(0.15f, 2.5f)).toInt().coerceAtLeast(6_000)
+    val t by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 62.8318f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durMs, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "yamraj_shader_t"
+    )
+    return t
+}
 
 @Composable
 fun YamrajRealTheme(
@@ -83,6 +103,9 @@ fun YamrajRealTheme(
     val systemFontScale = LocalDensity.current.fontScale
     val fontFamily = remember(config.fontSource, config.importedFontPath) {
         FontManager.resolveFamily(context, config)
+    }
+    val numericFamily = remember(fontFamily, config.useSystemMonoForNumbers) {
+        FontManager.resolveNumericFamily(context, config, fontFamily)
     }
     val typography = remember(
         fontFamily,
@@ -148,7 +171,8 @@ fun YamrajRealTheme(
 
     CompositionLocalProvider(
         LocalYamrajConfig provides config,
-        LocalYamrajController provides controller
+        LocalYamrajController provides controller,
+        LocalYamrajMonoFamily provides numericFamily
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
@@ -172,7 +196,6 @@ fun YamrajRootBackground(
     val glow = Color(config.glowColor)
     val glowAlpha = config.glowIntensity.coerceIn(0f, 0.85f)
 
-    // Auto-pause shader clock when app is backgrounded (saves battery on M35 5G!)
     var isResumed by remember { mutableStateOf(true) }
     DisposableEffect(context) {
         val lc = context.findLifecycleOwner()?.lifecycle
@@ -205,156 +228,164 @@ fun YamrajRootBackground(
         LiquidGlassEngine.supportsBackdropBlur
     val blurEffect = remember(useBackdropBlur, config.glass.backdropBlurDp, density.density) {
         if (!useBackdropBlur) null
-        else LiquidGlassEngine.createBackdropBlurEffect(config.glass.backdropBlurDp * density.density * 0.7f)
+        else LiquidGlassEngine.createBackdropBlurEffect(config.glass.backdropBlurDp * density.density * 0.65f)
     }
 
-    val useAgslAurora = config.glass.agslShaderEnabled &&
-        config.glass.gpuTier == GpuTier.ULTRA &&
+    val useAnyAgsl = config.glass.gpuTier == GpuTier.ULTRA &&
         !config.motion.reduceMotion &&
         config.glass.shaderIntensity > 0.02f &&
-        LiquidGlassEngine.supportsAgslShaders
+        LiquidGlassEngine.supportsAgslShaders &&
+        (config.glass.agslShaderEnabled || (config.glass.customAgslEnabled && config.glass.customAgslCode.isNotBlank()))
 
-    val shaderTime = if (useAgslAurora && isResumed && !config.anim.paused) {
-        val inf = rememberInfiniteTransition(label = "aurora_clock")
-        val t by inf.animateFloat(
-            initialValue = 0f,
-            targetValue = 62.8318f,
-            animationSpec = infiniteRepeatable(
-                animation = tween((40_000f / config.glass.shaderSpeed.coerceAtLeast(0.15f)).toInt(), easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "aurora_t"
-        )
-        t
-    } else 1.2f
+    val needsClock = (useAnyAgsl || (config.glass.animatedRimSweep && config.glass.gpuTier == GpuTier.ULTRA)) &&
+        isResumed &&
+        !config.anim.paused &&
+        !config.motion.reduceMotion
 
-    Box(modifier = modifier.fillMaxSize().background(bgOpaque)) {
-        // ISOLATED BACKDROP LAYER — blurs ONLY wallpaper & ambient mesh, NEVER text!
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    renderEffect = blurEffect
-                }
-                .drawBehind {
-                    when (config.bgMode) {
-                        BgMode.SOLID -> drawRect(bgOpaque)
-                        BgMode.GRADIENT_LINEAR -> {
-                            val rad = config.bgGradientAngle * (PI / 180.0)
-                            val dx = cos(rad).toFloat()
-                            val dy = sin(rad).toFloat()
-                            val cx = size.width / 2f
-                            val cy = size.height / 2f
-                            val r = max(size.width, size.height) * 0.65f
-                            drawRect(
-                                brush = Brush.linearGradient(
-                                    colors = listOf(bgOpaque, bgEndOpaque),
-                                    start = Offset(cx - dx * r, cy - dy * r),
-                                    end = Offset(cx + dx * r, cy + dy * r)
-                                )
-                            )
-                        }
-                        BgMode.GRADIENT_RADIAL -> {
-                            drawRect(bgOpaque)
-                            if (glowAlpha > 0.01f) {
-                                drawRect(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            glow.copy(alpha = glowAlpha * 0.62f),
-                                            bgEndOpaque.copy(alpha = 0.68f),
-                                            bgOpaque
-                                        ),
-                                        center = Offset(size.width * 0.16f, size.height * 0.08f),
-                                        radius = max(size.width, size.height) * 0.90f
-                                    )
-                                )
-                                drawRect(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            Color(config.accentSecondary).copy(alpha = glowAlpha * 0.30f),
-                                            Color.Transparent
-                                        ),
-                                        center = Offset(size.width * 0.90f, size.height * 0.85f),
-                                        radius = max(size.width, size.height) * 0.72f
-                                    )
-                                )
-                            }
-                        }
-                        BgMode.WALLPAPER -> drawRect(bgOpaque)
-                    }
-                }
-        ) {
-            val wp = wallpaperBitmap
-            if (config.bgMode == BgMode.WALLPAPER && wp != null) {
-                Image(
-                    bitmap = wp,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-        }
+    val shaderTime = rememberSharedShaderClock(active = needsClock, speed = config.glass.shaderSpeed)
 
-        // Wallpaper OLED dim overlay (keeps wallpaper readable under bright cards)
-        if (config.bgMode == BgMode.WALLPAPER && wallpaperBitmap != null) {
+    CompositionLocalProvider(LocalYamrajShaderClock provides shaderTime) {
+        Box(modifier = modifier.fillMaxSize().background(bgOpaque)) {
+            // Isolated backdrop layer — blurs ONLY wallpaper/gradient, NEVER text!
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(bgOpaque.copy(alpha = config.wallpaperDim.coerceIn(0.15f, 0.94f)))
-            )
-        }
-
-        // Live AGSL Liquid Aurora Shader Mesh (API 33+, Ultra tier only)
-        if (useAgslAurora) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val brush = LiquidGlassEngine.buildAuroraBrush(
-                    widthPx = size.width,
-                    heightPx = size.height,
-                    timeSec = shaderTime,
-                    intensity = config.glass.shaderIntensity,
-                    iridescence = config.glass.iridescence,
-                    tintA = Color(config.accentColor),
-                    tintB = Color(config.accentSecondary)
-                )
-                if (brush != null) {
-                    drawRect(brush = brush)
+                    .graphicsLayer { renderEffect = blurEffect }
+                    .drawBehind {
+                        when (config.bgMode) {
+                            BgMode.SOLID -> drawRect(bgOpaque)
+                            BgMode.GRADIENT_LINEAR -> {
+                                val rad = config.bgGradientAngle * (PI / 180.0)
+                                val dx = cos(rad).toFloat()
+                                val dy = sin(rad).toFloat()
+                                val cx = size.width / 2f
+                                val cy = size.height / 2f
+                                val r = max(size.width, size.height) * 0.65f
+                                drawRect(
+                                    brush = Brush.linearGradient(
+                                        colors = listOf(bgOpaque, bgEndOpaque),
+                                        start = Offset(cx - dx * r, cy - dy * r),
+                                        end = Offset(cx + dx * r, cy + dy * r)
+                                    )
+                                )
+                            }
+                            BgMode.GRADIENT_RADIAL -> {
+                                drawRect(bgOpaque)
+                                if (glowAlpha > 0.01f) {
+                                    drawRect(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                glow.copy(alpha = glowAlpha * 0.56f),
+                                                bgEndOpaque.copy(alpha = 0.65f),
+                                                bgOpaque
+                                            ),
+                                            center = Offset(size.width * 0.16f, size.height * 0.08f),
+                                            radius = max(size.width, size.height) * 0.90f
+                                        )
+                                    )
+                                    drawRect(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                Color(config.accentSecondary).copy(alpha = glowAlpha * 0.28f),
+                                                Color.Transparent
+                                            ),
+                                            center = Offset(size.width * 0.90f, size.height * 0.85f),
+                                            radius = max(size.width, size.height) * 0.72f
+                                        )
+                                    )
+                                }
+                            }
+                            BgMode.WALLPAPER -> drawRect(bgOpaque)
+                        }
+                    }
+            ) {
+                val wp = wallpaperBitmap
+                if (config.bgMode == BgMode.WALLPAPER && wp != null) {
+                    Image(
+                        bitmap = wp,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
             }
-        }
 
-        // Single-draw GPU repeated Film Grain (adds tactile OLED depth with minimal cost)
-        if (config.glass.grainOpacity > 0.005f) {
-            val grainBrush = remember { LiquidGlassEngine.getFilmGrainBrush() }
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                drawRect(brush = grainBrush, alpha = config.glass.grainOpacity)
+            if (config.bgMode == BgMode.WALLPAPER && wallpaperBitmap != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(bgOpaque.copy(alpha = config.wallpaperDim.coerceIn(0.15f, 0.94f)))
+                )
             }
-        }
 
-        // Foreground UI layer — razor sharp, zero blur
-        content()
+            // Custom AGSL Shader OR Built-in Aurora AGSL (API 33+, Ultra tier)
+            if (useAnyAgsl) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val brush = if (config.glass.customAgslEnabled && config.glass.customAgslCode.isNotBlank()) {
+                        LiquidGlassEngine.buildCustomAgslBrush(
+                            source = config.glass.customAgslCode,
+                            widthPx = size.width,
+                            heightPx = size.height,
+                            timeSec = shaderTime,
+                            intensity = config.glass.shaderIntensity,
+                            iridescence = config.glass.iridescence,
+                            tintA = Color(config.accentColor),
+                            tintB = Color(config.accentSecondary)
+                        )
+                    } else {
+                        LiquidGlassEngine.buildAuroraBrush(
+                            widthPx = size.width,
+                            heightPx = size.height,
+                            timeSec = shaderTime,
+                            intensity = config.glass.shaderIntensity,
+                            iridescence = config.glass.iridescence,
+                            tintA = Color(config.accentColor),
+                            tintB = Color(config.accentSecondary)
+                        )
+                    }
+                    if (brush != null) drawRect(brush = brush)
+                }
+            }
+
+            // Single-draw GPU repeated film grain
+            if (config.glass.grainOpacity > 0.005f) {
+                val grainBrush = remember { LiquidGlassEngine.getFilmGrainBrush() }
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawRect(brush = grainBrush, alpha = config.glass.grainOpacity)
+                }
+            }
+
+            content()
+        }
     }
 }
 
 /**
- * Single hook-point for all surfaces across YAMRAJ REAL.
- * Applies solid/glass/frosted/wire/material-3 + optional AGSL edge shimmer on Ultra tier.
+ * Single hook-point for cards, tiles & floating dock surfaces.
+ * Deeper dark glass fills fix milky lavender washout and guarantee crisp text contrast.
  */
 fun Modifier.yamrajSurface(
     config: ThemeConfig,
     shape: Shape = RoundedCornerShape(config.cardRadiusDp.dp),
     elevated: Boolean = false,
     accentHighlight: Boolean = false,
-    borderWidth: Dp = config.layout.borderWidthDp.dp
-): Modifier {
+    borderWidth: Dp = config.layout.borderWidthDp.dp,
+    surfaceModeOverride: SurfaceMode? = null,
+    accentOverride: Color? = null,
+    alphaFloor: Float = 0f,
+    enableAnimatedShimmer: Boolean = false
+): Modifier = composed {
+    val shaderTime = LocalYamrajShaderClock.current
+    val mode = surfaceModeOverride ?: config.surfaceMode
     val baseArgb = if (elevated) config.surfaceElevated else config.surfaceColor
     val baseColor = Color(baseArgb)
-    val rimAlpha = config.rimOpacity.coerceIn(0f, 0.60f)
+    val rimAlpha = config.rimOpacity.coerceIn(0f, 0.55f)
     val rimColor = if (config.isDark) Color.White else Color.Black
-    val accent = Color(config.accentColor)
+    val accent = accentOverride ?: Color(config.accentColor)
     val defaultBorder = Color(config.borderColor)
-    val resolvedBorder = if (accentHighlight) accent.copy(alpha = 0.72f) else defaultBorder
+    val resolvedBorder = if (accentHighlight || accentOverride != null) accent.copy(alpha = 0.72f) else defaultBorder
 
-    val baseMod = when (config.surfaceMode) {
+    val baseMod = when (mode) {
         SurfaceMode.OLED_SOLID -> {
             val solidColor = Color(ThemeConfig.enforceOpaque(baseArgb))
             this
@@ -363,15 +394,22 @@ fun Modifier.yamrajSurface(
                 .border(BorderStroke(borderWidth, resolvedBorder), shape)
         }
         SurfaceMode.SOFT_GLASS -> {
+            val topAlpha = max(alphaFloor, (baseColor.alpha * 0.96f).coerceIn(0.68f, 0.97f))
+            val botAlpha = max(alphaFloor, (baseColor.alpha * 0.90f).coerceIn(0.64f, 0.96f))
             val topColor = if (accentHighlight) {
-                accent.copy(alpha = if (config.isDark) 0.18f else 0.13f)
+                Color(
+                    red = baseColor.red * 0.78f + accent.red * 0.22f,
+                    green = baseColor.green * 0.78f + accent.green * 0.22f,
+                    blue = baseColor.blue * 0.78f + accent.blue * 0.22f,
+                    alpha = topAlpha
+                )
             } else {
-                baseColor.copy(alpha = (baseColor.alpha * 0.96f).coerceIn(0.55f, 0.96f))
+                baseColor.copy(alpha = topAlpha)
             }
-            val bottomColor = baseColor.copy(alpha = (baseColor.alpha * 0.88f).coerceIn(0.50f, 0.95f))
+            val bottomColor = baseColor.copy(alpha = botAlpha)
             val rimBrush = Brush.verticalGradient(
                 colors = listOf(
-                    if (accentHighlight) accent.copy(alpha = 0.78f) else rimColor.copy(alpha = rimAlpha.coerceAtLeast(0.10f)),
+                    if (accentHighlight) accent.copy(alpha = 0.80f) else rimColor.copy(alpha = rimAlpha.coerceAtLeast(0.12f)),
                     resolvedBorder.copy(alpha = 0.45f),
                     rimColor.copy(alpha = rimAlpha * 0.24f)
                 )
@@ -382,68 +420,77 @@ fun Modifier.yamrajSurface(
                 .border(BorderStroke(borderWidth, rimBrush), shape)
         }
         SurfaceMode.FROSTED_GLASS -> {
-            val sheen = Color.White
-            val topTint = if (accentHighlight) accent.copy(alpha = 0.22f) else sheen.copy(alpha = rimAlpha * 0.36f)
-            val midTint = baseColor.copy(alpha = (baseColor.alpha * 0.78f).coerceIn(0.45f, 0.88f))
-            val lowTint = Color(config.surfaceElevated).copy(alpha = 0.68f)
+            // Crisp dark tinted glass: avoids milky white wash over bright Aurora!
+            val deepAlpha = max(alphaFloor, baseColor.alpha.coerceIn(0.76f, 0.95f))
+            val topColor = if (accentHighlight) {
+                Color(
+                    red = baseColor.red * 0.76f + accent.red * 0.24f,
+                    green = baseColor.green * 0.76f + accent.green * 0.24f,
+                    blue = baseColor.blue * 0.76f + accent.blue * 0.24f,
+                    alpha = (deepAlpha + 0.04f).coerceAtMost(0.97f)
+                )
+            } else {
+                baseColor.copy(alpha = deepAlpha)
+            }
+            val lowColor = Color(config.surfaceElevated).copy(alpha = max(alphaFloor, (deepAlpha + 0.06f).coerceAtMost(0.96f)))
+            val topWash = if (config.isDark) Color.White.copy(alpha = (rimAlpha * 0.14f).coerceAtMost(0.08f)) else Color.White.copy(alpha = 0.20f)
             val rimBrush = Brush.linearGradient(
                 colors = listOf(
-                    sheen.copy(alpha = (rimAlpha * 1.15f).coerceAtMost(0.68f)),
-                    if (accentHighlight) accent.copy(alpha = 0.80f) else resolvedBorder,
-                    Color(config.accentSecondary).copy(alpha = (config.glass.iridescence * 0.35f).coerceAtMost(0.32f)),
-                    sheen.copy(alpha = (rimAlpha * 0.32f).coerceAtMost(0.28f))
+                    Color.White.copy(alpha = (rimAlpha * 0.92f).coerceAtMost(0.48f)),
+                    if (accentHighlight || accentOverride != null) accent.copy(alpha = 0.82f) else resolvedBorder,
+                    Color(config.accentSecondary).copy(alpha = (config.glass.iridescence * 0.34f).coerceAtMost(0.32f)),
+                    Color.White.copy(alpha = (rimAlpha * 0.28f).coerceAtMost(0.22f))
                 )
             )
             this
                 .clip(shape)
-                .background(Brush.verticalGradient(listOf(topTint, midTint, lowTint)), shape)
-                .border(BorderStroke((borderWidth * 1.15f), rimBrush), shape)
+                .background(Brush.verticalGradient(listOf(topColor, lowColor)), shape)
+                .background(Brush.verticalGradient(0f to topWash, 0.28f to Color.Transparent), shape)
+                .border(BorderStroke((borderWidth * 1.1f), rimBrush), shape)
         }
         SurfaceMode.OUTLINE_ONLY -> {
             this
                 .clip(shape)
-                .background(if (accentHighlight) accent.copy(alpha = 0.10f) else Color.Transparent, shape)
+                .background(if (alphaFloor > 0f) baseColor.copy(alpha = alphaFloor) else if (accentHighlight) accent.copy(alpha = 0.12f) else Color.Transparent, shape)
                 .border(BorderStroke(borderWidth.coerceAtLeast(1.dp), resolvedBorder), shape)
         }
         SurfaceMode.MATERIAL_3 -> {
             val tonal = if (accentHighlight) {
-                accent.copy(alpha = if (config.isDark) 0.18f else 0.12f)
+                accent.copy(alpha = if (config.isDark) 0.20f else 0.14f)
             } else {
                 Color(ThemeConfig.enforceOpaque(baseArgb))
             }
             this
                 .clip(shape)
                 .background(tonal, shape)
-                .border(BorderStroke(borderWidth * 0.8f, resolvedBorder.copy(alpha = 0.55f)), shape)
+                .border(BorderStroke(borderWidth * 0.8f, resolvedBorder.copy(alpha = 0.58f)), shape)
         }
     }
 
-    // Subtle static specular glass highlight across top bevel for Frosted/Soft Glass
     val applyShimmer = config.glass.cardEdgeShimmer &&
-        (config.surfaceMode == SurfaceMode.FROSTED_GLASS || config.surfaceMode == SurfaceMode.SOFT_GLASS) &&
+        (mode == SurfaceMode.FROSTED_GLASS || mode == SurfaceMode.SOFT_GLASS) &&
         config.glass.gpuTier != GpuTier.LITE &&
         LiquidGlassEngine.supportsAgslShaders
 
-    return if (applyShimmer) {
-        val shimmerStrength = if (config.surfaceMode == SurfaceMode.FROSTED_GLASS) 0.38f else 0.18f
-        val shimmerTint = if (accentHighlight) accent else Color(config.accentSecondary)
+    if (!applyShimmer) {
+        baseMod
+    } else {
+        val shimmerStrength = if (mode == SurfaceMode.FROSTED_GLASS) 0.28f else 0.16f
+        val shimmerTint = if (accentHighlight || accentOverride != null) accent else Color(config.accentSecondary)
+        val effTime = if (enableAnimatedShimmer && config.glass.animatedRimSweep && config.glass.gpuTier == GpuTier.ULTRA) shaderTime else 1.4f
         baseMod.drawWithCache {
             val rimBrush = LiquidGlassEngine.buildRimBrush(
                 widthPx = size.width,
                 heightPx = size.height,
-                timeSec = 1.6f,
+                timeSec = effTime,
                 strength = shimmerStrength,
                 tint = shimmerTint
             )
             onDrawWithContent {
                 drawContent()
-                if (rimBrush != null) {
-                    drawRect(brush = rimBrush)
-                }
+                if (rimBrush != null) drawRect(brush = rimBrush)
             }
         }
-    } else {
-        baseMod
     }
 }
 
@@ -454,14 +501,10 @@ fun Modifier.yamrajPressScale(
     val target = if (pressed) motion.pressScale else 1f
     val scale by animateFloatAsState(
         targetValue = target,
-        animationSpec = if (motion.reduceMotion) {
-            tween(60)
-        } else {
-            spring(
-                dampingRatio = motion.dampingRatio,
-                stiffness = motion.stiffness
-            )
-        },
+        animationSpec = if (motion.reduceMotion) tween(60) else spring(
+            dampingRatio = motion.dampingRatio,
+            stiffness = motion.stiffness
+        ),
         label = "yamraj_press_scale"
     )
     graphicsLayer {

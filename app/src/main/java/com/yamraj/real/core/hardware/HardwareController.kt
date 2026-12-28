@@ -61,8 +61,7 @@ class TorchController(context: Context) {
         val id = flashCameraId ?: return@lazy 1
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             runCatching {
-                cm.getCameraCharacteristics(id)
-                    .get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1
+                cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1
             }.getOrDefault(1).coerceAtLeast(1)
         } else 1
     }
@@ -72,8 +71,7 @@ class TorchController(context: Context) {
         val id = flashCameraId ?: return@lazy 1
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             runCatching {
-                cm.getCameraCharacteristics(id)
-                    .get(CameraCharacteristics.FLASH_INFO_STRENGTH_DEFAULT_LEVEL) ?: maxStrengthLevel
+                cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_STRENGTH_DEFAULT_LEVEL) ?: maxStrengthLevel
             }.getOrDefault(maxStrengthLevel).coerceIn(1, maxStrengthLevel)
         } else 1
     }
@@ -98,14 +96,7 @@ class TorchController(context: Context) {
             } else {
                 cm.setTorchMode(id, true)
             }
-            TorchState(
-                hasFlash = true,
-                cameraId = id,
-                isOn = enabled,
-                maxStrengthLevel = maxStrengthLevel,
-                currentLevel = safeLevel,
-                error = null
-            )
+            TorchState(true, id, enabled, maxStrengthLevel, safeLevel, null)
         }
     }
 
@@ -146,16 +137,13 @@ object BatteryTelemetry {
         val scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
         val pct = if (level >= 0) ((level * 100f) / scale).toInt().coerceIn(0, 100) else 0
         val status = i.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
-        val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
-            status == BatteryManager.BATTERY_STATUS_FULL
+        val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
         val plugged = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
         val pluggedLabel = when (plugged) {
             BatteryManager.BATTERY_PLUGGED_AC -> "AC Wall Charger"
             BatteryManager.BATTERY_PLUGGED_USB -> "USB Power"
             BatteryManager.BATTERY_PLUGGED_WIRELESS -> "Wireless Pad"
-            else -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                plugged == BatteryManager.BATTERY_PLUGGED_DOCK
-            ) "Dock Power" else "On Battery"
+            else -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && plugged == BatteryManager.BATTERY_PLUGGED_DOCK) "Dock Power" else "On Battery"
         }
         val statusLabel = when (status) {
             BatteryManager.BATTERY_STATUS_CHARGING -> "Charging"
@@ -178,21 +166,9 @@ object BatteryTelemetry {
 
         val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
         val currentUa = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
-        val currentMa = if (currentUa != null && currentUa != Int.MIN_VALUE && currentUa != 0) {
-            currentUa / 1000
-        } else null
+        val currentMa = if (currentUa != null && currentUa != Int.MIN_VALUE && currentUa != 0) currentUa / 1000 else null
 
-        return BatterySnapshot(
-            percent = pct,
-            isCharging = isCharging,
-            pluggedLabel = pluggedLabel,
-            statusLabel = statusLabel,
-            healthLabel = healthLabel,
-            tempCelsius = temp,
-            voltageMv = volt,
-            technology = tech,
-            currentNowMa = currentMa
-        )
+        return BatterySnapshot(pct, isCharging, pluggedLabel, statusLabel, healthLabel, temp, volt, tech, currentMa)
     }
 
     fun registerReceiver(context: Context, onUpdate: (BatterySnapshot) -> Unit): BroadcastReceiver {
@@ -217,6 +193,7 @@ data class NetworkSnapshot(
     val isConnected: Boolean = false,
     val hasValidatedInternet: Boolean = false,
     val transportLabel: String = "Offline",
+    val shortLabel: String = "Offline",
     val isVpnActive: Boolean = false,
     val isMetered: Boolean = false,
     val downKbps: Int = 0,
@@ -225,25 +202,25 @@ data class NetworkSnapshot(
 
 object NetworkMonitor {
     fun readSnapshot(context: Context): NetworkSnapshot {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            ?: return NetworkSnapshot()
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return NetworkSnapshot()
         val active = cm.activeNetwork ?: return NetworkSnapshot()
         val caps = cm.getNetworkCapabilities(active) ?: return NetworkSnapshot()
         val hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
         val validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         val vpn = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
         val metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-        val transport = when {
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile 5G/LTE"
-            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
-            vpn -> "VPN Tunnel"
-            else -> "Connected"
+        val (full, short) = when {
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi" to "Wi-Fi"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile 5G/LTE" to "5G / LTE"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet" to "Ethernet"
+            vpn -> "VPN Tunnel" to "VPN"
+            else -> "Connected" to "Online"
         }
         return NetworkSnapshot(
             isConnected = hasInternet,
             hasValidatedInternet = validated,
-            transportLabel = transport,
+            transportLabel = full,
+            shortLabel = if (hasInternet) short else "Offline",
             isVpnActive = vpn,
             isMetered = metered,
             downKbps = caps.linkDownstreamBandwidthKbps.coerceAtLeast(0),
@@ -256,9 +233,7 @@ object NetworkMonitor {
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) = onChanged(readSnapshot(context))
             override fun onLost(network: Network) = onChanged(readSnapshot(context))
-            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                onChanged(readSnapshot(context))
-            }
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = onChanged(readSnapshot(context))
         }
         runCatching { cm.registerDefaultNetworkCallback(cb) }
         return cb
@@ -285,7 +260,6 @@ object GyroTiltMonitor {
                 smoothY += (ny - smoothY) * 0.14f
                 onTilt(smoothY, -smoothX)
             }
-
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
         runCatching { sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI) }
@@ -323,9 +297,7 @@ object DeviceInspector {
         val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
         val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             runCatching { context.display }.getOrNull() ?: wm?.defaultDisplay
-        } else {
-            wm?.defaultDisplay
-        }
+        } else wm?.defaultDisplay
         val realMetrics = DisplayMetrics()
         if (display != null) runCatching { display.getRealMetrics(realMetrics) }
         val w = if (realMetrics.widthPixels > 0) realMetrics.widthPixels else dm.widthPixels
@@ -333,36 +305,17 @@ object DeviceInspector {
         val resDpi = "${w}×${h} • ${dm.densityDpi} dpi"
 
         val currentHz = display?.refreshRate ?: 60f
-        val modes = display?.supportedModes
-            ?.map { it.refreshRate.toInt() }
-            ?.distinct()
-            ?.sorted()
-            ?.joinToString(" / ") { "${it}Hz" }
-            ?: "${currentHz.toInt()}Hz"
+        val modes = display?.supportedModes?.map { it.refreshRate.toInt() }?.distinct()?.sorted()?.joinToString(" / ") { "${it}Hz" } ?: "${currentHz.toInt()}Hz"
 
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val memInfo = ActivityManager.MemoryInfo()
         am?.getMemoryInfo(memInfo)
-        val ramFreeGb = memInfo.availMem / (1024.0 * 1024.0 * 1024.0)
-        val ramTotalGb = memInfo.totalMem / (1024.0 * 1024.0 * 1024.0)
-        val ramStr = String.format(Locale.US, "%.1f GB free / %.1f GB", ramFreeGb, ramTotalGb)
+        val ramStr = String.format(Locale.US, "%.1f GB free / %.1f GB", memInfo.availMem / (1024.0 * 1024.0 * 1024.0), memInfo.totalMem / (1024.0 * 1024.0 * 1024.0))
 
         val stat = StatFs(Environment.getDataDirectory().path)
-        val freeGb = stat.availableBytes / (1024.0 * 1024.0 * 1024.0)
-        val totalGb = stat.totalBytes / (1024.0 * 1024.0 * 1024.0)
-        val storageStr = String.format(Locale.US, "%.1f GB free / %.0f GB", freeGb, totalGb)
+        val storageStr = String.format(Locale.US, "%.1f GB free / %.0f GB", stat.availableBytes / (1024.0 * 1024.0 * 1024.0), stat.totalBytes / (1024.0 * 1024.0 * 1024.0))
 
-        return DeviceSpecSnapshot(
-            manufacturerModel = model,
-            androidVersion = androidVer,
-            securityPatch = patch,
-            hardwareBoard = hw,
-            resolutionDpi = resDpi,
-            refreshRateLabel = String.format(Locale.US, "%.0f Hz", currentHz),
-            supportedRates = modes,
-            ramSummary = ramStr,
-            storageSummary = storageStr
-        )
+        return DeviceSpecSnapshot(model, androidVer, patch, hw, resDpi, String.format(Locale.US, "%.0f Hz", currentHz), modes, ramStr, storageStr)
     }
 
     fun openConnectivityPanel(context: Context, kind: String) {
@@ -384,12 +337,8 @@ object DeviceInspector {
 
     fun openSystemSettings(context: Context, action: String) {
         val intent = if (action == Settings.ACTION_APPLICATION_DETAILS_SETTINGS) {
-            Intent(action).apply {
-                data = Uri.fromParts("package", context.packageName, null)
-            }
-        } else {
-            Intent(action)
-        }
+            Intent(action).apply { data = Uri.fromParts("package", context.packageName, null) }
+        } else Intent(action)
         launchSafe(context, intent)
     }
 

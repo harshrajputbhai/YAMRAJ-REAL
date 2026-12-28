@@ -31,11 +31,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.yamraj.real.core.design.FontManager
 import com.yamraj.real.core.design.HapticKind
 import com.yamraj.real.core.design.LocalYamrajConfig
 import com.yamraj.real.core.design.LocalYamrajController
+import com.yamraj.real.core.design.LocalYamrajMonoFamily
 import com.yamraj.real.core.design.SoundEvent
 import kotlin.math.roundToInt
 
@@ -53,8 +55,9 @@ fun YamrajSlider(
 ) {
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
+    val mono = LocalYamrajMonoFamily.current
     val accent = accentColor ?: Color(config.accentColor)
-    val trackBg = if (config.isDark) Color.White.copy(alpha = 0.13f) else Color.Black.copy(alpha = 0.10f)
+    val trackBg = if (config.isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.11f)
 
     val currentOnValueChange by rememberUpdatedState(onValueChange)
     val currentOnFinished by rememberUpdatedState(onValueChangeFinished)
@@ -70,16 +73,8 @@ fun YamrajSlider(
     val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
     val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
 
-    val thumbRadiusDp by animateDpAsState(
-        targetValue = if (dragging) 11.dp else 9.dp,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 560f),
-        label = "slider_thumb_r"
-    )
-    val trackHeightDp by animateDpAsState(
-        targetValue = if (dragging) 10.dp else 7.dp,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
-        label = "slider_track_h"
-    )
+    val thumbRadiusDp by animateDpAsState(if (dragging) 11.dp else 9.dp, spring(0.72f, 560f), label = "slider_thumb_r")
+    val trackHeightDp by animateDpAsState(if (dragging) 10.dp else 7.dp, spring(0.78f, 520f), label = "slider_track_h")
 
     fun mapOffsetToValue(x: Float): Float {
         val range = currentRange
@@ -98,20 +93,12 @@ fun YamrajSlider(
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (!label.isNullOrBlank() || !valueLabel.isNullOrBlank()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = label ?: "",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = Color(config.textPrimary)
-                )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(label ?: "", style = MaterialTheme.typography.labelLarge, color = Color(config.textPrimary))
                 if (!valueLabel.isNullOrBlank()) {
                     Text(
                         text = valueLabel,
-                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+                        style = FontManager.tabular(MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), mono),
                         color = accent
                     )
                 }
@@ -135,14 +122,10 @@ fun YamrajSlider(
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures(
                         onDragStart = { offset ->
-                            dragging = true
-                            lastBucket = -1
+                            dragging = true; lastBucket = -1
                             currentOnValueChange(mapOffsetToValue(offset.x))
                         },
-                        onDragEnd = {
-                            dragging = false
-                            currentOnFinished?.invoke()
-                        },
+                        onDragEnd = { dragging = false; currentOnFinished?.invoke() },
                         onDragCancel = { dragging = false },
                         onHorizontalDrag = { change, _ ->
                             change.consume()
@@ -158,44 +141,20 @@ fun YamrajSlider(
             val usableW = (size.width - pad * 2f).coerceAtLeast(1f)
             val cx = pad + fraction * usableW
 
-            drawRoundRect(
-                color = trackBg,
-                topLeft = Offset(pad, cy - th / 2f),
-                size = Size(usableW, th),
-                cornerRadius = CornerRadius(th / 2f, th / 2f)
-            )
-
+            drawRoundRect(trackBg, Offset(pad, cy - th / 2f), Size(usableW, th), CornerRadius(th / 2f, th / 2f))
             val activeW = (cx - pad).coerceAtLeast(0f)
             if (activeW > 1f) {
-                drawRoundRect(
-                    brush = Brush.horizontalGradient(listOf(accent.copy(alpha = 0.78f), accent)),
-                    topLeft = Offset(pad, cy - th / 2f),
-                    size = Size(activeW, th),
-                    cornerRadius = CornerRadius(th / 2f, th / 2f)
-                )
+                drawRoundRect(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.80f), accent)), Offset(pad, cy - th / 2f), Size(activeW, th), CornerRadius(th / 2f, th / 2f))
             }
-
             if (steps in 2..12) {
                 for (s in 0..steps) {
                     val sx = pad + (s / steps.toFloat()) * usableW
-                    drawCircle(
-                        color = if (sx <= cx) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.22f),
-                        radius = 2.dp.toPx(),
-                        center = Offset(sx, cy)
-                    )
+                    drawCircle(if (sx <= cx) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.24f), 2.dp.toPx(), Offset(sx, cy))
                 }
             }
-
-            if (dragging) {
-                drawCircle(
-                    color = accent.copy(alpha = 0.24f),
-                    radius = tr + 6.dp.toPx(),
-                    center = Offset(cx, cy)
-                )
-            }
-
-            drawCircle(color = Color.White, radius = tr, center = Offset(cx, cy))
-            drawCircle(color = accent, radius = tr * 0.42f, center = Offset(cx, cy))
+            if (dragging) drawCircle(accent.copy(alpha = 0.26f), tr + 6.dp.toPx(), Offset(cx, cy))
+            drawCircle(Color.White, tr, Offset(cx, cy))
+            drawCircle(accent, tr * 0.42f, Offset(cx, cy))
         }
     }
 }

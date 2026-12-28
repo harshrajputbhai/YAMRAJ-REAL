@@ -30,22 +30,18 @@ object PackManager {
                 ?: return ImportResult.Error("Cannot open export destination")
 
             ZipOutputStream(out.buffered()).use { zos ->
-                // 1. theme.json (paths stripped for cross-device S26 Ultra portability)
                 val themeBytes = config.sanitized().toJson(includeLocalPaths = false).toString(2).toByteArray(Charsets.UTF_8)
                 writeEntry(zos, "theme.json", themeBytes)
                 count++
 
-                // 2. Active imported font
                 if (config.importedFontPath.isNotBlank()) {
                     val f = File(config.importedFontPath)
                     if (f.exists() && f.isFile && f.length() <= MAX_ENTRY_BYTES) {
-                        val safeName = sanitizeFilename(f.name, "font.ttf")
-                        writeFileEntry(zos, "font/$safeName", f)
+                        writeFileEntry(zos, "font/${sanitizeFilename(f.name, "font.ttf")}", f)
                         count++
                     }
                 }
 
-                // 3. Active wallpaper
                 if (config.wallpaperPath.isNotBlank()) {
                     val wp = File(config.wallpaperPath)
                     if (wp.exists() && wp.isFile && wp.length() <= MAX_ENTRY_BYTES) {
@@ -54,17 +50,14 @@ object PackManager {
                     }
                 }
 
-                // 4. Custom click SFX
                 if (config.sound.customClickPath.isNotBlank()) {
                     val sfx = File(config.sound.customClickPath)
                     if (sfx.exists() && sfx.isFile && sfx.length() <= 2 * 1024 * 1024L) {
-                        val safeSfx = sanitizeFilename(sfx.name, "click.wav")
-                        writeFileEntry(zos, "sfx/$safeSfx", sfx)
+                        writeFileEntry(zos, "sfx/${sanitizeFilename(sfx.name, "click.wav")}", sfx)
                         count++
                     }
                 }
 
-                // 5. Stored motion JSON/AGSL assets (up to 10 files)
                 val assetsDir = File(context.filesDir, "yamraj_assets")
                 if (assetsDir.exists()) {
                     assetsDir.listFiles()
@@ -107,20 +100,15 @@ object PackManager {
                         if (entries > MAX_ENTRIES) {
                             return ImportResult.Error("Pack has too many entries (max $MAX_ENTRIES)")
                         }
-                        if (entry.isDirectory) {
-                            zis.closeEntry()
-                            continue
-                        }
+                        if (entry.isDirectory) { zis.closeEntry(); continue }
                         val rawName = entry.name.replace('\\', '/')
                         if (rawName.isBlank() || rawName.startsWith("/") || rawName.contains("..") || rawName.contains(":")) {
                             return ImportResult.Error("Unsafe path blocked in archive")
                         }
 
-                        // Canonical path Zip-Slip guard
                         val targetFile = File(stagingRoot, rawName)
                         val canonRoot = stagingRoot.canonicalPath + File.separator
-                        val canonTarget = targetFile.canonicalPath
-                        if (!canonTarget.startsWith(canonRoot)) {
+                        if (!targetFile.canonicalPath.startsWith(canonRoot)) {
                             return ImportResult.Error("Archive path traversal blocked")
                         }
                         targetFile.parentFile?.mkdirs()
@@ -143,8 +131,7 @@ object PackManager {
 
                         when {
                             rawName == "theme.json" -> {
-                                val text = targetFile.readText(Charsets.UTF_8)
-                                parsedConfig = ThemeConfig.fromJson(JSONObject(text))
+                                parsedConfig = ThemeConfig.fromJson(JSONObject(targetFile.readText(Charsets.UTF_8)))
                             }
                             rawName.startsWith("font/") -> {
                                 if (ThemeStore.isValidFontHeader(targetFile)) {
@@ -193,9 +180,7 @@ object PackManager {
                     }
                 }
 
-                val baseConfig = parsedConfig
-                    ?: return ImportResult.Error("Archive is missing theme.json")
-
+                val baseConfig = parsedConfig ?: return ImportResult.Error("Archive is missing theme.json")
                 val finalConfig = baseConfig.copy(
                     importedFontPath = if (restoredFontPath.isNotBlank()) restoredFontPath else baseConfig.importedFontPath,
                     importedFontName = if (restoredFontName.isNotBlank()) restoredFontName else baseConfig.importedFontName,
@@ -225,15 +210,13 @@ object PackManager {
     }
 
     private fun writeEntry(zos: ZipOutputStream, entryName: String, data: ByteArray) {
-        val entry = ZipEntry(entryName)
-        zos.putNextEntry(entry)
+        zos.putNextEntry(ZipEntry(entryName))
         zos.write(data)
         zos.closeEntry()
     }
 
     private fun writeFileEntry(zos: ZipOutputStream, entryName: String, file: File) {
-        val entry = ZipEntry(entryName)
-        zos.putNextEntry(entry)
+        zos.putNextEntry(ZipEntry(entryName))
         FileInputStream(file).use { fis ->
             val buf = ByteArray(8192)
             while (true) {

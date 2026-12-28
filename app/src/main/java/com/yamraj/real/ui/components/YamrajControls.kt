@@ -40,15 +40,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.yamraj.real.core.design.ColorMath
+import com.yamraj.real.core.design.FontManager
 import com.yamraj.real.core.design.HapticKind
 import com.yamraj.real.core.design.LocalYamrajConfig
 import com.yamraj.real.core.design.LocalYamrajController
+import com.yamraj.real.core.design.LocalYamrajMonoFamily
 import com.yamraj.real.core.design.SoundEvent
 import com.yamraj.real.core.design.YamrajIcons
 import com.yamraj.real.core.design.yamrajSurface
@@ -67,7 +68,7 @@ fun YamrajSectionCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .yamrajSurface(config, shape = shape, elevated = elevated, accentHighlight = accentHighlight)
+            .yamrajSurface(config, shape = shape, elevated = elevated, accentHighlight = accentHighlight, enableAnimatedShimmer = accentHighlight)
             .padding(pad),
         content = content
     )
@@ -97,22 +98,10 @@ fun YamrajToggleRow(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = Color(config.textPrimary),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Text(title, style = MaterialTheme.typography.titleSmall, color = Color(config.textPrimary), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrBlank()) {
                 Spacer(Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(config.textSecondary),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         YamrajSwitch(checked = checked, onCheckedChange = {
@@ -147,19 +136,8 @@ fun YamrajSwitch(
         return
     }
 
-    val trackColor by animateColorAsState(
-        targetValue = if (checked) accent else Color(config.surfaceElevated),
-        animationSpec = tween(config.motion.effectiveDuration(180)),
-        label = "ios_sw_track"
-    )
-    val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 22.dp else 3.dp,
-        animationSpec = if (config.motion.reduceMotion) tween(60) else spring(
-            dampingRatio = 0.78f,
-            stiffness = 520f
-        ),
-        label = "ios_sw_thumb"
-    )
+    val trackColor by animateColorAsState(if (checked) accent else Color(config.surfaceElevated), tween(config.motion.effectiveDuration(180)), label = "ios_sw_track")
+    val thumbOffset by animateDpAsState(if (checked) 22.dp else 3.dp, if (config.motion.reduceMotion) tween(60) else spring(0.78f, 520f), label = "ios_sw_thumb")
     val borderCol = if (checked) accent.copy(alpha = 0.8f) else Color(config.borderColor)
 
     Box(
@@ -168,10 +146,7 @@ fun YamrajSwitch(
             .clip(CircleShape)
             .background(trackColor, CircleShape)
             .border(BorderStroke(1.dp, borderCol), CircleShape)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) { onCheckedChange(!checked) },
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onCheckedChange(!checked) },
         contentAlignment = Alignment.CenterStart
     ) {
         Box(
@@ -207,14 +182,7 @@ fun YamrajSegmentedControl(
             .padding(3.dp)
     ) {
         val segWidth = maxWidth / count
-        val offset by animateDpAsState(
-            targetValue = segWidth * safeIndex,
-            animationSpec = if (config.motion.reduceMotion) tween(60) else spring(
-                dampingRatio = config.motion.dampingRatio,
-                stiffness = config.motion.stiffness
-            ),
-            label = "seg_pill"
-        )
+        val offset by animateDpAsState(segWidth * safeIndex, if (config.motion.reduceMotion) tween(60) else spring(config.motion.dampingRatio, config.motion.stiffness), label = "seg_pill")
         Box(
             modifier = Modifier
                 .offset(x = offset)
@@ -222,10 +190,7 @@ fun YamrajSegmentedControl(
                 .fillMaxHeight()
                 .clip(RoundedCornerShape((config.buttonRadiusDp - 3f).coerceAtLeast(6f).dp))
                 .background(Color(config.accentColor).copy(alpha = 0.22f))
-                .border(
-                    BorderStroke(1.dp, Color(config.accentColor).copy(alpha = 0.72f)),
-                    RoundedCornerShape((config.buttonRadiusDp - 3f).coerceAtLeast(6f).dp)
-                )
+                .border(BorderStroke(1.dp, Color(config.accentColor).copy(alpha = 0.72f)), RoundedCornerShape((config.buttonRadiusDp - 3f).coerceAtLeast(6f).dp))
         )
         Row(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
             options.forEachIndexed { idx, label ->
@@ -244,14 +209,7 @@ fun YamrajSegmentedControl(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (selected) Color(config.textPrimary) else Color(config.textSecondary),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, color = if (selected) Color(config.textPrimary) else Color(config.textSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -272,8 +230,8 @@ fun YamrajChip(
     val ctrl = LocalYamrajController.current
     val accent = accentOverride ?: Color(config.accentColor)
     val shape = CircleShape
-    val bg = if (selected) accent.copy(alpha = 0.20f) else Color(config.surfaceElevated).copy(alpha = 0.75f)
-    val border = if (selected) accent.copy(alpha = 0.85f) else Color(config.borderColor)
+    val bg = if (selected) accent.copy(alpha = 0.22f) else Color(config.surfaceElevated).copy(alpha = 0.85f)
+    val border = if (selected) accent.copy(alpha = 0.88f) else Color(config.borderColor)
     val fg = if (selected) Color(config.textPrimary) else Color(config.textSecondary)
 
     Row(
@@ -291,22 +249,9 @@ fun YamrajChip(
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         if (leadingIcon != null) {
-            Icon(
-                imageVector = leadingIcon,
-                contentDescription = null,
-                tint = if (selected) accent else fg,
-                modifier = Modifier.size(15.dp)
-            )
+            Icon(leadingIcon, null, tint = if (selected) accent else fg, modifier = Modifier.size(15.dp))
         }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = fg,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
+        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, color = fg, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -326,12 +271,12 @@ fun YamrajPrimaryButton(
     val shape = RoundedCornerShape(config.buttonRadiusDp.dp)
     val bg = when {
         !enabled -> Color(config.surfaceElevated).copy(alpha = 0.5f)
-        outlined -> accent.copy(alpha = 0.12f)
+        outlined -> accent.copy(alpha = 0.14f)
         else -> accent
     }
     val border = when {
         !enabled -> Color(config.borderColor)
-        outlined -> accent.copy(alpha = 0.70f)
+        outlined -> accent.copy(alpha = 0.72f)
         else -> accent
     }
     val fg = when {
@@ -355,17 +300,10 @@ fun YamrajPrimaryButton(
         horizontalArrangement = Arrangement.Center
     ) {
         if (icon != null) {
-            Icon(imageVector = icon, contentDescription = null, tint = fg, modifier = Modifier.size(17.dp))
+            Icon(icon, null, tint = fg, modifier = Modifier.size(17.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = fg,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -396,31 +334,14 @@ fun YamrajTopBar(
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = YamrajIcons.Back,
-                    contentDescription = "Back",
-                    tint = Color(config.textPrimary),
-                    modifier = Modifier.size(20.dp)
-                )
+                Icon(YamrajIcons.Back, "Back", tint = Color(config.textPrimary), modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(12.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = if (config.layout.compactHeader) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium,
-                color = Color(config.textPrimary),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Text(title, style = if (config.layout.compactHeader) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium, color = Color(config.textPrimary), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrBlank()) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(config.textSecondary),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         if (trailing != null) {
@@ -438,26 +359,19 @@ fun YamrajStatPill(
     accent: Color? = null
 ) {
     val config = LocalYamrajConfig.current
+    val mono = LocalYamrajMonoFamily.current
     val tint = accent ?: Color(config.accentColor)
     val shape = RoundedCornerShape(14.dp)
     Column(
         modifier = modifier
-            .clip(shape)
-            .background(Color(config.surfaceElevated).copy(alpha = 0.72f), shape)
-            .border(BorderStroke(1.dp, Color(config.borderColor)), shape)
-            .padding(horizontal = 12.dp, vertical = 9.dp)
+            .yamrajSurface(config, shape = shape, elevated = true)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = Color(config.textSecondary),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Color(config.textSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(3.dp))
         Text(
             text = value,
-            style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace),
+            style = FontManager.tabular(MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), mono),
             color = tint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

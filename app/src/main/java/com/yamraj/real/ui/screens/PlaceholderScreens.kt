@@ -1,3 +1,3 @@
 package com.yamraj.real.ui.screens
 
-// Retired safely in Phase 4/5: VaultScreen & LabsScreen live in VaultScreen.kt and LabsScreen.kt.
+// Retired safely: VaultScreen, LabsScreen & SafeModeScreen live in their own files.

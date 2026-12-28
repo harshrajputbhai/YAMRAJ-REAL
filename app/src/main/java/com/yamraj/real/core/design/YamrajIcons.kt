@@ -362,4 +362,19 @@ object YamrajIcons {
             strokePath("M 16 5 L 16 19", width = 2.6f)
         }
     }
+
+    val Code: ImageVector by lazy {
+        strokeIcon("Code") {
+            strokePath("M 8 8 L 3.5 12 L 8 16")
+            strokePath("M 16 8 L 20.5 12 L 16 16")
+            strokePath("M 13.5 5.5 L 10.5 18.5")
+        }
+    }
+
+    val Restore: ImageVector by lazy {
+        strokeIcon("Restore") {
+            strokePath("M 4 12 C 4 7.6 7.6 4 12 4 C 16.4 4 20 7.6 20 12 C 20 16.4 16.4 20 12 20 C 9.2 20 6.8 18.6 5.4 16.4")
+            strokePath("M 4 6.5 L 4 12 L 9.5 12")
+        }
+    }
 }

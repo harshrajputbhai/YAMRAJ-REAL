@@ -9,6 +9,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,13 +31,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -44,6 +52,7 @@ import com.yamraj.real.core.design.HapticKind
 import com.yamraj.real.core.design.LocalYamrajConfig
 import com.yamraj.real.core.design.LocalYamrajController
 import com.yamraj.real.core.design.SoundEvent
+import com.yamraj.real.core.design.ThemeConfig
 import com.yamraj.real.core.design.YamrajIcons
 import com.yamraj.real.core.design.yamrajSurface
 
@@ -67,14 +76,30 @@ fun ElasticDock(
     val dockShape = RoundedCornerShape(config.dockRadiusDp.dp)
     val innerRadius = (config.dockRadiusDp - 5f).coerceAtLeast(10f).dp
     val accent = Color(config.accentColor)
+    val bgOpaque = Color(ThemeConfig.enforceOpaque(config.bgColor))
 
+    val currentOnSelect by rememberUpdatedState(onSelect)
+    val currentCtrl by rememberUpdatedState(ctrl)
+    var dockWidthPx by remember { mutableFloatStateOf(1f) }
+    var lastScrubIdx by remember { mutableIntStateOf(selectedIndex) }
+
+    // Smooth bottom gradient scrim prevents scrolled cards/buttons from bleeding behind the dock!
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    0.0f to Color.Transparent,
+                    0.38f to bgOpaque.copy(alpha = 0.72f),
+                    0.78f to bgOpaque.copy(alpha = 0.94f),
+                    1.0f to bgOpaque
+                )
+            )
             .navigationBarsPadding()
             .padding(
                 start = 16.dp,
                 end = 16.dp,
+                top = 14.dp,
                 bottom = config.layout.dockBottomOffsetDp.dp
             )
     ) {
@@ -82,7 +107,31 @@ fun ElasticDock(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(66.dp)
-                .yamrajSurface(config, shape = dockShape, elevated = true)
+                .onSizeChanged { dockWidthPx = it.width.toFloat().coerceAtLeast(1f) }
+                .yamrajSurface(
+                    config = config,
+                    shape = dockShape,
+                    elevated = true,
+                    alphaFloor = config.glass.dockOpacity,
+                    enableAnimatedShimmer = true
+                )
+                .pointerInput(tabs.size) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { lastScrubIdx = -1 },
+                        onHorizontalDrag = { change, _ ->
+                            change.consume()
+                            val idx = ((change.position.x / dockWidthPx.coerceAtLeast(1f)) * tabs.size)
+                                .toInt()
+                                .coerceIn(0, tabs.lastIndex)
+                            if (idx != lastScrubIdx) {
+                                lastScrubIdx = idx
+                                currentCtrl.haptic(HapticKind.SLIDER_TICK)
+                                currentCtrl.sound(SoundEvent.DOCK)
+                                currentOnSelect(tabs[idx])
+                            }
+                        }
+                    )
+                }
                 .padding(5.dp)
         ) {
             val slotW = maxWidth / tabs.size
@@ -101,11 +150,8 @@ fun ElasticDock(
                     .width(slotW)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(innerRadius))
-                    .background(accent.copy(alpha = 0.20f), RoundedCornerShape(innerRadius))
-                    .border(
-                        BorderStroke(1.dp, accent.copy(alpha = 0.62f)),
-                        RoundedCornerShape(innerRadius)
-                    )
+                    .background(accent.copy(alpha = 0.22f), RoundedCornerShape(innerRadius))
+                    .border(BorderStroke(1.dp, accent.copy(alpha = 0.68f)), RoundedCornerShape(innerRadius))
             )
 
             Row(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {

@@ -1,6 +1,5 @@
 package com.yamraj.real.core.design
 
-import androidx.compose.ui.graphics.Color
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
@@ -11,7 +10,7 @@ import kotlin.math.pow
 enum class SurfaceMode(val label: String, val subtitle: String) {
     OLED_SOLID("OLED", "Pure black matte"),
     SOFT_GLASS("Soft Glass", "Tinted + specular rim"),
-    FROSTED_GLASS("Frosted", "Deep liquid sheen"),
+    FROSTED_GLASS("Frosted", "Deep contrast glass"),
     OUTLINE_ONLY("Wire", "Hairline minimal"),
     MATERIAL_3("Material 3", "Tonal elevation")
 }
@@ -25,8 +24,8 @@ enum class BgMode(val label: String) {
 
 enum class GpuTier(val label: String, val subtitle: String) {
     LITE("Lite", "Battery saver (M35 5G)"),
-    BALANCED("Balanced", "Mesh blur + soft sheen"),
-    ULTRA("Ultra", "Full AGSL shaders (S26 Ultra)")
+    BALANCED("Balanced", "Mesh blur + crisp sheen"),
+    ULTRA("Ultra", "Full AGSL + animated rim (S26 Ultra)")
 }
 
 enum class ClickSoundStyle(val label: String) {
@@ -42,7 +41,8 @@ enum class HeroAnimPreset(val label: String) {
     PULSE_RADAR("Radar"),
     NEURAL_GRID("Neural"),
     ORBIT_RING("Orbit"),
-    WAVEFORM("Wave")
+    WAVEFORM("Wave"),
+    LOTTIE_ASSET("Lottie JSON")
 }
 
 enum class MotionPreset(
@@ -82,33 +82,88 @@ enum class HeaderWeightOption(val label: String, val weightValue: Int) {
     BOLD("Bold", 700)
 }
 
+data class TileOverride(
+    val accentArgb: Int? = null,
+    val radiusDp: Float? = null,
+    val customLabel: String? = null,
+    val customSubtitle: String? = null,
+    val surfaceMode: SurfaceMode? = null
+) {
+    fun isEmpty(): Boolean =
+        accentArgb == null &&
+            radiusDp == null &&
+            customLabel.isNullOrBlank() &&
+            customSubtitle.isNullOrBlank() &&
+            surfaceMode == null
+
+    fun sanitized(): TileOverride = copy(
+        radiusDp = radiusDp?.coerceIn(6f, 36f),
+        customLabel = customLabel?.trim()?.take(18)?.ifBlank { null },
+        customSubtitle = customSubtitle?.trim()?.take(18)?.ifBlank { null }
+    )
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        if (accentArgb != null) put("accentArgb", accentArgb)
+        if (radiusDp != null) put("radiusDp", radiusDp.toDouble())
+        if (!customLabel.isNullOrBlank()) put("customLabel", customLabel)
+        if (!customSubtitle.isNullOrBlank()) put("customSubtitle", customSubtitle)
+        if (surfaceMode != null) put("surfaceMode", surfaceMode.name)
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject?): TileOverride {
+            if (obj == null) return TileOverride()
+            val accent = if (obj.has("accentArgb")) obj.optInt("accentArgb") else null
+            val radius = if (obj.has("radiusDp")) obj.optDouble("radiusDp", 20.0).toFloat() else null
+            val label = if (obj.has("customLabel")) obj.optString("customLabel").ifBlank { null } else null
+            val sub = if (obj.has("customSubtitle")) obj.optString("customSubtitle").ifBlank { null } else null
+            val sMode = if (obj.has("surfaceMode")) {
+                runCatching { SurfaceMode.valueOf(obj.optString("surfaceMode")) }.getOrNull()
+            } else null
+            return TileOverride(accent, radius, label, sub, sMode).sanitized()
+        }
+    }
+}
+
 data class GlassConfig(
     val gpuTier: GpuTier = GpuTier.BALANCED,
     val backdropBlurDp: Float = 18f,
+    val dockOpacity: Float = 0.92f,
     val agslShaderEnabled: Boolean = true,
+    val customAgslEnabled: Boolean = false,
+    val customAgslCode: String = "",
     val shaderIntensity: Float = 0.28f,
     val shaderSpeed: Float = 0.75f,
     val iridescence: Float = 0.35f,
-    val grainOpacity: Float = 0.035f,
-    val cardEdgeShimmer: Boolean = true
+    val grainOpacity: Float = 0.03f,
+    val cardEdgeShimmer: Boolean = true,
+    val animatedRimSweep: Boolean = true,
+    val touchRippleShine: Boolean = true
 ) {
     fun sanitized(): GlassConfig = copy(
         backdropBlurDp = backdropBlurDp.coerceIn(0f, 42f),
+        dockOpacity = dockOpacity.coerceIn(0.55f, 0.99f),
         shaderIntensity = shaderIntensity.coerceIn(0f, 0.85f),
         shaderSpeed = shaderSpeed.coerceIn(0.1f, 2.2f),
         iridescence = iridescence.coerceIn(0f, 1f),
-        grainOpacity = grainOpacity.coerceIn(0f, 0.14f)
+        grainOpacity = grainOpacity.coerceIn(0f, 0.14f),
+        customAgslCode = customAgslCode.take(16_000)
     )
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("gpuTier", gpuTier.name)
         put("backdropBlurDp", backdropBlurDp.toDouble())
+        put("dockOpacity", dockOpacity.toDouble())
         put("agslShaderEnabled", agslShaderEnabled)
+        put("customAgslEnabled", customAgslEnabled)
+        put("customAgslCode", customAgslCode)
         put("shaderIntensity", shaderIntensity.toDouble())
         put("shaderSpeed", shaderSpeed.toDouble())
         put("iridescence", iridescence.toDouble())
         put("grainOpacity", grainOpacity.toDouble())
         put("cardEdgeShimmer", cardEdgeShimmer)
+        put("animatedRimSweep", animatedRimSweep)
+        put("touchRippleShine", touchRippleShine)
     }
 
     companion object {
@@ -120,12 +175,17 @@ data class GlassConfig(
             return GlassConfig(
                 gpuTier = tier,
                 backdropBlurDp = obj.optDouble("backdropBlurDp", 18.0).toFloat(),
+                dockOpacity = obj.optDouble("dockOpacity", 0.92).toFloat(),
                 agslShaderEnabled = obj.optBoolean("agslShaderEnabled", true),
+                customAgslEnabled = obj.optBoolean("customAgslEnabled", false),
+                customAgslCode = obj.optString("customAgslCode", ""),
                 shaderIntensity = obj.optDouble("shaderIntensity", 0.28).toFloat(),
                 shaderSpeed = obj.optDouble("shaderSpeed", 0.75).toFloat(),
                 iridescence = obj.optDouble("iridescence", 0.35).toFloat(),
-                grainOpacity = obj.optDouble("grainOpacity", 0.035).toFloat(),
-                cardEdgeShimmer = obj.optBoolean("cardEdgeShimmer", true)
+                grainOpacity = obj.optDouble("grainOpacity", 0.03).toFloat(),
+                cardEdgeShimmer = obj.optBoolean("cardEdgeShimmer", true),
+                animatedRimSweep = obj.optBoolean("animatedRimSweep", true),
+                touchRippleShine = obj.optBoolean("touchRippleShine", true)
             ).sanitized()
         }
     }
@@ -295,13 +355,25 @@ data class LayoutConfig(
     val showTileLabels: Boolean = true,
     val compactHeader: Boolean = false,
     val moduleOrder: List<String> = DEFAULT_MODULE_ORDER,
-    val hiddenModules: List<String> = emptyList()
+    val hiddenModules: List<String> = emptyList(),
+    val tileOverrides: Map<String, TileOverride> = emptyMap()
 ) {
+    fun withTileOverride(key: String, override: TileOverride): LayoutConfig {
+        val next = tileOverrides.toMutableMap()
+        val clean = override.sanitized()
+        if (clean.isEmpty()) next.remove(key) else next[key] = clean
+        return copy(tileOverrides = next)
+    }
+
     fun sanitized(): LayoutConfig {
         val valid = DEFAULT_MODULE_ORDER.toSet()
         val ordered = moduleOrder.filter { it in valid }.distinct().toMutableList()
         DEFAULT_MODULE_ORDER.forEach { if (it !in ordered) ordered.add(it) }
         val hidden = hiddenModules.filter { it in valid && it != "STUDIO" }.distinct()
+        val cleanOverrides = tileOverrides
+            .filterKeys { it in valid }
+            .mapValues { (_, v) -> v.sanitized() }
+            .filterValues { !it.isEmpty() }
         return copy(
             gridColumns = gridColumns.coerceIn(3, 5),
             tileGapDp = tileGapDp.coerceIn(6f, 22f),
@@ -310,7 +382,8 @@ data class LayoutConfig(
             borderWidthDp = borderWidthDp.coerceIn(0.5f, 2.5f),
             dockBottomOffsetDp = dockBottomOffsetDp.coerceIn(2f, 28f),
             moduleOrder = ordered,
-            hiddenModules = hidden
+            hiddenModules = hidden,
+            tileOverrides = cleanOverrides
         )
     }
 
@@ -326,6 +399,9 @@ data class LayoutConfig(
         put("compactHeader", compactHeader)
         put("moduleOrder", JSONArray().apply { moduleOrder.forEach { put(it) } })
         put("hiddenModules", JSONArray().apply { hiddenModules.forEach { put(it) } })
+        val ovObj = JSONObject()
+        tileOverrides.forEach { (k, v) -> ovObj.put(k, v.toJson()) }
+        put("tileOverrides", ovObj)
     }
 
     companion object {
@@ -343,6 +419,18 @@ data class LayoutConfig(
             val hidden = if (hidArr != null) {
                 buildList { for (i in 0 until hidArr.length()) add(hidArr.optString(i)) }
             } else emptyList()
+
+            val ovObj = obj.optJSONObject("tileOverrides")
+            val overrides = mutableMapOf<String, TileOverride>()
+            if (ovObj != null) {
+                val keys = ovObj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val parsed = TileOverride.fromJson(ovObj.optJSONObject(k))
+                    if (!parsed.isEmpty()) overrides[k] = parsed
+                }
+            }
+
             return LayoutConfig(
                 proModeEnabled = obj.optBoolean("proModeEnabled", false),
                 gridColumns = obj.optInt("gridColumns", 4),
@@ -354,7 +442,8 @@ data class LayoutConfig(
                 showTileLabels = obj.optBoolean("showTileLabels", true),
                 compactHeader = obj.optBoolean("compactHeader", false),
                 moduleOrder = order,
-                hiddenModules = hidden
+                hiddenModules = hidden,
+                tileOverrides = overrides
             ).sanitized()
         }
     }
@@ -372,17 +461,17 @@ data class ThemeConfig(
     val bgGradientAngle: Float = 145f,
     val wallpaperPath: String = "",
     val wallpaperDim: Float = 0.62f,
-    val surfaceColor: Int = 0xE60D1410.toInt(),
-    val surfaceElevated: Int = 0xF0141E18.toInt(),
+    val surfaceColor: Int = 0xEA0D1410.toInt(),
+    val surfaceElevated: Int = 0xF5141E18.toInt(),
     val accentColor: Int = 0xFF22C55E.toInt(),
     val accentSecondary: Int = 0xFF2563EB.toInt(),
     val glowColor: Int = 0xFF16A34A.toInt(),
     val glowIntensity: Float = 0.28f,
     val rimOpacity: Float = 0.22f,
-    val borderColor: Int = 0x3334D399.toInt(),
-    val textPrimary: Int = 0xFFF1F5F9.toInt(),
-    val textSecondary: Int = 0xFF9FB3A7.toInt(),
-    val textMuted: Int = 0xFF6B8074.toInt(),
+    val borderColor: Int = 0x3834D399.toInt(),
+    val textPrimary: Int = 0xFFF8FAFC.toInt(),
+    val textSecondary: Int = 0xFFB8CEC1.toInt(),
+    val textMuted: Int = 0xFF839B8D.toInt(),
     val successColor: Int = 0xFF22C55E.toInt(),
     val warningColor: Int = 0xFFF59E0B.toInt(),
     val dangerColor: Int = 0xFFEF4444.toInt(),
@@ -392,6 +481,7 @@ data class ThemeConfig(
     val buttonRadiusDp: Float = 16f,
     val useIosControls: Boolean = true,
     val fontSource: FontSourceType = FontSourceType.SYSTEM_SANS,
+    val useSystemMonoForNumbers: Boolean = false,
     val importedFontPath: String = "",
     val importedFontName: String = "",
     val followSystemFontScale: Boolean = false,
@@ -406,9 +496,6 @@ data class ThemeConfig(
     val motion: MotionConfig = MotionConfig(),
     val recentColors: List<Int> = DEFAULT_RECENT_COLORS
 ) {
-    /**
-     * Root background alpha stays strictly locked opaque (0xFF) so screens never wash out.
-     */
     fun sanitized(): ThemeConfig = copy(
         schemaVersion = CURRENT_SCHEMA_VERSION,
         name = name.trim().take(40).ifEmpty { "Custom Theme" },
@@ -471,6 +558,7 @@ data class ThemeConfig(
         put("buttonRadiusDp", buttonRadiusDp.toDouble())
         put("useIosControls", useIosControls)
         put("fontSource", fontSource.name)
+        put("useSystemMonoForNumbers", useSystemMonoForNumbers)
         put("importedFontPath", if (includeLocalPaths) importedFontPath else "")
         put("importedFontName", if (includeLocalPaths) importedFontName else "")
         put("followSystemFontScale", followSystemFontScale)
@@ -487,7 +575,7 @@ data class ThemeConfig(
     }
 
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 5
+        const val CURRENT_SCHEMA_VERSION = 6
 
         val DEFAULT_RECENT_COLORS = listOf(
             0xFF22C55E.toInt(),
@@ -561,6 +649,7 @@ data class ThemeConfig(
                 buttonRadiusDp = obj.optDouble("buttonRadiusDp", (legacyRadius ?: fallback.buttonRadiusDp).toDouble()).toFloat(),
                 useIosControls = obj.optBoolean("useIosControls", fallback.useIosControls),
                 fontSource = fSrc,
+                useSystemMonoForNumbers = obj.optBoolean("useSystemMonoForNumbers", false),
                 importedFontPath = obj.optString("importedFontPath", ""),
                 importedFontName = obj.optString("importedFontName", ""),
                 followSystemFontScale = obj.optBoolean("followSystemFontScale", fallback.followSystemFontScale),
@@ -589,26 +678,27 @@ object YamrajPresets {
         bgColor = 0xFF040705.toInt(),
         bgGradientEnd = 0xFF09160E.toInt(),
         bgGradientAngle = 145f,
-        surfaceColor = 0xEA0C130F.toInt(),
-        surfaceElevated = 0xF2121D17.toInt(),
+        surfaceColor = 0xEB0C130F.toInt(),
+        surfaceElevated = 0xF5121D17.toInt(),
         accentColor = 0xFF22C55E.toInt(),
         accentSecondary = 0xFF10B981.toInt(),
         glowColor = 0xFF16A34A.toInt(),
         glowIntensity = 0.28f,
-        rimOpacity = 0.22f,
-        borderColor = 0x3334D399.toInt(),
-        textPrimary = 0xFFF1F5F9.toInt(),
-        textSecondary = 0xFF9EB5A7.toInt(),
-        textMuted = 0xFF6B8074.toInt(),
+        rimOpacity = 0.24f,
+        borderColor = 0x3834D399.toInt(),
+        textPrimary = 0xFFF8FAFC.toInt(),
+        textSecondary = 0xFFB8CEC1.toInt(),
+        textMuted = 0xFF839B8D.toInt(),
         tileRadiusDp = 20f,
         cardRadiusDp = 22f,
         dockRadiusDp = 30f,
         buttonRadiusDp = 16f,
         useIosControls = true,
-        glass = GlassConfig(gpuTier = GpuTier.BALANCED, backdropBlurDp = 16f, shaderIntensity = 0.24f),
+        glass = GlassConfig(gpuTier = GpuTier.BALANCED, backdropBlurDp = 16f, dockOpacity = 0.94f, shaderIntensity = 0.24f),
         anim = AnimConfig(heroPreset = HeroAnimPreset.PULSE_RADAR)
     )
 
+    // Deeper dark glass base + crisp white/silver text fixes milky lavender washout!
     val LiquidAurora = ThemeConfig(
         id = "liquid_aurora",
         name = "Liquid Aurora",
@@ -618,17 +708,17 @@ object YamrajPresets {
         bgColor = 0xFF050712.toInt(),
         bgGradientEnd = 0xFF121A3A.toInt(),
         bgGradientAngle = 135f,
-        surfaceColor = 0xA6151C32.toInt(),
-        surfaceElevated = 0xC4202946.toInt(),
+        surfaceColor = 0xC80E1426.toInt(),
+        surfaceElevated = 0xE6141C33.toInt(),
         accentColor = 0xFF38BDF8.toInt(),
         accentSecondary = 0xFFA855F7.toInt(),
         glowColor = 0xFF0EA5E9.toInt(),
-        glowIntensity = 0.42f,
-        rimOpacity = 0.48f,
-        borderColor = 0x4DBAE6FD.toInt(),
-        textPrimary = 0xFFF8FAFC.toInt(),
-        textSecondary = 0xFFCBD5E1.toInt(),
-        textMuted = 0xFF94A3B8.toInt(),
+        glowIntensity = 0.36f,
+        rimOpacity = 0.36f,
+        borderColor = 0x50BAE6FD.toInt(),
+        textPrimary = 0xFFFFFFFF.toInt(),
+        textSecondary = 0xFFDCE5F2.toInt(),
+        textMuted = 0xFFA3B3CA.toInt(),
         tileRadiusDp = 24f,
         cardRadiusDp = 26f,
         dockRadiusDp = 34f,
@@ -636,13 +726,16 @@ object YamrajPresets {
         useIosControls = true,
         glass = GlassConfig(
             gpuTier = GpuTier.ULTRA,
-            backdropBlurDp = 26f,
+            backdropBlurDp = 24f,
+            dockOpacity = 0.92f,
             agslShaderEnabled = true,
-            shaderIntensity = 0.44f,
-            shaderSpeed = 0.90f,
-            iridescence = 0.65f,
-            grainOpacity = 0.045f,
-            cardEdgeShimmer = true
+            shaderIntensity = 0.40f,
+            shaderSpeed = 0.85f,
+            iridescence = 0.62f,
+            grainOpacity = 0.035f,
+            cardEdgeShimmer = true,
+            animatedRimSweep = true,
+            touchRippleShine = true
         ),
         sound = SoundConfig(clickStyle = ClickSoundStyle.GLASS),
         anim = AnimConfig(heroPreset = HeroAnimPreset.LIQUID_ORB)
@@ -662,17 +755,17 @@ object YamrajPresets {
         accentSecondary = 0xFF38BDF8.toInt(),
         glowColor = 0xFF2563EB.toInt(),
         glowIntensity = 0.16f,
-        rimOpacity = 0.16f,
-        borderColor = 0xFF212836.toInt(),
-        textPrimary = 0xFFF0F6FC.toInt(),
-        textSecondary = 0xFF9FB0C4.toInt(),
-        textMuted = 0xFF6E7D91.toInt(),
+        rimOpacity = 0.18f,
+        borderColor = 0xFF263042.toInt(),
+        textPrimary = 0xFFF8FAFC.toInt(),
+        textSecondary = 0xFFB5C4D8.toInt(),
+        textMuted = 0xFF8393A8.toInt(),
         tileRadiusDp = 18f,
         cardRadiusDp = 20f,
         dockRadiusDp = 28f,
         buttonRadiusDp = 14f,
         useIosControls = true,
-        glass = GlassConfig(gpuTier = GpuTier.LITE, backdropBlurDp = 0f, agslShaderEnabled = false, grainOpacity = 0f),
+        glass = GlassConfig(gpuTier = GpuTier.LITE, backdropBlurDp = 0f, dockOpacity = 0.96f, agslShaderEnabled = false, grainOpacity = 0f),
         anim = AnimConfig(heroPreset = HeroAnimPreset.NEURAL_GRID)
     )
 
@@ -685,22 +778,23 @@ object YamrajPresets {
         bgColor = 0xFF05060A.toInt(),
         bgGradientEnd = 0xFF0E1320.toInt(),
         bgGradientAngle = 180f,
-        surfaceColor = 0xD9161922.toInt(),
-        surfaceElevated = 0xEB222634.toInt(),
+        surfaceColor = 0xE2121620.toInt(),
+        surfaceElevated = 0xF21B2030.toInt(),
         accentColor = 0xFF0A84FF.toInt(),
         accentSecondary = 0xFF5E5CE6.toInt(),
         glowColor = 0xFF0A84FF.toInt(),
         glowIntensity = 0.22f,
         rimOpacity = 0.28f,
-        borderColor = 0x26FFFFFF,
+        borderColor = 0x33FFFFFF,
         textPrimary = 0xFFFFFFFF.toInt(),
-        textSecondary = 0xFFB0B8C9.toInt(),
-        textMuted = 0xFF7B8396.toInt(),
+        textSecondary = 0xFFC5CDDD.toInt(),
+        textMuted = 0xFF8E98AD.toInt(),
         tileRadiusDp = 22f,
         cardRadiusDp = 24f,
         dockRadiusDp = 34f,
         buttonRadiusDp = 18f,
         useIosControls = true,
+        glass = GlassConfig(gpuTier = GpuTier.BALANCED, dockOpacity = 0.94f),
         sound = SoundConfig(clickStyle = ClickSoundStyle.SOFT),
         motion = MotionConfig(preset = MotionPreset.IOS_FLUID),
         anim = AnimConfig(heroPreset = HeroAnimPreset.ORBIT_RING)
@@ -714,23 +808,23 @@ object YamrajPresets {
         bgMode = BgMode.GRADIENT_RADIAL,
         bgColor = 0xFF060913.toInt(),
         bgGradientEnd = 0xFF131D36.toInt(),
-        surfaceColor = 0x9E1A2236.toInt(),
-        surfaceElevated = 0xBF242E48.toInt(),
+        surfaceColor = 0xCC11192B.toInt(),
+        surfaceElevated = 0xE818223A.toInt(),
         accentColor = 0xFF38BDF8.toInt(),
         accentSecondary = 0xFFA78BFA.toInt(),
         glowColor = 0xFF38BDF8.toInt(),
-        glowIntensity = 0.36f,
-        rimOpacity = 0.42f,
-        borderColor = 0x45BAE6FD.toInt(),
-        textPrimary = 0xFFF8FAFC.toInt(),
-        textSecondary = 0xFFCBD5E1.toInt(),
-        textMuted = 0xFF94A3B8.toInt(),
+        glowIntensity = 0.34f,
+        rimOpacity = 0.34f,
+        borderColor = 0x48BAE6FD.toInt(),
+        textPrimary = 0xFFFFFFFF.toInt(),
+        textSecondary = 0xFFD6E1F0.toInt(),
+        textMuted = 0xFFA0B0C8.toInt(),
         tileRadiusDp = 24f,
         cardRadiusDp = 26f,
         dockRadiusDp = 34f,
         buttonRadiusDp = 20f,
         useIosControls = true,
-        glass = GlassConfig(gpuTier = GpuTier.BALANCED, backdropBlurDp = 22f, shaderIntensity = 0.30f)
+        glass = GlassConfig(gpuTier = GpuTier.BALANCED, backdropBlurDp = 20f, dockOpacity = 0.93f, shaderIntensity = 0.28f)
     )
 
     val MaterialTonal = ThemeConfig(
@@ -749,15 +843,15 @@ object YamrajPresets {
         glowIntensity = 0.10f,
         rimOpacity = 0.08f,
         borderColor = 0xFF2F384A.toInt(),
-        textPrimary = 0xFFE3E8F0.toInt(),
-        textSecondary = 0xFFAEB7C6.toInt(),
-        textMuted = 0xFF7D8696.toInt(),
+        textPrimary = 0xFFEBF0F6.toInt(),
+        textSecondary = 0xFFB8C2D2.toInt(),
+        textMuted = 0xFF8994A6.toInt(),
         tileRadiusDp = 20f,
         cardRadiusDp = 24f,
         dockRadiusDp = 26f,
         buttonRadiusDp = 24f,
         useIosControls = false,
-        glass = GlassConfig(gpuTier = GpuTier.LITE, agslShaderEnabled = false, grainOpacity = 0f),
+        glass = GlassConfig(gpuTier = GpuTier.LITE, dockOpacity = 0.96f, agslShaderEnabled = false, grainOpacity = 0f),
         motion = MotionConfig(preset = MotionPreset.BALANCED),
         anim = AnimConfig(heroPreset = HeroAnimPreset.WAVEFORM)
     )
@@ -770,8 +864,8 @@ object YamrajPresets {
         bgMode = BgMode.GRADIENT_RADIAL,
         bgColor = 0xFF070405.toInt(),
         bgGradientEnd = 0xFF1A090C.toInt(),
-        surfaceColor = 0xE6140C0E.toInt(),
-        surfaceElevated = 0xF0221216.toInt(),
+        surfaceColor = 0xEB140C0E.toInt(),
+        surfaceElevated = 0xF5221216.toInt(),
         accentColor = 0xFFF43F5E.toInt(),
         accentSecondary = 0xFFFB923C.toInt(),
         glowColor = 0xFFE11D48.toInt(),
@@ -779,8 +873,8 @@ object YamrajPresets {
         rimOpacity = 0.24f,
         borderColor = 0x38FB7185.toInt(),
         textPrimary = 0xFFFFF1F2.toInt(),
-        textSecondary = 0xFFC7A8AF.toInt(),
-        textMuted = 0xFF8F6E75.toInt(),
+        textSecondary = 0xFFD9BCC2.toInt(),
+        textMuted = 0xFFA7868D.toInt(),
         tileRadiusDp = 20f,
         cardRadiusDp = 22f,
         dockRadiusDp = 30f,
@@ -804,7 +898,7 @@ object YamrajPresets {
         glowColor = 0xFF3B82F6.toInt(),
         glowIntensity = 0.12f,
         rimOpacity = 0.35f,
-        borderColor = 0xFFD8E0EC.toInt(),
+        borderColor = 0xFFD0D9E8.toInt(),
         textPrimary = 0xFF0F172A.toInt(),
         textSecondary = 0xFF475569.toInt(),
         textMuted = 0xFF64748B.toInt(),
@@ -813,7 +907,7 @@ object YamrajPresets {
         dockRadiusDp = 30f,
         buttonRadiusDp = 16f,
         useIosControls = true,
-        glass = GlassConfig(gpuTier = GpuTier.LITE, agslShaderEnabled = false, grainOpacity = 0.015f)
+        glass = GlassConfig(gpuTier = GpuTier.LITE, dockOpacity = 0.96f, agslShaderEnabled = false, grainOpacity = 0.015f)
     )
 
     val all: List<ThemeConfig> = listOf(

@@ -72,21 +72,10 @@ import java.util.Date
 import java.util.Locale
 
 private val NOTE_TAGS = listOf("General", "Systems", "Idea", "Work", "Study")
-private val NOTE_COLORS = listOf(
-    0xFF22C55E.toInt(),
-    0xFF2563EB.toInt(),
-    0xFF38BDF8.toInt(),
-    0xFFA855F7.toInt(),
-    0xFFF59E0B.toInt(),
-    0xFFEF4444.toInt()
-)
+private val NOTE_COLORS = listOf(0xFF22C55E.toInt(), 0xFF2563EB.toInt(), 0xFF38BDF8.toInt(), 0xFFA855F7.toInt(), 0xFFF59E0B.toInt(), 0xFFEF4444.toInt())
 
 @Composable
-fun NotesScreen(
-    db: YamrajDb,
-    onBack: () -> Unit,
-    onCountChanged: (Int) -> Unit
-) {
+fun NotesScreen(db: YamrajDb, onBack: () -> Unit, onCountChanged: (Int) -> Unit) {
     val context = LocalContext.current
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
@@ -105,84 +94,43 @@ fun NotesScreen(
         scope.launch {
             val res = withContext(Dispatchers.IO) { ThemeStore.writeTextToUri(context, uri, pendingExportText) }
             when (res) {
-                is ImportResult.Ok -> {
-                    ctrl.haptic(HapticKind.SUCCESS)
-                    ctrl.sound(SoundEvent.SUCCESS)
-                    ctrl.notifyToast("Note exported")
-                }
+                is ImportResult.Ok -> { ctrl.haptic(HapticKind.SUCCESS); ctrl.sound(SoundEvent.SUCCESS); ctrl.notifyToast("Note exported") }
                 is ImportResult.Error -> ctrl.notifyToast(res.message)
             }
         }
     }
 
     suspend fun reload() {
-        val loaded = withContext(Dispatchers.IO) { db.getAllNotes(searchQuery, pinnedOnly) }
-        val total = withContext(Dispatchers.IO) { db.countNotes() }
-        notes = loaded
-        onCountChanged(total)
+        notes = withContext(Dispatchers.IO) { db.getAllNotes(searchQuery, pinnedOnly) }
+        onCountChanged(withContext(Dispatchers.IO) { db.countNotes() })
     }
 
     LaunchedEffect(searchQuery, pinnedOnly) { reload() }
-
     val dateFmt = remember { SimpleDateFormat("dd MMM • HH:mm", Locale.US) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .imePadding()
-            .padding(bottom = 100.dp)
-    ) {
-        YamrajTopBar(
-            title = "Notes",
-            subtitle = "${notes.size} offline SQLite note${if (notes.size == 1) "" else "s"}",
-            onBack = onBack,
-            trailing = {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(Color(config.accentColor), CircleShape)
-                        .clickable {
-                            ctrl.haptic(HapticKind.CLICK)
-                            ctrl.sound(SoundEvent.CLICK)
-                            editingNote = null
-                            showEditor = true
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(YamrajIcons.Plus, "New Note", tint = Color.White, modifier = Modifier.size(20.dp))
-                }
-            }
-        )
+    Column(modifier = Modifier.fillMaxSize().imePadding().padding(bottom = 122.dp)) {
+        YamrajTopBar("Notes", "${notes.size} offline SQLite note${if (notes.size == 1) "" else "s"}", onBack, trailing = {
+            Box(
+                modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(config.accentColor), CircleShape)
+                    .clickable { ctrl.haptic(HapticKind.CLICK); ctrl.sound(SoundEvent.CLICK); editingNote = null; showEditor = true },
+                contentAlignment = Alignment.Center
+            ) { Icon(YamrajIcons.Plus, "New Note", tint = Color.White, modifier = Modifier.size(20.dp)) }
+        })
 
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
             placeholder = { Text("Search notes or tags...", color = Color(config.textMuted)) },
             leadingIcon = { Icon(YamrajIcons.Search, null, tint = Color(config.textSecondary), modifier = Modifier.size(18.dp)) },
-            trailingIcon = {
-                if (searchQuery.isNotEmpty()) {
-                    Icon(YamrajIcons.Close, "Clear", tint = Color(config.textSecondary), modifier = Modifier.size(18.dp).clickable { searchQuery = "" })
-                }
-            },
+            trailingIcon = { if (searchQuery.isNotEmpty()) Icon(YamrajIcons.Close, "Clear", tint = Color(config.textSecondary), modifier = Modifier.size(18.dp).clickable { searchQuery = "" }) },
             singleLine = true,
             shape = RoundedCornerShape(config.buttonRadiusDp.dp),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Color(config.accentColor),
-                unfocusedBorderColor = Color(config.borderColor),
-                focusedTextColor = Color(config.textPrimary),
-                unfocusedTextColor = Color(config.textPrimary),
-                focusedContainerColor = Color(config.surfaceColor),
-                unfocusedContainerColor = Color(config.surfaceColor)
-            )
+            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(config.accentColor), unfocusedBorderColor = Color(config.borderColor), focusedTextColor = Color(config.textPrimary), unfocusedTextColor = Color(config.textPrimary), focusedContainerColor = Color(config.surfaceColor), unfocusedContainerColor = Color(config.surfaceColor))
         )
 
         Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        Row(modifier = Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             YamrajChip("All Notes", !pinnedOnly, { pinnedOnly = false })
             YamrajChip("Pinned", pinnedOnly, { pinnedOnly = true }, leadingIcon = YamrajIcons.Pin)
         }
@@ -199,71 +147,30 @@ fun NotesScreen(
                 }
             }
         } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(notes, key = { it.id }) { note ->
                     val tagColor = Color(note.colorArgb)
                     val words = note.body.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
-                    YamrajSectionCard(
-                        padding = 14.dp,
-                        accentHighlight = note.isPinned,
-                        modifier = Modifier.clickable {
-                            ctrl.haptic(HapticKind.TICK)
-                            ctrl.sound(SoundEvent.TICK)
-                            editingNote = note
-                            showEditor = true
-                        }
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
+                    YamrajSectionCard(padding = 14.dp, accentHighlight = note.isPinned, modifier = Modifier.clickable { ctrl.haptic(HapticKind.TICK); ctrl.sound(SoundEvent.TICK); editingNote = note; showEditor = true }) {
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                                 Box(modifier = Modifier.size(9.dp).background(tagColor, CircleShape))
                                 Spacer(Modifier.width(8.dp))
                                 Text(note.title, style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Icon(
-                                    imageVector = YamrajIcons.Upload,
-                                    contentDescription = "Export Note",
-                                    tint = Color(config.textMuted),
-                                    modifier = Modifier.size(18.dp).clickable {
-                                        pendingExportText = "# ${note.title}\n\n${note.body}\n\n---\nTag: ${note.tag}\n"
-                                        val safe = note.title.lowercase(Locale.US).replace(Regex("[^a-z0-9]+"), "_").ifBlank { "note" }
-                                        exportLauncher.launch("$safe.md")
-                                    }
-                                )
-                                Icon(
-                                    imageVector = YamrajIcons.Pin,
-                                    contentDescription = "Pin",
-                                    tint = if (note.isPinned) Color(config.accentColor) else Color(config.textMuted),
-                                    modifier = Modifier.size(19.dp).clickable {
-                                        ctrl.haptic(HapticKind.CLICK)
-                                        scope.launch {
-                                            withContext(Dispatchers.IO) { db.toggleNotePin(note.id, !note.isPinned) }
-                                            reload()
-                                        }
-                                    }
-                                )
-                                Icon(
-                                    imageVector = YamrajIcons.Trash,
-                                    contentDescription = "Delete",
-                                    tint = Color(config.textMuted),
-                                    modifier = Modifier.size(19.dp).clickable {
-                                        ctrl.haptic(HapticKind.WARNING)
-                                        deleteCandidate = note
-                                    }
-                                )
+                                Icon(YamrajIcons.Upload, "Export Note", tint = Color(config.textMuted), modifier = Modifier.size(18.dp).clickable {
+                                    pendingExportText = "# ${note.title}\n\n${note.body}\n\n---\nTag: ${note.tag}\n"
+                                    val safe = note.title.lowercase(Locale.US).replace(Regex("[^a-z0-9]+"), "_").ifBlank { "note" }
+                                    exportLauncher.launch("$safe.md")
+                                })
+                                Icon(YamrajIcons.Pin, "Pin", tint = if (note.isPinned) Color(config.accentColor) else Color(config.textMuted), modifier = Modifier.size(19.dp).clickable {
+                                    ctrl.haptic(HapticKind.CLICK); scope.launch { withContext(Dispatchers.IO) { db.toggleNotePin(note.id, !note.isPinned) }; reload() }
+                                })
+                                Icon(YamrajIcons.Trash, "Delete", tint = Color(config.textMuted), modifier = Modifier.size(19.dp).clickable { ctrl.haptic(HapticKind.WARNING); deleteCandidate = note })
                             }
                         }
-                        if (note.body.isNotBlank()) {
-                            Spacer(Modifier.height(6.dp))
-                            Text(note.body, style = MaterialTheme.typography.bodyMedium, color = Color(config.textSecondary), maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        }
+                        if (note.body.isNotBlank()) { Spacer(Modifier.height(6.dp)); Text(note.body, style = MaterialTheme.typography.bodyMedium, color = Color(config.textSecondary), maxLines = 3, overflow = TextOverflow.Ellipsis) }
                         Spacer(Modifier.height(8.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("${note.tag} • $words word${if (words == 1) "" else "s"}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = tagColor)
@@ -276,20 +183,15 @@ fun NotesScreen(
     }
 
     if (showEditor) {
-        NoteEditorDialog(
-            initial = editingNote,
-            onDismiss = { showEditor = false },
-            onSave = { id, title, body, tag, color, pinned ->
-                showEditor = false
-                scope.launch {
-                    withContext(Dispatchers.IO) { db.upsertNote(id, title, body, tag, color, pinned) }
-                    ctrl.haptic(HapticKind.SUCCESS)
-                    ctrl.sound(SoundEvent.SUCCESS)
-                    ctrl.notifyToast(if (id == null) "Note saved" else "Note updated")
-                    reload()
-                }
+        NoteEditorDialog(editingNote, { showEditor = false }) { id, title, body, tag, color, pinned ->
+            showEditor = false
+            scope.launch {
+                withContext(Dispatchers.IO) { db.upsertNote(id, title, body, tag, color, pinned) }
+                ctrl.haptic(HapticKind.SUCCESS); ctrl.sound(SoundEvent.SUCCESS)
+                ctrl.notifyToast(if (id == null) "Note saved" else "Note updated")
+                reload()
             }
-        )
+        }
     }
 
     val pendingDelete = deleteCandidate
@@ -299,48 +201,24 @@ fun NotesScreen(
             containerColor = Color(config.surfaceElevated),
             title = { Text("Delete note?", color = Color(config.textPrimary)) },
             text = { Text("\"${pendingDelete.title}\" will be permanently removed from local SQLite.", color = Color(config.textSecondary)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    deleteCandidate = null
-                    scope.launch {
-                        withContext(Dispatchers.IO) { db.deleteNote(pendingDelete.id) }
-                        ctrl.notifyToast("Note deleted")
-                        reload()
-                    }
-                }) { Text("Delete", color = Color(config.dangerColor)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { deleteCandidate = null }) { Text("Cancel", color = Color(config.textSecondary)) }
-            }
+            confirmButton = { TextButton(onClick = { deleteCandidate = null; scope.launch { withContext(Dispatchers.IO) { db.deleteNote(pendingDelete.id) }; ctrl.notifyToast("Note deleted"); reload() } }) { Text("Delete", color = Color(config.dangerColor)) } },
+            dismissButton = { TextButton(onClick = { deleteCandidate = null }) { Text("Cancel", color = Color(config.textSecondary)) } }
         )
     }
 }
 
 @Composable
-private fun NoteEditorDialog(
-    initial: NoteRecord?,
-    onDismiss: () -> Unit,
-    onSave: (Long?, String, String, String, Int, Boolean) -> Unit
-) {
+private fun NoteEditorDialog(initial: NoteRecord?, onDismiss: () -> Unit, onSave: (Long?, String, String, String, Int, Boolean) -> Unit) {
     val config = LocalYamrajConfig.current
     var title by remember { mutableStateOf(initial?.title ?: "") }
     var body by remember { mutableStateOf(initial?.body ?: "") }
     var tag by remember { mutableStateOf(initial?.tag ?: "General") }
     var colorArgb by remember { mutableIntStateOf(initial?.colorArgb ?: NOTE_COLORS.first()) }
     var pinned by remember { mutableStateOf(initial?.isPinned ?: false) }
-
     val words = body.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 24.dp)
-                .imePadding()
-                .yamrajSurface(config, shape = RoundedCornerShape(24.dp), elevated = true)
-                .padding(18.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp).imePadding().yamrajSurface(config, shape = RoundedCornerShape(24.dp), elevated = true, alphaFloor = 0.96f).padding(18.dp).verticalScroll(rememberScrollState())) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     Text(if (initial == null) "New Note" else "Edit Note", style = MaterialTheme.typography.titleLarge, color = Color(config.textPrimary))
@@ -349,50 +227,16 @@ private fun NoteEditorDialog(
                 YamrajChip(if (pinned) "Pinned" else "Pin", pinned, { pinned = !pinned }, leadingIcon = YamrajIcons.Pin)
             }
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = title,
-                onValueChange = { title = it.take(120) },
-                label = { Text("Title") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(config.accentColor),
-                    unfocusedBorderColor = Color(config.borderColor),
-                    focusedTextColor = Color(config.textPrimary),
-                    unfocusedTextColor = Color(config.textPrimary)
-                )
-            )
+            OutlinedTextField(value = title, onValueChange = { title = it.take(120) }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(config.accentColor), unfocusedBorderColor = Color(config.borderColor), focusedTextColor = Color(config.textPrimary), unfocusedTextColor = Color(config.textPrimary)))
             Spacer(Modifier.height(10.dp))
-            OutlinedTextField(
-                value = body,
-                onValueChange = { body = it },
-                label = { Text("Write note...") },
-                minLines = 5,
-                maxLines = 10,
-                modifier = Modifier.fillMaxWidth(),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color(config.accentColor),
-                    unfocusedBorderColor = Color(config.borderColor),
-                    focusedTextColor = Color(config.textPrimary),
-                    unfocusedTextColor = Color(config.textPrimary)
-                )
-            )
+            OutlinedTextField(value = body, onValueChange = { body = it }, label = { Text("Write note...") }, minLines = 5, maxLines = 10, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(config.accentColor), unfocusedBorderColor = Color(config.borderColor), focusedTextColor = Color(config.textPrimary), unfocusedTextColor = Color(config.textPrimary)))
             Spacer(Modifier.height(12.dp))
-            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                NOTE_TAGS.forEach { t -> YamrajChip(t, tag == t, { tag = t }) }
-            }
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { NOTE_TAGS.forEach { t -> YamrajChip(t, tag == t, { tag = t }) } }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 NOTE_COLORS.forEach { col ->
                     val sel = col == colorArgb
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .background(Color(col), CircleShape)
-                            .border(BorderStroke(if (sel) 2.5.dp else 1.dp, if (sel) Color.White else Color.Transparent), CircleShape)
-                            .clickable { colorArgb = col }
-                    )
+                    Box(modifier = Modifier.size(30.dp).clip(CircleShape).background(Color(col), CircleShape).border(BorderStroke(if (sel) 2.5.dp else 1.dp, if (sel) Color.White else Color.Transparent), CircleShape).clickable { colorArgb = col })
                 }
             }
             Spacer(Modifier.height(18.dp))
