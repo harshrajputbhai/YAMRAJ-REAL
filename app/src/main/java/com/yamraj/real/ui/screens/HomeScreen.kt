@@ -1,6 +1,10 @@
 package com.yamraj.real.ui.screens
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -67,14 +71,25 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             .padding(top = topPad, bottom = bottomPad),
         contentAlignment = boxAlign
     ) {
-        Text(
-            text = displayTitle,
-            style = resolvedStyle,
-            color = textColor,
-            textAlign = textAlign,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth()
-        )
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xFF0F172A).copy(alpha = 0.42f))
+                .border(
+                    width = 1.dp,
+                    color = Color.White.copy(alpha = 0.16f),
+                    shape = RoundedCornerShape(24.dp)
+                )
+                .padding(horizontal = 22.dp, vertical = 12.dp)
+        ) {
+            Text(
+                text = displayTitle,
+                style = resolvedStyle,
+                color = textColor,
+                textAlign = textAlign,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }

@@ -1168,7 +1168,7 @@ private fun ElementFontEditorBody(
     YamrajSlider(
         value = override.scale,
         onValueChange = { s -> onUpdate(override.copy(scale = s)) },
-        valueRange = 0.65f..1.80f,
+        valueRange = 0.45f..2.60f,
         label = "$slotLabel Size Scale",
         valueLabel = "${(override.scale * 100).toInt()}%"
     )
