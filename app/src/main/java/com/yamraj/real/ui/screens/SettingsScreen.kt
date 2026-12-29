@@ -62,7 +62,7 @@ import com.yamraj.real.BuildConfig
 import com.yamraj.real.core.db.SavedThemeRecord
 import com.yamraj.real.core.db.YamrajDb
 import com.yamraj.real.core.design.BgMode
-import BundledFontStatus
+import com.yamraj.real.core.design.BundledFontStatus
 import com.yamraj.real.core.design.ClickSoundStyle
 import com.yamraj.real.core.design.ColorMath
 import com.yamraj.real.core.design.DockTabId
@@ -1127,7 +1127,7 @@ fun SettingsScreen(
 private fun ElementFontEditorBody(
     slotLabel: String,
     override: ElementFontOverride,
-    bundledStatus: com.yamraj.real.core.design.BundledFontStatus,
+    bundledStatus: BundledFontStatus,
     onUpdate: (ElementFontOverride) -> Unit,
     onImportFont: () -> Unit,
     onPickColor: () -> Unit
