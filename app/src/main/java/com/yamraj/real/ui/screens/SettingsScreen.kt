@@ -62,6 +62,7 @@ import com.yamraj.real.BuildConfig
 import com.yamraj.real.core.db.SavedThemeRecord
 import com.yamraj.real.core.db.YamrajDb
 import com.yamraj.real.core.design.BgMode
+import com.yamraj.real.core.design.BundledFontStatus
 import BundledFontStatus
 import com.yamraj.real.core.design.ClickSoundStyle
 import com.yamraj.real.core.design.ColorMath
@@ -861,11 +862,11 @@ fun SettingsScreen(
                             YamrajChip("System Sans", config.fontSource == FontSourceType.SYSTEM_SANS, { ctrl.updateConfig { it.copy(fontSource = FontSourceType.SYSTEM_SANS) } })
                             YamrajChip("Mono", config.fontSource == FontSourceType.SYSTEM_MONO, { ctrl.updateConfig { it.copy(fontSource = FontSourceType.SYSTEM_MONO) } })
                             YamrajChip(bundledStatus.primaryLabel, config.fontSource == FontSourceType.BUNDLED_INTER, {
-                                if (hasBundledPrimary) ctrl.updateConfig { it.copy(fontSource = FontSourceType.BUNDLED_INTER) }
+                                if (bundledStatus.hasBundledPrimary) ctrl.updateConfig { it.copy(fontSource = FontSourceType.BUNDLED_INTER) }
                                 else ctrl.notifyToast("Drop nunito_*.ttf in res/font/ or Import below")
                             })
-                            YamrajChip(if (hasBundledMono) "JB Mono" else "JB Mono (Missing)", config.fontSource == FontSourceType.BUNDLED_MONO, {
-                                if (hasBundledMono) ctrl.updateConfig { it.copy(fontSource = FontSourceType.BUNDLED_MONO) }
+                            YamrajChip(if (bundledStatus.hasBundledMono) "JB Mono" else "JB Mono (Missing)", config.fontSource == FontSourceType.BUNDLED_MONO, {
+                                if (bundledStatus.hasBundledMono) ctrl.updateConfig { it.copy(fontSource = FontSourceType.BUNDLED_MONO) }
                                 else ctrl.notifyToast("Drop jetbrains_mono_regular.ttf in res/font/")
                             })
                         }
@@ -1128,8 +1129,7 @@ fun SettingsScreen(
 private fun ElementFontEditorBody(
     slotLabel: String,
     override: ElementFontOverride,
-    hasBundledPrimary: Boolean,
-    hasBundledMono: Boolean,
+    bundledStatus: BundledFontStatus,
     onUpdate: (ElementFontOverride) -> Unit,
     onImportFont: () -> Unit,
     onPickColor: () -> Unit
@@ -1148,12 +1148,12 @@ private fun ElementFontEditorBody(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             YamrajChip("Sans", override.fontSource == FontSourceType.SYSTEM_SANS, { onUpdate(override.copy(fontSource = FontSourceType.SYSTEM_SANS)) })
             YamrajChip("Mono", override.fontSource == FontSourceType.SYSTEM_MONO, { onUpdate(override.copy(fontSource = FontSourceType.SYSTEM_MONO)) })
-            YamrajChip(if (hasBundledPrimary) "Bundled" else "Bundled (N/A)", override.fontSource == FontSourceType.BUNDLED_INTER, {
-                if (hasBundledPrimary) onUpdate(override.copy(fontSource = FontSourceType.BUNDLED_INTER))
+            YamrajChip(if (bundledStatus.hasBundledPrimary) "Bundled" else "Bundled (N/A)", override.fontSource == FontSourceType.BUNDLED_INTER, {
+                if (bundledStatus.hasBundledPrimary) onUpdate(override.copy(fontSource = FontSourceType.BUNDLED_INTER))
                 else ctrl.notifyToast("Add nunito_*.ttf to res/font/ or import below")
             })
-            YamrajChip(if (hasBundledMono) "JB Mono" else "JB Mono (N/A)", override.fontSource == FontSourceType.BUNDLED_MONO, {
-                if (hasBundledMono) onUpdate(override.copy(fontSource = FontSourceType.BUNDLED_MONO))
+            YamrajChip(if (bundledStatus.hasBundledMono) "JB Mono" else "JB Mono (N/A)", override.fontSource == FontSourceType.BUNDLED_MONO, {
+                if (bundledStatus.hasBundledMono) onUpdate(override.copy(fontSource = FontSourceType.BUNDLED_MONO))
                 else ctrl.notifyToast("Add jetbrains_mono_regular.ttf to res/font/")
             })
         }
