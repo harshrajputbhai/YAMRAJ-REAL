@@ -18,6 +18,7 @@ sealed class ImportResult<out T> {
 }
 
 object ThemeStore {
+    private const val PREFS_NAME_V7 = "yamraj_real_theme_store_v7"
     private const val PREFS_NAME_V6 = "yamraj_real_theme_store_v6"
     private const val PREFS_NAME_V5_LEGACY = "yamraj_real_theme_store_v5"
     private const val PREFS_NAME_V4_LEGACY = "yamraj_real_theme_store_v4"
@@ -27,15 +28,15 @@ object ThemeStore {
 
     fun loadActive(context: Context): ThemeConfig {
         val defaultFallback = defaultForDevice(context)
-        val v6 = context.getSharedPreferences(PREFS_NAME_V6, Context.MODE_PRIVATE)
-        val raw6 = v6.getString(KEY_ACTIVE_CONFIG, null)
-        if (!raw6.isNullOrBlank()) {
+        val v7 = context.getSharedPreferences(PREFS_NAME_V7, Context.MODE_PRIVATE)
+        val raw7 = v7.getString(KEY_ACTIVE_CONFIG, null)
+        if (!raw7.isNullOrBlank()) {
             return runCatching {
-                ThemeConfig.fromJson(JSONObject(raw6), fallback = defaultFallback)
+                ThemeConfig.fromJson(JSONObject(raw7), fallback = defaultFallback)
             }.getOrDefault(defaultFallback)
         }
 
-        for (legacyName in listOf(PREFS_NAME_V5_LEGACY, PREFS_NAME_V4_LEGACY)) {
+        for (legacyName in listOf(PREFS_NAME_V6, PREFS_NAME_V5_LEGACY, PREFS_NAME_V4_LEGACY)) {
             val legacy = context.getSharedPreferences(legacyName, Context.MODE_PRIVATE)
             val raw = legacy.getString(KEY_ACTIVE_CONFIG, null)
             if (!raw.isNullOrBlank()) {
@@ -60,16 +61,17 @@ object ThemeStore {
 
     private fun defaultForDevice(context: Context): ThemeConfig {
         val hasBundled = FontManager.checkBundledStatus(context).hasBundledPrimary
+        // v1.2: Default fresh installs to clean iOS Midnight glass aesthetic!
         return if (hasBundled) {
-            YamrajPresets.CyberKernel.copy(fontSource = FontSourceType.BUNDLED_INTER)
+            YamrajPresets.IosMidnight.copy(fontSource = FontSourceType.BUNDLED_INTER)
         } else {
-            YamrajPresets.CyberKernel
+            YamrajPresets.IosMidnight
         }
     }
 
     fun saveActive(context: Context, config: ThemeConfig) {
         val safe = config.sanitized()
-        val prefs = context.getSharedPreferences(PREFS_NAME_V6, Context.MODE_PRIVATE)
+        val prefs = context.getSharedPreferences(PREFS_NAME_V7, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_ACTIVE_CONFIG, safe.toJson(includeLocalPaths = true).toString()).apply()
     }
 
@@ -127,6 +129,66 @@ object ThemeStore {
                 return ImportResult.Error("File is not a valid .ttf or .otf font")
             }
 
+            FontManager.clearCache()
+            ImportResult.Ok(
+                ImportedFontItem(
+                    name = safeBase.replace('_', ' '),
+                    path = outFile.absolutePath,
+                    sizeBytes = outFile.length()
+                )
+            )
+        }.getOrElse {
+            ImportResult.Error("Font import failed: ${it.localizedMessage ?: "unknown error"}")
+        }
+    }
+
+
+    /**
+     * Imports a dedicated .ttf/.otf font scoped strictly to one UI slot ("title", "home", "labs", "settings").
+     * Stored in yamraj_fonts/elements/ so separate slots never collide or pollute the global font list.
+     */
+    fun importElementFontFromUri(context: Context, uri: Uri, slotKey: String): ImportResult<ImportedFontItem> {
+        return runCatching {
+            val cleanSlot = slotKey.lowercase().replace(Regex("[^a-z0-9]"), "").ifBlank { "elem" }
+            val rawName = queryDisplayName(context, uri) ?: "${cleanSlot}_font.ttf"
+            val ext = if (rawName.endsWith(".otf", true)) ".otf" else ".ttf"
+            val safeBase = rawName.substringBeforeLast('.')
+                .replace(Regex("[^A-Za-z0-9_-]"), "_")
+                .take(28)
+                .ifBlank { "font_${System.currentTimeMillis()}" }
+
+            val dir = File(context.filesDir, "yamraj_fonts/elements").apply { mkdirs() }
+            val tempFile = File(dir, ".stage_${cleanSlot}_${safeBase}$ext")
+
+            val input = context.contentResolver.openInputStream(uri)
+                ?: return ImportResult.Error("Cannot open selected font")
+
+            var totalBytes = 0L
+            input.use { stream ->
+                FileOutputStream(tempFile).use { out ->
+                    val buf = ByteArray(8192)
+                    while (true) {
+                        val read = stream.read(buf)
+                        if (read <= 0) break
+                        totalBytes += read
+                        if (totalBytes > MAX_FONT_BYTES) {
+                            tempFile.delete()
+                            return ImportResult.Error("Font file exceeds 16 MB limit")
+                        }
+                        out.write(buf, 0, read)
+                    }
+                }
+            }
+
+            if (!isValidFontHeader(tempFile)) {
+                tempFile.delete()
+                return ImportResult.Error("File is not a valid .ttf or .otf font")
+            }
+
+            dir.listFiles()?.filter { it != tempFile && it.name.startsWith("${cleanSlot}_") }?.forEach { it.delete() }
+            val outFile = File(dir, "${cleanSlot}_${safeBase}$ext")
+            tempFile.copyTo(outFile, overwrite = true)
+            tempFile.delete()
             FontManager.clearCache()
             ImportResult.Ok(
                 ImportedFontItem(

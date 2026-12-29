@@ -79,6 +79,56 @@ object FontManager {
         }.getOrDefault(false)
     }
 
+
+    /**
+     * Scoped per-element typography resolver (v1.2):
+     * Applies font family, imported .ttf/.otf, scale, weight & letter spacing to ONLY the single
+     * target element (Home title or an individual dock tab) without mutating global MaterialTheme.
+     */
+    fun resolveElementTextStyle(
+        context: Context,
+        config: ThemeConfig,
+        baseStyle: TextStyle,
+        override: ElementFontOverride
+    ): TextStyle {
+        val clean = override.sanitized()
+        val family = if (clean.useGlobalFont) {
+            resolveFamily(context, config)
+        } else {
+            val scopedKey = "elem|${clean.fontSource.name}|${clean.importedFontPath}"
+            familyCache[scopedKey] ?: run {
+                val resolved = when (clean.fontSource) {
+                    FontSourceType.SYSTEM_SANS -> FontFamily.SansSerif
+                    FontSourceType.SYSTEM_MONO -> FontFamily.Monospace
+                    FontSourceType.BUNDLED_INTER -> loadBundledPrimary(context) ?: FontFamily.SansSerif
+                    FontSourceType.BUNDLED_MONO -> loadBundledMono(context) ?: FontFamily.Monospace
+                    FontSourceType.IMPORTED -> loadImportedFont(clean.importedFontPath) ?: resolveFamily(context, config)
+                }
+                familyCache[scopedKey] = resolved
+                resolved
+            }
+        }
+        val baseSize = baseStyle.fontSize.value.takeIf { it > 0f } ?: 14f
+        val nextWeight = clean.weight?.let { FontWeight(it.weightValue) } ?: baseStyle.fontWeight
+        val nextTracking = if (clean.hasCustomLetterSpacing) clean.letterSpacingSp.sp else baseStyle.letterSpacing
+        return baseStyle.copy(
+            fontFamily = family,
+            fontWeight = nextWeight,
+            fontSize = (baseSize * clean.scale).sp,
+            lineHeight = (baseSize * clean.scale * config.lineHeightMultiplier).sp,
+            letterSpacing = nextTracking
+        )
+    }
+
+    fun deleteElementFontsForSlot(context: Context, slotKey: String) {
+        runCatching {
+            val dir = File(context.filesDir, "yamraj_fonts/elements")
+            if (dir.exists()) {
+                dir.listFiles()?.filter { it.name.startsWith("${slotKey.lowercase()}_") }?.forEach { it.delete() }
+            }
+        }
+    }
+
     fun clearCache() {
         familyCache.clear()
     }

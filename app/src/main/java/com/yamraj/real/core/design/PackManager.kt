@@ -58,6 +58,24 @@ object PackManager {
                     }
                 }
 
+                // Export dedicated per-element fonts (title + 3 dock tabs)
+                val elemEntries = buildList {
+                    if (config.brand.titleFont.importedFontPath.isNotBlank()) add("title" to config.brand.titleFont.importedFontPath)
+                    DockTabId.entries.forEach { tab ->
+                        val p = config.brand.fontFor(tab).importedFontPath
+                        if (p.isNotBlank()) add(tab.name.lowercase(Locale.US) to p)
+                    }
+                }
+                for ((slot, fp) in elemEntries) {
+                    val ef = File(fp)
+                    if (ef.exists() && ef.isFile && ef.length() <= MAX_ENTRY_BYTES) {
+                        val base = sanitizeFilename(ef.name, "font.ttf")
+                        val entryName = if (base.startsWith("${slot}_")) base else "${slot}_$base"
+                        writeFileEntry(zos, "fonts/elements/$entryName", ef)
+                        count++
+                    }
+                }
+
                 // Preserve real wallpaper extension (.jpg / .png / .webp)!
                 if (config.wallpaperPath.isNotBlank()) {
                     val wp = File(config.wallpaperPath)
@@ -113,6 +131,7 @@ object PackManager {
             try {
                 var parsedConfig: ThemeConfig? = null
                 var stagedFont: File? = null
+                val stagedElementFonts = HashMap<String, File>()
                 var stagedWallpaper: File? = null
                 var stagedSfx: File? = null
                 val stagedAssets = ArrayList<File>()
@@ -166,6 +185,14 @@ object PackManager {
                                 }
                                 stagedFont = targetFile
                             }
+                            rawName.startsWith("fonts/elements/") -> {
+                                if (!ThemeStore.isValidFontHeader(targetFile)) {
+                                    return ImportResult.Error("Archive contains an invalid element font file")
+                                }
+                                val fname = targetFile.name.lowercase(Locale.US)
+                                val slot = listOf("title", "home", "labs", "settings").firstOrNull { fname.startsWith("${it}_") }
+                                if (slot != null) stagedElementFonts[slot] = targetFile
+                            }
                             rawName.startsWith("wallpaper/") -> {
                                 val ext = targetFile.extension.lowercase(Locale.US)
                                 if (ext in listOf("jpg", "jpeg", "png", "webp")) {
@@ -205,6 +232,41 @@ object PackManager {
                     sf.copyTo(dest, overwrite = true)
                     restoredFontPath = dest.absolutePath
                     restoredFontName = safe.substringBeforeLast('.').replace('_', ' ')
+                    FontManager.clearCache()
+                }
+
+                var restoredBrand = baseConfig.brand
+                if (stagedElementFonts.isNotEmpty()) {
+                    val elemDir = File(context.filesDir, "yamraj_fonts/elements").apply { mkdirs() }
+                    for ((slot, ef) in stagedElementFonts) {
+                        val safe = sanitizeFilename(ef.name, "${slot}_font.ttf")
+                        val dest = File(elemDir, safe)
+                        ef.copyTo(dest, overwrite = true)
+                        val niceName = safe.removePrefix("${slot}_").substringBeforeLast('.').replace('_', ' ')
+                        restoredBrand = if (slot == "title") {
+                            restoredBrand.copy(
+                                titleFont = restoredBrand.titleFont.copy(
+                                    useGlobalFont = false,
+                                    fontSource = FontSourceType.IMPORTED,
+                                    importedFontPath = dest.absolutePath,
+                                    importedFontName = niceName
+                                )
+                            )
+                        } else {
+                            val tab = runCatching { DockTabId.valueOf(slot.uppercase(Locale.US)) }.getOrNull()
+                            if (tab != null) {
+                                restoredBrand.withDockFont(
+                                    tab,
+                                    restoredBrand.fontFor(tab).copy(
+                                        useGlobalFont = false,
+                                        fontSource = FontSourceType.IMPORTED,
+                                        importedFontPath = dest.absolutePath,
+                                        importedFontName = niceName
+                                    )
+                                )
+                            } else restoredBrand
+                        }
+                    }
                     FontManager.clearCache()
                 }
 
@@ -258,6 +320,7 @@ object PackManager {
                 }
 
                 val finalConfig = baseConfig.copy(
+                    brand = restoredBrand,
                     importedFontPath = if (restoredFontPath.isNotBlank()) restoredFontPath else baseConfig.importedFontPath,
                     importedFontName = if (restoredFontName.isNotBlank()) restoredFontName else baseConfig.importedFontName,
                     fontSource = if (restoredFontPath.isNotBlank()) FontSourceType.IMPORTED else baseConfig.fontSource,

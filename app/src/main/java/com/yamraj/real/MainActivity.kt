@@ -38,11 +38,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.yamraj.real.core.db.YamrajDb
 import com.yamraj.real.core.design.BgMode
 import com.yamraj.real.core.design.ColorMath
+import com.yamraj.real.core.design.DockTabId
 import com.yamraj.real.core.design.FontManager
 import com.yamraj.real.core.design.GpuTier
 import com.yamraj.real.core.design.HapticsEngine
@@ -61,15 +64,15 @@ import com.yamraj.real.core.hardware.NetworkSnapshot
 import com.yamraj.real.core.hardware.TorchController
 import com.yamraj.real.core.hardware.findLifecycleOwner
 import com.yamraj.real.core.security.SafeBootGuard
-import com.yamraj.real.ui.components.DockTab
 import com.yamraj.real.ui.components.ElasticDock
 import com.yamraj.real.ui.screens.BatteryScreen
-import com.yamraj.real.ui.screens.HomeDestination
 import com.yamraj.real.ui.screens.HomeScreen
 import com.yamraj.real.ui.screens.LabsScreen
+import com.yamraj.real.ui.screens.LabsToolsScreen
 import com.yamraj.real.ui.screens.NetworkScreen
 import com.yamraj.real.ui.screens.NotesScreen
 import com.yamraj.real.ui.screens.SafeModeScreen
+import com.yamraj.real.ui.screens.SettingsDestination
 import com.yamraj.real.ui.screens.SettingsScreen
 import com.yamraj.real.ui.screens.ToolsScreen
 import com.yamraj.real.ui.screens.TorchScreen
@@ -80,7 +83,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private sealed class AppRoute {
-    data class Tab(val tab: DockTab) : AppRoute()
+    data class Tab(val tab: DockTabId) : AppRoute()
+    data object Vault : AppRoute()
+    data object LabsTools : AppRoute()
     data object Notes : AppRoute()
     data object Torch : AppRoute()
     data object Battery : AppRoute()
@@ -92,6 +97,8 @@ private val AppRouteSaver: Saver<AppRoute, String> = Saver(
     save = { r ->
         when (r) {
             is AppRoute.Tab -> "TAB:${r.tab.name}"
+            AppRoute.Vault -> "VAULT"
+            AppRoute.LabsTools -> "LABS_TOOLS"
             AppRoute.Notes -> "NOTES"
             AppRoute.Torch -> "TORCH"
             AppRoute.Battery -> "BATTERY"
@@ -102,15 +109,17 @@ private val AppRouteSaver: Saver<AppRoute, String> = Saver(
     restore = { raw ->
         when {
             raw.startsWith("TAB:") -> {
-                val t = runCatching { DockTab.valueOf(raw.removePrefix("TAB:")) }.getOrDefault(DockTab.HOME)
+                val t = runCatching { DockTabId.valueOf(raw.removePrefix("TAB:")) }.getOrDefault(DockTabId.HOME)
                 AppRoute.Tab(t)
             }
+            raw == "VAULT" -> AppRoute.Vault
+            raw == "LABS_TOOLS" -> AppRoute.LabsTools
             raw == "NOTES" -> AppRoute.Notes
             raw == "TORCH" -> AppRoute.Torch
             raw == "BATTERY" -> AppRoute.Battery
             raw == "NETWORK" -> AppRoute.Network
             raw == "TOOLS" -> AppRoute.Tools
-            else -> AppRoute.Tab(DockTab.HOME)
+            else -> AppRoute.Tab(DockTabId.HOME)
         }
     }
 )
@@ -143,16 +152,15 @@ class MainActivity : ComponentActivity() {
             var startConfig by remember { mutableStateOf(initialConfig) }
 
             if (inSafeMode) {
-                // Dark non-cursive wrapper avoids light Material default & Samsung cursive leak!
                 val safeTypo = remember(safeFontFamily) {
-                    FontManager.buildTypography(safeFontFamily, YamrajPresets.CyberKernel)
+                    FontManager.buildTypography(safeFontFamily, YamrajPresets.IosMidnight)
                 }
                 MaterialTheme(
                     colorScheme = darkColorScheme(
                         background = Color(0xFF060908),
                         surface = Color(0xFF111815),
-                        primary = Color(0xFF22C55E),
-                        onPrimary = Color(0xFF041208),
+                        primary = Color(0xFF0A84FF),
+                        onPrimary = Color.White,
                         onBackground = Color.White,
                         onSurface = Color.White
                     ),
@@ -172,9 +180,9 @@ class MainActivity : ComponentActivity() {
                             inSafeMode = false
                         },
                         onResetThemeAndContinue = {
-                            ThemeStore.saveActive(this, YamrajPresets.CyberKernel)
+                            ThemeStore.saveActive(this, YamrajPresets.IosMidnight)
                             SafeBootGuard.armBootWatch(this)
-                            startConfig = YamrajPresets.CyberKernel
+                            startConfig = YamrajPresets.IosMidnight
                             inSafeMode = false
                         },
                         onContinueUnchanged = {
@@ -190,7 +198,7 @@ class MainActivity : ComponentActivity() {
                     haptics = haptics,
                     soundEngine = soundEngine,
                     torchController = torchController,
-                    onApplySystemBarAppearance = { cfg ->
+                    onApplySystemBars = { cfg, hideStatusBar ->
                         val bgOpaque = ThemeConfig.enforceOpaque(cfg.bgColor)
                         val lightBars = if (cfg.bgMode == BgMode.WALLPAPER && cfg.wallpaperDim >= 0.45f) {
                             ColorMath.isLightColor(bgOpaque)
@@ -205,6 +213,13 @@ class MainActivity : ComponentActivity() {
                         enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                             window.isNavigationBarContrastEnforced = false
+                        }
+                        val ctrl = WindowInsetsControllerCompat(window, window.decorView)
+                        ctrl.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        if (hideStatusBar) {
+                            ctrl.hide(WindowInsetsCompat.Type.statusBars())
+                        } else {
+                            ctrl.show(WindowInsetsCompat.Type.statusBars())
                         }
                     }
                 )
@@ -231,14 +246,14 @@ private fun YamrajAppRoot(
     haptics: HapticsEngine,
     soundEngine: SoundEngine,
     torchController: TorchController,
-    onApplySystemBarAppearance: (ThemeConfig) -> Unit
+    onApplySystemBars: (ThemeConfig, Boolean) -> Unit
 ) {
     val context = LocalContext.current
     val ioScope = rememberCoroutineScope()
     var config by remember { mutableStateOf(initialConfig) }
     val latestConfig by rememberUpdatedState(config)
     var route by rememberSaveable(stateSaver = AppRouteSaver) {
-        mutableStateOf<AppRoute>(AppRoute.Tab(DockTab.HOME))
+        mutableStateOf<AppRoute>(AppRoute.Tab(DockTabId.HOME))
     }
 
     var notesCount by remember { mutableIntStateOf(0) }
@@ -250,13 +265,8 @@ private fun YamrajAppRoot(
 
     val controller = remember(haptics, soundEngine) {
         YamrajThemeController(
-            updateConfig = { transform ->
-                // No synchronous JSON serialization on slider drag! Debounced IO save handles persistence.
-                config = transform(config).sanitized()
-            },
-            replaceConfig = { nextRaw ->
-                config = nextRaw.sanitized()
-            },
+            updateConfig = { transform -> config = transform(config).sanitized() },
+            replaceConfig = { nextRaw -> config = nextRaw.sanitized() },
             haptic = { kind -> haptics.play(kind, latestConfig.motion.hapticStrength) },
             sound = { event -> soundEngine.play(event, latestConfig.sound) },
             hapticsEngine = haptics,
@@ -265,7 +275,9 @@ private fun YamrajAppRoot(
         )
     }
 
-    // Debounced async persistence (250ms) off the UI main thread!
+    val shouldHideStatusBar = config.brand.hideStatusBarEverywhere ||
+        (route == AppRoute.Tab(DockTabId.HOME) && config.brand.hideHomeStatusBar)
+
     LaunchedEffect(config) {
         if (skipFirstSave) {
             skipFirstSave = false
@@ -275,8 +287,8 @@ private fun YamrajAppRoot(
         withContext(Dispatchers.IO) { ThemeStore.saveActive(context, config) }
     }
 
-    LaunchedEffect(config.bgColor, config.isDark, config.bgMode, config.wallpaperDim) {
-        onApplySystemBarAppearance(config)
+    LaunchedEffect(config.bgColor, config.isDark, config.bgMode, config.wallpaperDim, shouldHideStatusBar) {
+        onApplySystemBars(config, shouldHideStatusBar)
     }
 
     LaunchedEffect(Unit) {
@@ -289,7 +301,6 @@ private fun YamrajAppRoot(
         SafeBootGuard.markHealthy(context)
     }
 
-    // Scope hardware listeners strictly to ON_START / ON_STOP + flush config on ON_STOP!
     DisposableEffect(context) {
         var batteryReceiver: android.content.BroadcastReceiver? = null
         var networkCallback: android.net.ConnectivityManager.NetworkCallback? = null
@@ -341,8 +352,12 @@ private fun YamrajAppRoot(
         }
     }
 
-    BackHandler(enabled = route != AppRoute.Tab(DockTab.HOME)) {
-        route = AppRoute.Tab(DockTab.HOME)
+    // Smart Back navigation: sub-screens inside Settings return to Settings; tabs return to Home!
+    BackHandler(enabled = route != AppRoute.Tab(DockTabId.HOME)) {
+        route = when (route) {
+            is AppRoute.Tab -> AppRoute.Tab(DockTabId.HOME)
+            else -> AppRoute.Tab(DockTabId.SETTINGS)
+        }
     }
 
     fun toggleTorch(nextOn: Boolean? = null, level: Int = torch.currentLevel) {
@@ -357,17 +372,17 @@ private fun YamrajAppRoot(
 
     val activeDockTab = when (val r = route) {
         is AppRoute.Tab -> r.tab
-        else -> DockTab.HOME
+        else -> DockTabId.SETTINGS
     }
 
     YamrajRealTheme(config = config, controller = controller) {
         YamrajRootBackground(config = config) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .displayCutoutPadding()
-            ) {
+            val rootMod = Modifier
+                .fillMaxSize()
+                .displayCutoutPadding()
+                .let { mod -> if (shouldHideStatusBar) mod else mod.statusBarsPadding() }
+
+            Box(modifier = rootMod) {
                 AnimatedContent(
                     targetState = route,
                     transitionSpec = {
@@ -380,36 +395,56 @@ private fun YamrajAppRoot(
                 ) { current ->
                     when (current) {
                         is AppRoute.Tab -> when (current.tab) {
-                            DockTab.HOME -> HomeScreen(
+                            DockTabId.HOME -> HomeScreen()
+                            DockTabId.LABS -> LabsScreen()
+                            DockTabId.SETTINGS -> SettingsScreen(
                                 db = db,
                                 notesCount = notesCount,
                                 vaultCount = vaultCount,
                                 battery = battery,
                                 network = network,
                                 torch = torch,
-                                onToggleTorchQuick = { toggleTorch() },
-                                onNavigate = { dest ->
+                                onOpenDestination = { dest ->
                                     route = when (dest) {
-                                        HomeDestination.NOTES -> AppRoute.Notes
-                                        HomeDestination.VAULT -> AppRoute.Tab(DockTab.VAULT)
-                                        HomeDestination.TORCH -> AppRoute.Torch
-                                        HomeDestination.BATTERY -> AppRoute.Battery
-                                        HomeDestination.NETWORK -> AppRoute.Network
-                                        HomeDestination.TOOLS -> AppRoute.Tools
-                                        HomeDestination.STUDIO -> AppRoute.Tab(DockTab.STUDIO)
-                                        HomeDestination.LABS -> AppRoute.Tab(DockTab.LABS)
+                                        SettingsDestination.VAULT -> AppRoute.Vault
+                                        SettingsDestination.LABS_TOOLS -> AppRoute.LabsTools
+                                        SettingsDestination.NOTES -> AppRoute.Notes
+                                        SettingsDestination.TORCH -> AppRoute.Torch
+                                        SettingsDestination.BATTERY -> AppRoute.Battery
+                                        SettingsDestination.NETWORK -> AppRoute.Network
+                                        SettingsDestination.TOOLS -> AppRoute.Tools
                                     }
                                 }
                             )
-                            DockTab.VAULT -> VaultScreen(db = db, onCountChanged = { vaultCount = it })
-                            DockTab.LABS -> LabsScreen(db = db)
-                            DockTab.STUDIO -> SettingsScreen(db = db)
                         }
-                        AppRoute.Notes -> NotesScreen(db = db, onBack = { route = AppRoute.Tab(DockTab.HOME) }, onCountChanged = { notesCount = it })
-                        AppRoute.Torch -> TorchScreen(torch, { toggleTorch() }, { lvl -> if (lvl != torch.currentLevel) { torch = torch.copy(currentLevel = lvl); if (torch.isOn) toggleTorch(true, lvl) } }, { route = AppRoute.Tab(DockTab.HOME) })
-                        AppRoute.Battery -> BatteryScreen(battery, { route = AppRoute.Tab(DockTab.HOME) })
-                        AppRoute.Network -> NetworkScreen(network, { route = AppRoute.Tab(DockTab.HOME) })
-                        AppRoute.Tools -> ToolsScreen({ route = AppRoute.Tab(DockTab.HOME) })
+                        AppRoute.Vault -> VaultScreen(
+                            db = db,
+                            onCountChanged = { vaultCount = it },
+                            onBack = { route = AppRoute.Tab(DockTabId.SETTINGS) }
+                        )
+                        AppRoute.LabsTools -> LabsToolsScreen(
+                            db = db,
+                            onBack = { route = AppRoute.Tab(DockTabId.SETTINGS) }
+                        )
+                        AppRoute.Notes -> NotesScreen(
+                            db = db,
+                            onBack = { route = AppRoute.Tab(DockTabId.SETTINGS) },
+                            onCountChanged = { notesCount = it }
+                        )
+                        AppRoute.Torch -> TorchScreen(
+                            torch = torch,
+                            onToggle = { toggleTorch() },
+                            onSetLevel = { lvl ->
+                                if (lvl != torch.currentLevel) {
+                                    torch = torch.copy(currentLevel = lvl)
+                                    if (torch.isOn) toggleTorch(true, lvl)
+                                }
+                            },
+                            onBack = { route = AppRoute.Tab(DockTabId.SETTINGS) }
+                        )
+                        AppRoute.Battery -> BatteryScreen(battery, { route = AppRoute.Tab(DockTabId.SETTINGS) })
+                        AppRoute.Network -> NetworkScreen(network, { route = AppRoute.Tab(DockTabId.SETTINGS) })
+                        AppRoute.Tools -> ToolsScreen({ route = AppRoute.Tab(DockTabId.SETTINGS) })
                     }
                 }
 

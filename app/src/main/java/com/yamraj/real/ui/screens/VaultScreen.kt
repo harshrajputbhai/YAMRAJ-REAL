@@ -32,7 +32,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -57,7 +56,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,6 +84,7 @@ import com.yamraj.real.core.security.CryptoResult
 import com.yamraj.real.core.security.PasswordGenerator
 import com.yamraj.real.core.security.VaultBackupManager
 import com.yamraj.real.core.security.VaultCrypto
+import com.yamraj.real.ui.components.VaultPinDialog
 import com.yamraj.real.ui.components.YamrajChip
 import com.yamraj.real.ui.components.YamrajPrimaryButton
 import com.yamraj.real.ui.components.YamrajSectionCard
@@ -117,6 +116,7 @@ private val SECURE_ALERT_PROPS = DialogProperties(
 fun VaultScreen(
     db: YamrajDb,
     onCountChanged: (Int) -> Unit,
+    onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -342,11 +342,17 @@ fun VaultScreen(
             modifier = modifier
                 .fillMaxSize()
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = dockClearance),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(bottom = dockClearance)
         ) {
+            YamrajTopBar("Vault", "Encrypted secrets inside Settings", onBack = onBack)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
             Box(modifier = Modifier.size(84.dp).yamrajSurface(config, shape = CircleShape, elevated = true, accentHighlight = true), contentAlignment = Alignment.Center) {
                 Icon(YamrajIcons.Shield, "Locked Vault", tint = Color(config.accentColor), modifier = Modifier.size(40.dp))
             }
@@ -369,6 +375,7 @@ fun VaultScreen(
             }
             val hasPin = remember(showPinDialog) { VaultCrypto.hasVaultPin(context) }
             YamrajPrimaryButton(if (hasPin) "Unlock with Vault PIN" else "Set Backup Vault PIN", { isSettingPin = !hasPin; showPinDialog = true }, icon = YamrajIcons.Key, outlined = bioStatus.canPrompt, modifier = Modifier.fillMaxWidth())
+            }
         }
     } else {
         Column(
@@ -381,6 +388,7 @@ fun VaultScreen(
             YamrajTopBar(
                 title = "Vault",
                 subtitle = "${entries.size} DEK-encrypted • FLAG_SECURE on",
+                onBack = onBack,
                 trailing = {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(
@@ -498,7 +506,6 @@ fun VaultScreen(
     if (showPinDialog) {
         VaultPinDialog(isSetup = isSettingPin, onDismiss = { showPinDialog = false }) {
             showPinDialog = false
-            VaultCrypto.bindActiveDekToHardwareIfPossible(context)
             unlocked = true
             ctrl.haptic(HapticKind.SUCCESS)
             ctrl.sound(SoundEvent.VAULT_UNLOCK)
@@ -759,61 +766,6 @@ private fun PassphraseBackupDialog(
                     if (confirmMode && pass != confirm) { err = "Passphrases do not match"; return@YamrajPrimaryButton }
                     if (!confirmMode && pass.isEmpty()) { err = "Enter passphrase"; return@YamrajPrimaryButton }
                     onSubmit(pass)
-                }, modifier = Modifier.weight(1.2f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun VaultPinDialog(isSetup: Boolean, onDismiss: () -> Unit, onAuthenticated: () -> Unit) {
-    val context = LocalContext.current
-    val config = LocalYamrajConfig.current
-    val scope = rememberCoroutineScope()
-    var pin by remember { mutableStateOf("") }
-    var confirmPin by remember { mutableStateOf("") }
-    var msg by remember { mutableStateOf<String?>(null) }
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, securePolicy = SecureFlagPolicy.SecureOn)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .imePadding()
-                .padding(horizontal = 18.dp, vertical = 24.dp)
-                .yamrajSurface(config, shape = RoundedCornerShape(24.dp), elevated = true, alphaFloor = 0.96f)
-                .verticalScroll(rememberScrollState())
-                .padding(18.dp)
-        ) {
-            Text(if (isSetup) "Set Vault PIN (4–8 digits)" else "Enter Vault PIN", style = MaterialTheme.typography.titleLarge, color = Color(config.textPrimary))
-            Spacer(Modifier.height(10.dp))
-            OutlinedTextField(value = pin, onValueChange = { if (it.length <= 8 && it.all(Char::isDigit)) pin = it }, label = { Text("PIN") }, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), singleLine = true, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(config.accentColor), unfocusedBorderColor = Color(config.borderColor), focusedTextColor = Color(config.textPrimary), unfocusedTextColor = Color(config.textPrimary)))
-            if (isSetup) {
-                Spacer(Modifier.height(10.dp))
-                OutlinedTextField(value = confirmPin, onValueChange = { if (it.length <= 8 && it.all(Char::isDigit)) confirmPin = it }, label = { Text("Confirm PIN") }, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), singleLine = true, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(config.accentColor), unfocusedBorderColor = Color(config.borderColor), focusedTextColor = Color(config.textPrimary), unfocusedTextColor = Color(config.textPrimary)))
-            }
-            if (!msg.isNullOrBlank()) { Spacer(Modifier.height(8.dp)); Text(msg ?: "", style = MaterialTheme.typography.bodySmall, color = Color(config.dangerColor)) }
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                YamrajPrimaryButton("Cancel", onDismiss, outlined = true, modifier = Modifier.weight(1f))
-                YamrajPrimaryButton(if (isSetup) "Save & Open" else "Unlock", {
-                    if (isSetup) {
-                        if (pin.length < 4) { msg = "Enter at least 4 digits"; return@YamrajPrimaryButton }
-                        if (pin != confirmPin) { msg = "PINs do not match"; return@YamrajPrimaryButton }
-                        scope.launch { withContext(Dispatchers.Default) { VaultCrypto.setVaultPin(context, pin) }; onAuthenticated() }
-                    } else {
-                        val waitSec = VaultCrypto.remainingLockoutSeconds(context)
-                        if (waitSec > 0) { msg = "Too many attempts. Try in ${waitSec}s."; return@YamrajPrimaryButton }
-                        scope.launch {
-                            val ok = withContext(Dispatchers.Default) { VaultCrypto.verifyAndUnlockWithPin(context, pin) }
-                            if (ok) onAuthenticated() else {
-                                val nw = VaultCrypto.remainingLockoutSeconds(context)
-                                msg = if (nw > 0) "Locked for ${nw}s" else "Incorrect PIN"
-                            }
-                        }
-                    }
                 }, modifier = Modifier.weight(1.2f))
             }
         }

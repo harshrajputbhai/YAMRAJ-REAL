@@ -82,6 +82,182 @@ enum class HeaderWeightOption(val label: String, val weightValue: Int) {
     BOLD("Bold", 700)
 }
 
+
+enum class DockTabId(val defaultLabel: String) {
+    HOME("Home"),
+    LABS("Labs"),
+    SETTINGS("Settings")
+}
+
+enum class HomeTitleAlignment(val label: String) {
+    TOP_LEFT("Top Left"),
+    TOP_CENTER("Top Center"),
+    CENTER("Center")
+}
+
+data class ElementFontOverride(
+    val useGlobalFont: Boolean = true,
+    val fontSource: FontSourceType = FontSourceType.BUNDLED_INTER,
+    val importedFontPath: String = "",
+    val importedFontName: String = "",
+    val scale: Float = 1.0f,
+    val letterSpacingSp: Float = 0.0f,
+    val hasCustomLetterSpacing: Boolean = false,
+    val weight: HeaderWeightOption? = null,
+    val colorArgb: Int? = null
+) {
+    fun sanitized(): ElementFontOverride {
+        val safeSrc = if (fontSource == FontSourceType.IMPORTED && importedFontPath.isBlank()) {
+            FontSourceType.BUNDLED_INTER
+        } else fontSource
+        return copy(
+            fontSource = safeSrc,
+            scale = scale.coerceIn(0.65f, 1.80f),
+            letterSpacingSp = letterSpacingSp.coerceIn(-0.6f, 4.0f),
+            importedFontName = importedFontName.trim().take(40)
+        )
+    }
+
+    fun toJson(includeLocalPaths: Boolean = true): JSONObject = JSONObject().apply {
+        val outSrc = if (!includeLocalPaths && fontSource == FontSourceType.IMPORTED) {
+            FontSourceType.BUNDLED_INTER
+        } else fontSource
+        val outUseGlobal = if (!includeLocalPaths && fontSource == FontSourceType.IMPORTED) {
+            true
+        } else useGlobalFont
+        put("useGlobalFont", outUseGlobal)
+        put("fontSource", outSrc.name)
+        put("importedFontPath", if (includeLocalPaths) importedFontPath else "")
+        put("importedFontName", if (includeLocalPaths) importedFontName else "")
+        put("scale", scale.toDouble())
+        put("letterSpacingSp", letterSpacingSp.toDouble())
+        put("hasCustomLetterSpacing", hasCustomLetterSpacing)
+        if (weight != null) put("weight", weight.name)
+        if (colorArgb != null) put("colorArgb", colorArgb)
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject?): ElementFontOverride {
+            if (obj == null) return ElementFontOverride()
+            val src = runCatching {
+                FontSourceType.valueOf(obj.optString("fontSource", FontSourceType.BUNDLED_INTER.name))
+            }.getOrDefault(FontSourceType.BUNDLED_INTER)
+            val w = if (obj.has("weight")) {
+                runCatching { HeaderWeightOption.valueOf(obj.optString("weight")) }.getOrNull()
+            } else null
+            val col = if (obj.has("colorArgb")) obj.optInt("colorArgb") else null
+            val rawPath = obj.optString("importedFontPath", "")
+            val rawUseGlobal = obj.optBoolean("useGlobalFont", true)
+            val safeUseGlobal = if (!rawUseGlobal && src == FontSourceType.IMPORTED && rawPath.isBlank()) true else rawUseGlobal
+            return ElementFontOverride(
+                useGlobalFont = safeUseGlobal,
+                fontSource = src,
+                importedFontPath = rawPath,
+                importedFontName = obj.optString("importedFontName", ""),
+                scale = obj.optDouble("scale", 1.0).toFloat(),
+                letterSpacingSp = obj.optDouble("letterSpacingSp", 0.0).toFloat(),
+                hasCustomLetterSpacing = obj.optBoolean("hasCustomLetterSpacing", false),
+                weight = w,
+                colorArgb = col
+            ).sanitized()
+        }
+    }
+}
+
+data class BrandConfig(
+    val homeTitle: String = "YAMRAJ REAL",
+    val homeTitleAlignment: HomeTitleAlignment = HomeTitleAlignment.TOP_CENTER,
+    val homeTitleTopOffsetDp: Float = 28f,
+    val titleFont: ElementFontOverride = ElementFontOverride(scale = 1.0f),
+    val dockLabels: Map<DockTabId, String> = mapOf(
+        DockTabId.HOME to DockTabId.HOME.defaultLabel,
+        DockTabId.LABS to DockTabId.LABS.defaultLabel,
+        DockTabId.SETTINGS to DockTabId.SETTINGS.defaultLabel
+    ),
+    val dockFonts: Map<DockTabId, ElementFontOverride> = mapOf(
+        DockTabId.HOME to ElementFontOverride(),
+        DockTabId.LABS to ElementFontOverride(),
+        DockTabId.SETTINGS to ElementFontOverride()
+    ),
+    val hideHomeStatusBar: Boolean = true,
+    val hideStatusBarEverywhere: Boolean = false,
+    val labsLockEnabled: Boolean = true
+) {
+    fun labelFor(tab: DockTabId): String =
+        dockLabels[tab]?.trim()?.take(18)?.ifBlank { tab.defaultLabel } ?: tab.defaultLabel
+
+    fun fontFor(tab: DockTabId): ElementFontOverride =
+        dockFonts[tab]?.sanitized() ?: ElementFontOverride()
+
+    fun withDockLabel(tab: DockTabId, raw: String): BrandConfig {
+        val next = dockLabels.toMutableMap()
+        next[tab] = raw.take(18)
+        return copy(dockLabels = next)
+    }
+
+    fun withDockFont(tab: DockTabId, override: ElementFontOverride): BrandConfig {
+        val next = dockFonts.toMutableMap()
+        next[tab] = override.sanitized()
+        return copy(dockFonts = next)
+    }
+
+    fun sanitized(): BrandConfig = copy(
+        homeTitle = homeTitle.take(36),
+        homeTitleTopOffsetDp = homeTitleTopOffsetDp.coerceIn(8f, 220f),
+        titleFont = titleFont.sanitized(),
+        dockLabels = DockTabId.entries.associateWith { tab ->
+            (dockLabels[tab] ?: tab.defaultLabel).trim().take(18).ifBlank { tab.defaultLabel }
+        },
+        dockFonts = DockTabId.entries.associateWith { tab ->
+            (dockFonts[tab] ?: ElementFontOverride()).sanitized()
+        }
+    )
+
+    fun toJson(includeLocalPaths: Boolean = true): JSONObject = JSONObject().apply {
+        put("homeTitle", homeTitle.trim().ifBlank { "YAMRAJ REAL" })
+        put("homeTitleAlignment", homeTitleAlignment.name)
+        put("homeTitleTopOffsetDp", homeTitleTopOffsetDp.toDouble())
+        put("titleFont", titleFont.toJson(includeLocalPaths))
+        val labelsObj = JSONObject()
+        val fontsObj = JSONObject()
+        DockTabId.entries.forEach { tab ->
+            labelsObj.put(tab.name, labelFor(tab))
+            fontsObj.put(tab.name, fontFor(tab).toJson(includeLocalPaths))
+        }
+        put("dockLabels", labelsObj)
+        put("dockFonts", fontsObj)
+        put("hideHomeStatusBar", hideHomeStatusBar)
+        put("hideStatusBarEverywhere", hideStatusBarEverywhere)
+        put("labsLockEnabled", labsLockEnabled)
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject?): BrandConfig {
+            if (obj == null) return BrandConfig()
+            val align = runCatching {
+                HomeTitleAlignment.valueOf(obj.optString("homeTitleAlignment", HomeTitleAlignment.TOP_CENTER.name))
+            }.getOrDefault(HomeTitleAlignment.TOP_CENTER)
+            val labelsObj = obj.optJSONObject("dockLabels")
+            val fontsObj = obj.optJSONObject("dockFonts")
+            return BrandConfig(
+                homeTitle = obj.optString("homeTitle", "YAMRAJ REAL").ifBlank { "YAMRAJ REAL" },
+                homeTitleAlignment = align,
+                homeTitleTopOffsetDp = obj.optDouble("homeTitleTopOffsetDp", 28.0).toFloat(),
+                titleFont = ElementFontOverride.fromJson(obj.optJSONObject("titleFont")),
+                dockLabels = DockTabId.entries.associateWith { tab ->
+                    labelsObj?.optString(tab.name, tab.defaultLabel)?.ifBlank { tab.defaultLabel } ?: tab.defaultLabel
+                },
+                dockFonts = DockTabId.entries.associateWith { tab ->
+                    ElementFontOverride.fromJson(fontsObj?.optJSONObject(tab.name))
+                },
+                hideHomeStatusBar = obj.optBoolean("hideHomeStatusBar", true),
+                hideStatusBarEverywhere = obj.optBoolean("hideStatusBarEverywhere", false),
+                labsLockEnabled = obj.optBoolean("labsLockEnabled", true)
+            ).sanitized()
+        }
+    }
+}
+
 data class TileOverride(
     val accentArgb: Int? = null,
     val radiusDp: Float? = null,
@@ -498,6 +674,7 @@ data class ThemeConfig(
     val anim: AnimConfig = AnimConfig(),
     val layout: LayoutConfig = LayoutConfig(),
     val motion: MotionConfig = MotionConfig(),
+    val brand: BrandConfig = BrandConfig(),
     val recentColors: List<Int> = DEFAULT_RECENT_COLORS
 ) {
     /**
@@ -514,7 +691,8 @@ data class ThemeConfig(
                 fontSource = fontSource,
                 importedFontPath = importedFontPath,
                 importedFontName = importedFontName,
-                useSystemMonoForNumbers = useSystemMonoForNumbers
+                useSystemMonoForNumbers = useSystemMonoForNumbers,
+                brand = brand
             ).sanitized()
         }
         return preset.copy(
@@ -545,6 +723,7 @@ data class ThemeConfig(
                 } else preset.anim.heroPreset
             ),
             layout = layout,
+            brand = brand,
             motion = motion.copy(
                 preset = preset.motion.preset,
                 stiffness = preset.motion.stiffness,
@@ -579,6 +758,7 @@ data class ThemeConfig(
         anim = anim.sanitized(),
         layout = layout.sanitized(),
         motion = motion.sanitized(),
+        brand = brand.sanitized(),
         recentColors = recentColors.distinct().take(12)
     )
 
@@ -638,11 +818,12 @@ data class ThemeConfig(
         put("anim", anim.toJson(overrideAssetFileName))
         put("layout", layout.toJson())
         put("motion", motion.toJson())
+        put("brand", brand.toJson(includeLocalPaths))
         put("recentColors", JSONArray().apply { recentColors.forEach { put(it) } })
     }
 
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 6
+        const val CURRENT_SCHEMA_VERSION = 7
 
         val DEFAULT_RECENT_COLORS = listOf(
             0xFF22C55E.toInt(),
@@ -732,6 +913,7 @@ data class ThemeConfig(
                 anim = AnimConfig.fromJson(obj.optJSONObject("anim")),
                 layout = LayoutConfig.fromJson(obj.optJSONObject("layout")),
                 motion = MotionConfig.fromJson(obj.optJSONObject("motion")),
+                brand = BrandConfig.fromJson(obj.optJSONObject("brand")),
                 recentColors = recents
             ).sanitized()
         }

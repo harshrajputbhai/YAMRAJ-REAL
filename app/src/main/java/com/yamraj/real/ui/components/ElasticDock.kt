@@ -42,12 +42,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.yamraj.real.core.design.DockTabId
+import com.yamraj.real.core.design.FontManager
 import com.yamraj.real.core.design.HapticKind
 import com.yamraj.real.core.design.LocalYamrajConfig
 import com.yamraj.real.core.design.LocalYamrajController
@@ -56,22 +58,16 @@ import com.yamraj.real.core.design.ThemeConfig
 import com.yamraj.real.core.design.YamrajIcons
 import com.yamraj.real.core.design.yamrajSurface
 
-enum class DockTab(val label: String, val icon: ImageVector) {
-    HOME("Home", YamrajIcons.Home),
-    VAULT("Vault", YamrajIcons.Lock),
-    LABS("Labs", YamrajIcons.Labs),
-    STUDIO("Studio", YamrajIcons.Studio)
-}
-
 @Composable
 fun ElasticDock(
-    selectedTab: DockTab,
-    onSelect: (DockTab) -> Unit,
+    selectedTab: DockTabId,
+    onSelect: (DockTabId) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
-    val tabs = DockTab.entries
+    val tabs = DockTabId.entries
     val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
     val dockShape = RoundedCornerShape(config.dockRadiusDp.dp)
     val innerRadius = (config.dockRadiusDp - 5f).coerceAtLeast(10f).dp
@@ -96,8 +92,8 @@ fun ElasticDock(
             )
             .navigationBarsPadding()
             .padding(
-                start = 16.dp,
-                end = 16.dp,
+                start = 20.dp,
+                end = 20.dp,
                 top = 14.dp,
                 bottom = config.layout.dockBottomOffsetDp.dp
             )
@@ -156,8 +152,32 @@ fun ElasticDock(
             Row(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
                 tabs.forEach { tab ->
                     val isSelected = tab == selectedTab
+                    val label = config.brand.labelFor(tab)
+                    val elemOverride = config.brand.fontFor(tab)
+                    val customTint = elemOverride.colorArgb?.let { Color(it) }
+                    val icon = when (tab) {
+                        DockTabId.HOME -> YamrajIcons.Home
+                        DockTabId.LABS -> YamrajIcons.Labs
+                        DockTabId.SETTINGS -> YamrajIcons.Studio
+                    }
+                    val baseLabelStyle = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                    )
+                    val scopedStyle = remember(
+                        context,
+                        config.fontSource,
+                        config.importedFontPath,
+                        config.lineHeightMultiplier,
+                        elemOverride,
+                        isSelected,
+                        baseLabelStyle
+                    ) {
+                        FontManager.resolveElementTextStyle(context, config, baseLabelStyle, elemOverride)
+                    }
+                    val activeTextColor = customTint ?: Color(config.textPrimary)
+                    val inactiveTextColor = customTint?.copy(alpha = 0.70f) ?: Color(config.textSecondary)
                     val tint by animateColorAsState(
-                        targetValue = if (isSelected) Color(config.textPrimary) else Color(config.textSecondary),
+                        targetValue = if (isSelected) activeTextColor else inactiveTextColor,
                         animationSpec = tween(config.motion.effectiveDuration(180)),
                         label = "dock_tint"
                     )
@@ -189,9 +209,9 @@ fun ElasticDock(
                         verticalArrangement = Arrangement.Center
                     ) {
                         Icon(
-                            imageVector = tab.icon,
-                            contentDescription = tab.label,
-                            tint = if (isSelected) accent else tint,
+                            imageVector = icon,
+                            contentDescription = label,
+                            tint = if (isSelected) (customTint ?: accent) else tint,
                             modifier = Modifier
                                 .size(21.dp)
                                 .graphicsLayer {
@@ -201,9 +221,8 @@ fun ElasticDock(
                         )
                         Spacer(Modifier.height(3.dp))
                         Text(
-                            text = tab.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            text = label,
+                            style = scopedStyle,
                             color = tint,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
