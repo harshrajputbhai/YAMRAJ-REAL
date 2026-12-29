@@ -554,17 +554,17 @@ fun SettingsScreen(
                         }
                         Spacer(Modifier.height(8.dp))
                         ElementFontEditorBody(
-                            slotLabel = "Title",
-                            override = titleOv,
-                            hasBundledPrimary = hasBundledPrimary,
-                            hasBundledMono = hasBundledMono,
-                            onUpdate = { nextOv -> ctrl.updateConfig { it.copy(brand = it.brand.copy(titleFont = nextOv)) } },
-                            onImportFont = {
+                                slotLabel = "Title",
+                                override = titleOv,
+                                bundledStatus = bundledStatus,
+                                onUpdate = { nextOv -> ctrl.updateConfig { it.copy(brand = it.brand.copy(titleFont = nextOv)) } },
+                                onImportFont = {
                                 pendingFontSlot = "title"
                                 elementFontPicker.launch(arrayOf("*/*"))
                             },
-                            onPickColor = { activeElementColorSlot = "title" }
-                        )
+                                onPickColor = { activeElementColorSlot = "title" }
+                        
+                            )
                     }
 
                     // 3 Dock Tab Editors (Each strictly isolated to ONLY that single tab!)
