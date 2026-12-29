@@ -856,18 +856,6 @@ fun SettingsScreen(
                         Spacer(Modifier.height(4.dp))
                         Text("Elements with a custom font inside Brand tab stay untouched.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                         Spacer(Modifier.height(10.dp))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            YamrajChip("System Sans", config.fontSource == FontSourceType.SYSTEM_SANS, { ctrl.updateConfig { it.copy(fontSource = FontSourceType.SYSTEM_SANS) } })
-                            YamrajChip("Mono", config.fontSource == FontSourceType.SYSTEM_MONO, { ctrl.updateConfig { it.copy(fontSource = FontSourceType.SYSTEM_MONO) } })
-                            YamrajChip(bundledStatus.primaryLabel, config.fontSource == FontSourceType.BUNDLED_INTER, {
-                                if (bundledStatus.hasBundledPrimary) ctrl.updateConfig { it.copy(fontSource = FontSourceType.BUNDLED_INTER) }
-                                else ctrl.notifyToast("Drop nunito_*.ttf in res/font/ or Import below")
-                            })
-                            YamrajChip(if (bundledStatus.hasBundledMono) "JB Mono" else "JB Mono (Missing)", config.fontSource == FontSourceType.BUNDLED_MONO, {
-                                if (bundledStatus.hasBundledMono) ctrl.updateConfig { it.copy(fontSource = FontSourceType.BUNDLED_MONO) }
-                                else ctrl.notifyToast("Drop jetbrains_mono_regular.ttf in res/font/")
-                            })
-                        }
                         Spacer(Modifier.height(10.dp))
                         YamrajToggleRow("Use System Monospace for Numbers", config.useSystemMonoForNumbers, { m -> ctrl.updateConfig { it.copy(useSystemMonoForNumbers = m) } }, subtitle = "Off = crisp app font with tabular numerals")
                         Spacer(Modifier.height(10.dp))
@@ -905,7 +893,6 @@ fun SettingsScreen(
                         YamrajSlider(config.letterSpacingSp, { v -> ctrl.updateConfig { it.copy(letterSpacingSp = v) } }, valueRange = -0.3f..1.6f, label = "Letter Spacing", valueLabel = String.format(Locale.US, "%.2f sp", config.letterSpacingSp))
                         YamrajSlider(config.lineHeightMultiplier, { v -> ctrl.updateConfig { it.copy(lineHeightMultiplier = v) } }, valueRange = 1.12f..1.70f, label = "Line Height", valueLabel = String.format(Locale.US, "%.2fx", config.lineHeightMultiplier))
                         Spacer(Modifier.height(8.dp))
-                        YamrajSegmentedControl(HeaderWeightOption.entries.map { it.label }, HeaderWeightOption.entries.indexOf(config.headerWeight), { idx -> ctrl.updateConfig { it.copy(headerWeight = HeaderWeightOption.entries[idx]) } })
                     }
                 }
 
@@ -1179,12 +1166,6 @@ private fun ElementFontEditorBody(
         label = "$slotLabel Letter Spacing",
         valueLabel = String.format(Locale.US, "%.2f sp", override.letterSpacingSp)
     )
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        YamrajChip("Auto Wt", override.weight == null, { onUpdate(override.copy(weight = null)) })
-        HeaderWeightOption.entries.forEach { w ->
-            YamrajChip(w.label, override.weight == w, { onUpdate(override.copy(weight = w)) })
-        }
-    }
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         YamrajPrimaryButton(
