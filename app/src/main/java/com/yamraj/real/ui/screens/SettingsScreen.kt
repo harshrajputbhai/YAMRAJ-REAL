@@ -1,4 +1,5 @@
 package com.yamraj.real.ui.screens
+import com.yamraj.real.core.design.ModulePresetIO
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -153,6 +154,97 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+
+    val motionExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val modJson = ModulePresetIO.extractModuleJson(config.toJson(), "motion")
+            ModulePresetIO.writeJson(context, uri, modJson)
+                .onSuccess { ctrl.notifyToast("Motion JSON exported") }
+                .onFailure { ctrl.notifyToast("Export failed: ${it.message}") }
+        }
+    }
+    val motionImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            ModulePresetIO.readJson(context, uri)
+                .onSuccess { incoming ->
+                    val merged = ModulePresetIO.mergeModuleJson(config.toJson(), incoming)
+                    ctrl.updateConfig { ThemeConfig.fromJson(merged) }
+                    ctrl.notifyToast("Motion JSON imported")
+                }
+                .onFailure { ctrl.notifyToast("Import failed: ${it.message}") }
+        }
+    }
+    val sfxExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val modJson = ModulePresetIO.extractModuleJson(config.toJson(), "sfx")
+            ModulePresetIO.writeJson(context, uri, modJson)
+                .onSuccess { ctrl.notifyToast("SFX JSON exported") }
+                .onFailure { ctrl.notifyToast("Export failed: ${it.message}") }
+        }
+    }
+    val sfxImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            ModulePresetIO.readJson(context, uri)
+                .onSuccess { incoming ->
+                    val merged = ModulePresetIO.mergeModuleJson(config.toJson(), incoming)
+                    ctrl.updateConfig { ThemeConfig.fromJson(merged) }
+                    ctrl.notifyToast("SFX JSON imported")
+                }
+                .onFailure { ctrl.notifyToast("Import failed: ${it.message}") }
+        }
+    }
+    val hapticsExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val modJson = ModulePresetIO.extractModuleJson(config.toJson(), "haptics")
+            ModulePresetIO.writeJson(context, uri, modJson)
+                .onSuccess { ctrl.notifyToast("Haptics JSON exported") }
+                .onFailure { ctrl.notifyToast("Export failed: ${it.message}") }
+        }
+    }
+    val hapticsImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            ModulePresetIO.readJson(context, uri)
+                .onSuccess { incoming ->
+                    val merged = ModulePresetIO.mergeModuleJson(config.toJson(), incoming)
+                    ctrl.updateConfig { ThemeConfig.fromJson(merged) }
+                    ctrl.notifyToast("Haptics JSON imported")
+                }
+                .onFailure { ctrl.notifyToast("Import failed: ${it.message}") }
+        }
+    }
+    val ymBundleExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        if (uri != null) {
+            ModulePresetIO.exportFullBundleZip(context, uri, config.toJson().toString(2))
+                .onSuccess { count -> ctrl.notifyToast("Exported .ymtheme bundle ($count assets)") }
+                .onFailure { ctrl.notifyToast("Bundle export failed: ${it.message}") }
+        }
+    }
+    val ymBundleImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            ModulePresetIO.importFullBundleZip(context, uri)
+                .onSuccess { (rawJson, count) ->
+                    ctrl.updateConfig { ThemeConfig.fromJson(JSONObject(rawJson)) }
+                    ctrl.notifyToast("Imported .ymtheme bundle ($count assets)")
+                }
+                .onFailure { ctrl.notifyToast("Bundle import failed: ${it.message}") }
+        }
+    }
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
     val mono = LocalYamrajMonoFamily.current
@@ -784,7 +876,13 @@ YamrajSectionCard(accentHighlight = config.glass.gpuTier == GpuTier.ULTRA) {
                         YamrajSegmentedControl(GpuTier.entries.map { it.label }, GpuTier.entries.indexOf(config.glass.gpuTier), { idx -> ctrl.updateConfig { it.copy(glass = it.glass.copy(gpuTier = GpuTier.entries[idx])).markCustomEdited() } })
                         Spacer(Modifier.height(8.dp))
                         Text("Blur: ${if (LiquidGlassEngine.supportsBackdropBlur) "API 31+ Active" else "Fallback"}  •  AGSL: ${if (LiquidGlassEngine.supportsAgslShaders) "API 33+ Active" else "Fallback"}", style = MaterialTheme.typography.labelSmall, color = Color(config.textMuted))
-                    }
+                    
+                Spacer(Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    YamrajPrimaryButton(text = "Export Haptics JSON", onClick = { hapticsExportLauncher.launch("yamraj_haptics.json") }, outlined = true, modifier = Modifier.weight(1f))
+                    YamrajPrimaryButton(text = "Import Haptics JSON", onClick = { hapticsImportLauncher.launch(arrayOf("application/json", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+                }
+            }
 
                     YamrajSectionCard {
                         Text("Liquid Glass, Dock & Shaders", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
@@ -893,6 +991,11 @@ YamrajSectionCard {
                         YamrajToggleRow("3D Touch Card Tilt", config.motion.enable3DTilt, { t -> ctrl.updateConfig { it.copy(motion = it.motion.copy(enable3DTilt = t)) } }, subtitle = "Inside Motion & Shader Lab")
                         YamrajSlider(config.motion.durationScale, { v -> ctrl.updateConfig { it.copy(motion = it.motion.copy(durationScale = v)) } }, valueRange = 0.2f..2.0f, label = "Duration Scale", valueLabel = String.format(Locale.US, "%.2fx", config.motion.durationScale))
                         YamrajSlider(config.motion.pressScale, { v -> ctrl.updateConfig { it.copy(motion = it.motion.copy(pressScale = v)) } }, valueRange = 0.88f..0.99f, label = "Press Bounce Scale", valueLabel = String.format(Locale.US, "%.2fx", config.motion.pressScale))
+                Spacer(Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    YamrajPrimaryButton(text = "Export Motion JSON", onClick = { motionExportLauncher.launch("yamraj_motion.json") }, outlined = true, modifier = Modifier.weight(1f))
+                    YamrajPrimaryButton(text = "Import Motion JSON", onClick = { motionImportLauncher.launch(arrayOf("application/json", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+                }
                     }
 
                     YamrajSectionCard {
@@ -915,6 +1018,11 @@ YamrajSectionCard {
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             YamrajPrimaryButton(if (config.sound.customClickName.isBlank()) "Import Custom SFX" else "SFX: ${config.sound.customClickName}", { sfxPicker.launch(arrayOf("audio/*", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+                Spacer(Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    YamrajPrimaryButton(text = "Export SFX JSON", onClick = { sfxExportLauncher.launch("yamraj_sfx.json") }, outlined = true, modifier = Modifier.weight(1f))
+                    YamrajPrimaryButton(text = "Import SFX JSON", onClick = { sfxImportLauncher.launch(arrayOf("application/json", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+                }
                             if (config.sound.customClickPath.isNotBlank()) YamrajPrimaryButton("Clear", { ctrl.soundEngine.invalidateCustomCache(); ctrl.updateConfig { it.copy(sound = it.sound.copy(customClickPath = "", customClickName = "")) } }, outlined = true)
                         }
                     }
@@ -978,6 +1086,18 @@ YamrajSectionCard {
                         Spacer(Modifier.height(6.dp))
                         Text("• ThemeStore auto-migrates v4/v5/v6 configs into v7.\n• SQLite DB v4 keeps all Notes, Vault rows, Themes & Assets intact.\n• res/raw/keep.xml preserves bundled static fonts under R8 shrinking.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                     }
+                
+                Spacer(Modifier.height(8.dp))
+                YamrajSectionCard {
+                    Text("All-in-One .ymtheme Bundle (ZIP)", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                    Spacer(Modifier.height(4.dp))
+                    Text("Packs JSON config + custom fonts + SFX in one file.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
+                    Spacer(Modifier.height(8.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        YamrajPrimaryButton(text = "Export .ymtheme", onClick = { ymBundleExportLauncher.launch("yamraj_full_theme.ymtheme.zip") }, outlined = true, modifier = Modifier.weight(1f))
+                        YamrajPrimaryButton(text = "Import .ymtheme", onClick = { ymBundleImportLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+                    }
+                }
                 },
                 backIcon = YamrajIcons.Archive,
                 modifier = Modifier
