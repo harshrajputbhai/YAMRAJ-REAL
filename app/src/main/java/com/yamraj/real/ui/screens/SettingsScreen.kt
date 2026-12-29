@@ -359,29 +359,21 @@ fun SettingsScreen(
             }
         )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 24.dp, bottom = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            SettingsSection.entries.forEach { s ->
-                YamrajChip(s.label, section == s, { section = s }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp))
-            }
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            when (section) {
-                SettingsSection.HUB -> {
-                    YamrajSectionCard(padding = 6.dp) {
+        SettingsPillarHubScreen(
+                primaryColor = MaterialTheme.colorScheme.primary,
+                surfaceColor = Color(0xFF111827).copy(alpha = 0.85f),
+                borderColor = Color.White.copy(alpha = 0.14f),
+                textPrimary = Color(config.textPrimary),
+                textSecondary = Color(config.textSecondary),
+                pillarIcons = mapOf(
+                    SettingsPillar.IDENTITY to YamrajIcons.Edit,
+                    SettingsPillar.APPEARANCE to YamrajIcons.Layers,
+                    SettingsPillar.TYPOGRAPHY to YamrajIcons.Edit,
+                    SettingsPillar.MOTION to YamrajIcons.Archive,
+                    SettingsPillar.SECURITY to YamrajIcons.Shield
+                ),
+                identityContent = {
+YamrajSectionCard(padding = 6.dp) {
                         SettingsNavRow(
                             icon = YamrajIcons.Shield,
                             tint = Color(0xFF38BDF8),
@@ -476,10 +468,8 @@ fun SettingsScreen(
                             onCheckedChange = { lock -> ctrl.updateConfig { it.copy(brand = it.brand.copy(labsLockEnabled = lock)) } }
                         )
                     }
-                }
 
-                SettingsSection.BRAND -> {
-                    // Home Title (Dedicated isolated editor — affects ONLY Home title!)
+// Home Title (Dedicated isolated editor — affects ONLY Home title!)
                     val titleOv = config.brand.titleFont
                     val baseTitlePreview = MaterialTheme.typography.headlineMedium
                     val titlePreviewStyle = remember(context, config, titleOv, baseTitlePreview) {
@@ -630,10 +620,8 @@ fun SettingsScreen(
                             onCheckedChange = { hide -> ctrl.updateConfig { it.copy(brand = it.brand.copy(hideStatusBarEverywhere = hide)) } }
                         )
                     }
-                }
 
-                SettingsSection.PRESETS -> {
-                    YamrajSectionCard {
+YamrajSectionCard {
                         Text("Built-in Style Packs", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                         Spacer(Modifier.height(4.dp))
                         Text("Switching preserves your brand title, 3 dock fonts, SFX & assets.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
@@ -731,10 +719,9 @@ fun SettingsScreen(
                         Spacer(Modifier.height(10.dp))
                         YamrajPrimaryButton("Reset All Defaults", { showResetConfirm = true }, containerColor = Color(config.dangerColor), outlined = true, modifier = Modifier.fillMaxWidth())
                     }
-                }
-
-                SettingsSection.COLORS -> {
-                    YamrajSectionCard {
+                },
+                appearanceContent = {
+YamrajSectionCard {
                         Text("Background Engine", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                         Spacer(Modifier.height(10.dp))
                         YamrajSegmentedControl(BgMode.entries.map { it.label }, BgMode.entries.indexOf(config.bgMode), { idx -> ctrl.updateConfig { it.copy(bgMode = BgMode.entries[idx]).markCustomEdited() } })
@@ -788,10 +775,8 @@ fun SettingsScreen(
                             }
                         }
                     }
-                }
 
-                SettingsSection.GLASS -> {
-                    YamrajSectionCard(accentHighlight = config.glass.gpuTier == GpuTier.ULTRA) {
+YamrajSectionCard(accentHighlight = config.glass.gpuTier == GpuTier.ULTRA) {
                         Row(verticalAlignment = Alignment.CenterVertically) { Icon(YamrajIcons.Layers, null, tint = Color(config.accentColor), modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp)); Text("GPU Rendering Tier", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary)) }
                         Spacer(Modifier.height(4.dp))
                         Text("Zero-recomposition shared clock + cached per-surface RuntimeShader.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
@@ -819,10 +804,8 @@ fun SettingsScreen(
                         YamrajSlider(config.glass.iridescence, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(iridescence = v)).markCustomEdited() } }, valueRange = 0f..1f, label = "Prism Iridescence", valueLabel = "${(config.glass.iridescence * 100).toInt()}%")
                         YamrajSlider(config.glass.grainOpacity, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(grainOpacity = v)).markCustomEdited() } }, valueRange = 0f..0.14f, label = "OLED Film Grain", valueLabel = "${(config.glass.grainOpacity * 100).toInt()}%")
                     }
-                }
 
-                SettingsSection.SHAPE -> {
-                    YamrajSectionCard {
+YamrajSectionCard {
                         Text("Surface Style", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                         Spacer(Modifier.height(10.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -848,10 +831,9 @@ fun SettingsScreen(
                         YamrajSlider(config.glowIntensity, { v -> ctrl.updateConfig { it.copy(glowIntensity = v).markCustomEdited() } }, valueRange = 0f..0.85f, label = "Ambient Glow", valueLabel = "${(config.glowIntensity * 100).toInt()}%")
                         YamrajSlider(config.rimOpacity, { v -> ctrl.updateConfig { it.copy(rimOpacity = v).markCustomEdited() } }, valueRange = 0f..0.55f, label = "Specular Top Rim", valueLabel = "${(config.rimOpacity * 100).toInt()}%")
                     }
-                }
-
-                SettingsSection.FONTS -> {
-                    YamrajSectionCard {
+                },
+                typographyContent = {
+YamrajSectionCard {
                         Text("Global Font Source", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                         Spacer(Modifier.height(4.dp))
                         Text("Elements with a custom font inside Brand tab stay untouched.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
@@ -894,10 +876,9 @@ fun SettingsScreen(
                         YamrajSlider(config.lineHeightMultiplier, { v -> ctrl.updateConfig { it.copy(lineHeightMultiplier = v) } }, valueRange = 1.12f..1.70f, label = "Line Height", valueLabel = String.format(Locale.US, "%.2fx", config.lineHeightMultiplier))
                         Spacer(Modifier.height(8.dp))
                     }
-                }
-
-                SettingsSection.MOTION -> {
-                    YamrajSectionCard {
+                },
+                motionContent = {
+YamrajSectionCard {
                         Text("Motion Physics", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                         Spacer(Modifier.height(10.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -951,10 +932,9 @@ fun SettingsScreen(
                         Spacer(Modifier.height(8.dp))
                         YamrajToggleRow("Slider Detent Ticks", config.motion.hapticOnScrollTicks, { t -> ctrl.updateConfig { it.copy(motion = it.motion.copy(hapticOnScrollTicks = t)) } })
                     }
-                }
-
-                SettingsSection.SECURITY -> {
-                    YamrajSectionCard {
+                },
+                securityContent = {
+YamrajSectionCard {
                         Row(verticalAlignment = Alignment.CenterVertically) { Icon(YamrajIcons.Shield, null, tint = Color(config.successColor), modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("Security & Release Status", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary)) }
                         Spacer(Modifier.height(10.dp))
                         YamrajToggleRow(
@@ -998,10 +978,12 @@ fun SettingsScreen(
                         Spacer(Modifier.height(6.dp))
                         Text("• ThemeStore auto-migrates v4/v5/v6 configs into v7.\n• SQLite DB v4 keeps all Notes, Vault rows, Themes & Assets intact.\n• res/raw/keep.xml preserves bundled static fonts under R8 shrinking.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                     }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-        }
+                },
+                backIcon = YamrajIcons.Archive,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            )
     }
 
     val picker = activePicker
