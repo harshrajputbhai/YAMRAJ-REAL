@@ -157,6 +157,9 @@ fun SettingsScreen(
 
 
     val config = LocalYamrajConfig.current
+    val ctrl = LocalYamrajController.current
+    val mono = LocalYamrajMonoFamily.current
+    val scope = rememberCoroutineScope()
     val motionExportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
@@ -247,9 +250,6 @@ fun SettingsScreen(
                 .onFailure { ctrl.notifyToast("Bundle import failed: ${it.message}") }
         }
     }
-    val ctrl = LocalYamrajController.current
-    val mono = LocalYamrajMonoFamily.current
-    val scope = rememberCoroutineScope()
     val dockClearance = (config.layout.dockBottomOffsetDp + 108f).dp
 
     var section by remember { mutableStateOf(SettingsSection.HUB) }
