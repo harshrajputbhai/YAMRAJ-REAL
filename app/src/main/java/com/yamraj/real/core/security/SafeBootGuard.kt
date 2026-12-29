@@ -16,9 +16,11 @@ data class SafeBootState(
 )
 
 /**
- * Protects against bad custom AGSL shaders, broken theme JSON, or startup exceptions.
- * If 2 consecutive crashes occur before the app stabilizes, Safe Mode launches automatically
- * without wiping Notes, Vault entries, or Saved Themes.
+ * Crash-loop recovery guard (P0-03 Fixed):
+ * - UncaughtExceptionHandler increments crashCount by +1 and clears boot_in_flight so install()
+ *   never double-counts the same crash.
+ * - markCleanExit() clears boot_in_flight on onStop()/onDestroy() so rapid swipe-kills under 3.5s
+ *   never trigger a false Safe Mode.
  */
 object SafeBootGuard {
     private const val PREFS_NAME = "yamraj_safe_boot_v1"
@@ -35,7 +37,8 @@ object SafeBootGuard {
         val appCtx = context.applicationContext
         val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-        // If previous boot crashed before markHealthy() completed, bump counter
+        // Only counts as an unrecorded hard crash (e.g., native crash/SIGSEGV) if the previous launch
+        // never exited cleanly AND never triggered our Java uncaught exception handler.
         if (prefs.getBoolean(KEY_BOOT_IN_FLIGHT, false)) {
             val prev = prefs.getInt(KEY_CRASH_COUNT, 0)
             prefs.edit().putInt(KEY_CRASH_COUNT, prev + 1).commit()
@@ -55,13 +58,27 @@ object SafeBootGuard {
                 val cur = prefs.getInt(KEY_CRASH_COUNT, 0)
                 prefs.edit()
                     .putInt(KEY_CRASH_COUNT, cur + 1)
-                    .putBoolean(KEY_BOOT_IN_FLIGHT, true)
+                    // CRITICAL FIX: clear boot_in_flight so next install() does NOT double-count!
+                    .putBoolean(KEY_BOOT_IN_FLIGHT, false)
                     .putString(KEY_LAST_TRACE, trace)
                     .putString(KEY_LAST_TIME, ts)
                     .commit()
             }
             prevHandler?.uncaughtException(thread, throwable)
         }
+    }
+
+    fun armBootWatch(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_BOOT_IN_FLIGHT, true)
+            .putInt(KEY_CRASH_COUNT, 0)
+            .commit()
+    }
+
+    fun markCleanExit(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_BOOT_IN_FLIGHT, false).commit()
     }
 
     fun readState(context: Context): SafeBootState {

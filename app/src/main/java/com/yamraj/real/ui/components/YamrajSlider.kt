@@ -29,8 +29,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.yamraj.real.core.design.FontManager
@@ -56,8 +58,10 @@ fun YamrajSlider(
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
     val mono = LocalYamrajMonoFamily.current
+    val density = LocalDensity.current
     val accent = accentColor ?: Color(config.accentColor)
-    val trackBg = if (config.isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.11f)
+    val trackBg = if (config.isDark) Color.White.copy(alpha = 0.16f) else Color(0xFF0F172A).copy(alpha = 0.14f)
+    val dotTint = if (config.isDark) Color.White else Color(0xFF0F172A)
 
     val currentOnValueChange by rememberUpdatedState(onValueChange)
     val currentOnFinished by rememberUpdatedState(onValueChangeFinished)
@@ -75,12 +79,15 @@ fun YamrajSlider(
 
     val thumbRadiusDp by animateDpAsState(if (dragging) 11.dp else 9.dp, spring(0.72f, 560f), label = "slider_thumb_r")
     val trackHeightDp by animateDpAsState(if (dragging) 10.dp else 7.dp, spring(0.78f, 520f), label = "slider_track_h")
+    val padPx = with(density) { (9.dp * 0.65f).toPx() }
 
     fun mapOffsetToValue(x: Float): Float {
         val range = currentRange
         val st = currentSteps
         val localSpan = (range.endInclusive - range.start).coerceAtLeast(0.0001f)
-        val rawFrac = (x / widthPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
+        // Aligned strictly with drawn track insets so thumb lands exactly under finger!
+        val usableW = (widthPx - padPx * 2f).coerceAtLeast(1f)
+        val rawFrac = ((x - padPx) / usableW).coerceIn(0f, 1f)
         val snapped = if (st > 0) (rawFrac * st).roundToInt() / st.toFloat() else rawFrac
         val bucket = if (st > 0) (snapped * st).roundToInt() else (snapped * 24f).roundToInt()
         if (bucket != lastBucket) {
@@ -137,7 +144,7 @@ fun YamrajSlider(
             val th = trackHeightDp.toPx()
             val tr = thumbRadiusDp.toPx()
             val cy = size.height / 2f
-            val pad = tr * 0.65f
+            val pad = padPx
             val usableW = (size.width - pad * 2f).coerceAtLeast(1f)
             val cx = pad + fraction * usableW
 
@@ -149,11 +156,18 @@ fun YamrajSlider(
             if (steps in 2..12) {
                 for (s in 0..steps) {
                     val sx = pad + (s / steps.toFloat()) * usableW
-                    drawCircle(if (sx <= cx) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.24f), 2.dp.toPx(), Offset(sx, cy))
+                    drawCircle(
+                        color = if (sx <= cx) Color.White.copy(alpha = 0.72f) else dotTint.copy(alpha = 0.30f),
+                        radius = 2.dp.toPx(),
+                        center = Offset(sx, cy)
+                    )
                 }
             }
             if (dragging) drawCircle(accent.copy(alpha = 0.26f), tr + 6.dp.toPx(), Offset(cx, cy))
             drawCircle(Color.White, tr, Offset(cx, cy))
+            if (!config.isDark) {
+                drawCircle(Color(0xFF0F172A).copy(alpha = 0.28f), tr, Offset(cx, cy), style = Stroke(1.dp.toPx()))
+            }
             drawCircle(accent, tr * 0.42f, Offset(cx, cy))
         }
     }

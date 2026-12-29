@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,6 +53,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.yamraj.real.core.db.NoteRecord
 import com.yamraj.real.core.db.YamrajDb
+import com.yamraj.real.core.design.ColorMath
 import com.yamraj.real.core.design.HapticKind
 import com.yamraj.real.core.design.ImportResult
 import com.yamraj.real.core.design.LocalYamrajConfig
@@ -65,6 +67,7 @@ import com.yamraj.real.ui.components.YamrajPrimaryButton
 import com.yamraj.real.ui.components.YamrajSectionCard
 import com.yamraj.real.ui.components.YamrajTopBar
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -80,6 +83,8 @@ fun NotesScreen(db: YamrajDb, onBack: () -> Unit, onCountChanged: (Int) -> Unit)
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
     val scope = rememberCoroutineScope()
+    val dockClearance = (config.layout.dockBottomOffsetDp + 108f).dp
+    val fabFg = Color(ColorMath.bestOnColor(config.accentColor))
 
     var notes by remember { mutableStateOf<List<NoteRecord>>(emptyList()) }
     var searchQuery by remember { mutableStateOf("") }
@@ -100,21 +105,32 @@ fun NotesScreen(db: YamrajDb, onBack: () -> Unit, onCountChanged: (Int) -> Unit)
         }
     }
 
-    suspend fun reload() {
-        notes = withContext(Dispatchers.IO) { db.getAllNotes(searchQuery, pinnedOnly) }
+    suspend fun reload(q: String = searchQuery) {
+        notes = withContext(Dispatchers.IO) { db.getAllNotes(q, pinnedOnly) }
         onCountChanged(withContext(Dispatchers.IO) { db.countNotes() })
     }
 
-    LaunchedEffect(searchQuery, pinnedOnly) { reload() }
+    // Debounced SQLite search (180ms) prevents hammering DB on every keystroke!
+    LaunchedEffect(searchQuery, pinnedOnly) {
+        if (searchQuery.isNotEmpty()) delay(180L)
+        reload(searchQuery)
+    }
+
     val dateFmt = remember { SimpleDateFormat("dd MMM • HH:mm", Locale.US) }
 
-    Column(modifier = Modifier.fillMaxSize().imePadding().padding(bottom = 122.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding()
+            .navigationBarsPadding()
+            .padding(bottom = dockClearance)
+    ) {
         YamrajTopBar("Notes", "${notes.size} offline SQLite note${if (notes.size == 1) "" else "s"}", onBack, trailing = {
             Box(
                 modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(config.accentColor), CircleShape)
                     .clickable { ctrl.haptic(HapticKind.CLICK); ctrl.sound(SoundEvent.CLICK); editingNote = null; showEditor = true },
                 contentAlignment = Alignment.Center
-            ) { Icon(YamrajIcons.Plus, "New Note", tint = Color.White, modifier = Modifier.size(20.dp)) }
+            ) { Icon(YamrajIcons.Plus, "New Note", tint = fabFg, modifier = Modifier.size(20.dp)) }
         })
 
         OutlinedTextField(
@@ -210,6 +226,7 @@ fun NotesScreen(db: YamrajDb, onBack: () -> Unit, onCountChanged: (Int) -> Unit)
 @Composable
 private fun NoteEditorDialog(initial: NoteRecord?, onDismiss: () -> Unit, onSave: (Long?, String, String, String, Int, Boolean) -> Unit) {
     val config = LocalYamrajConfig.current
+    val chromeContrast = if (config.isDark) Color.White else Color(0xFF0F172A)
     var title by remember { mutableStateOf(initial?.title ?: "") }
     var body by remember { mutableStateOf(initial?.body ?: "") }
     var tag by remember { mutableStateOf(initial?.tag ?: "General") }
@@ -217,8 +234,19 @@ private fun NoteEditorDialog(initial: NoteRecord?, onDismiss: () -> Unit, onSave
     var pinned by remember { mutableStateOf(initial?.isPinned ?: false) }
     val words = body.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp).imePadding().yamrajSurface(config, shape = RoundedCornerShape(24.dp), elevated = true, alphaFloor = 0.96f).padding(18.dp).verticalScroll(rememberScrollState())) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .padding(horizontal = 16.dp, vertical = 24.dp)
+                .yamrajSurface(config, shape = RoundedCornerShape(24.dp), elevated = true, alphaFloor = 0.96f)
+                .verticalScroll(rememberScrollState())
+                .padding(18.dp)
+        ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     Text(if (initial == null) "New Note" else "Edit Note", style = MaterialTheme.typography.titleLarge, color = Color(config.textPrimary))
@@ -236,7 +264,7 @@ private fun NoteEditorDialog(initial: NoteRecord?, onDismiss: () -> Unit, onSave
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 NOTE_COLORS.forEach { col ->
                     val sel = col == colorArgb
-                    Box(modifier = Modifier.size(30.dp).clip(CircleShape).background(Color(col), CircleShape).border(BorderStroke(if (sel) 2.5.dp else 1.dp, if (sel) Color.White else Color.Transparent), CircleShape).clickable { colorArgb = col })
+                    Box(modifier = Modifier.size(30.dp).clip(CircleShape).background(Color(col), CircleShape).border(BorderStroke(if (sel) 2.5.dp else 1.dp, if (sel) chromeContrast else Color.Transparent), CircleShape).clickable { colorArgb = col })
                 }
             }
             Spacer(Modifier.height(18.dp))

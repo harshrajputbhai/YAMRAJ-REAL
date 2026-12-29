@@ -45,37 +45,58 @@ class SoundEngine(context: Context) {
     private val loadedIds = ConcurrentHashMap<String, Int>()
     private val readyIds = ConcurrentHashMap<Int, Boolean>()
     private val initialized = AtomicBoolean(false)
-    private var lastSliderSoundMs = 0L
+    private val released = AtomicBoolean(false)
+    @Volatile private var lastSliderSoundMs = 0L
     @Volatile private var customLoadedPath = ""
     @Volatile private var customSoundId = 0
 
     init {
         soundPool.setOnLoadCompleteListener { _, sampleId, status ->
-            if (status == 0) readyIds[sampleId] = true
+            if (!released.get() && status == 0) readyIds[sampleId] = true
         }
     }
 
-    fun ensureGeneratedOnBackground() {
-        if (!initialized.compareAndSet(false, true)) return
-        runCatching {
-            val map = buildBuiltInRecipes()
-            for ((key, fileName) in map) {
-                val out = File(sfxDir, fileName)
-                if (!out.exists() || out.length() < 128L) {
-                    val pcm = synthesizePcm(key)
-                    writeWavFile(out, pcm, SAMPLE_RATE)
+    fun ensureGeneratedOnBackground(initialCustomSfxPath: String = "") {
+        if (released.get()) return
+        if (initialized.compareAndSet(false, true)) {
+            runCatching {
+                val map = buildBuiltInRecipes()
+                for ((key, fileName) in map) {
+                    if (released.get()) return
+                    val out = File(sfxDir, fileName)
+                    if (!out.exists() || out.length() < 128L) {
+                        val pcm = synthesizePcm(key)
+                        writeWavFile(out, pcm, SAMPLE_RATE)
+                    }
+                    if (released.get()) return
+                    val id = soundPool.load(out.absolutePath, 1)
+                    if (id != 0) loadedIds[key] = id
                 }
-                val id = soundPool.load(out.absolutePath, 1)
-                if (id != 0) loadedIds[key] = id
             }
+        }
+        // Preload user custom SFX so the very first click plays it cleanly!
+        if (!released.get() && initialCustomSfxPath.isNotBlank()) {
+            ensureCustomLoaded(initialCustomSfxPath)
+        }
+    }
+
+    fun invalidateCustomCache() {
+        if (released.get()) return
+        val oldId = customSoundId
+        customLoadedPath = ""
+        customSoundId = 0
+        if (oldId != 0) {
+            readyIds.remove(oldId)
+            runCatching { soundPool.unload(oldId) }
         }
     }
 
     fun play(event: SoundEvent, config: SoundConfig) {
-        if (!config.enabled || config.masterVolume <= 0.01f) return
+        if (released.get() || !config.enabled || config.masterVolume <= 0.01f) return
         if (config.respectRingerMode && audioManager?.ringerMode != AudioManager.RINGER_MODE_NORMAL) {
             return
         }
+        // Decouple SUCCESS and WARNING from playOnButtons so muting taps never hides warnings!
         when (event) {
             SoundEvent.DOCK -> if (!config.playOnDock) return
             SoundEvent.SLIDER -> {
@@ -85,23 +106,22 @@ class SoundEngine(context: Context) {
                 lastSliderSoundMs = now
             }
             SoundEvent.VAULT_LOCK, SoundEvent.VAULT_UNLOCK -> if (!config.playOnVault) return
-            SoundEvent.CLICK, SoundEvent.TICK, SoundEvent.SUCCESS, SoundEvent.WARNING -> {
-                if (!config.playOnButtons) return
-            }
+            SoundEvent.CLICK, SoundEvent.TICK -> if (!config.playOnButtons) return
+            SoundEvent.SUCCESS, SoundEvent.WARNING -> Unit
         }
 
         if ((event == SoundEvent.CLICK || event == SoundEvent.DOCK) && config.customClickPath.isNotBlank()) {
             val cid = ensureCustomLoaded(config.customClickPath)
-            if (cid != 0 && readyIds[cid] == true) {
+            if (!released.get() && cid != 0 && readyIds[cid] == true) {
                 val v = config.masterVolume.coerceIn(0f, 1f)
-                soundPool.play(cid, v, v, 1, 0, 1.0f)
+                runCatching { soundPool.play(cid, v, v, 1, 0, 1.0f) }
                 return
             }
         }
 
         val key = resolveRecipeKey(event, config.clickStyle)
         val id = loadedIds[key] ?: return
-        if (readyIds[id] != true) return
+        if (released.get() || readyIds[id] != true) return
 
         val gain = when (event) {
             SoundEvent.SLIDER -> config.masterVolume * 0.38f
@@ -114,10 +134,14 @@ class SoundEngine(context: Context) {
             SoundEvent.SLIDER -> 1.18f
             else -> 1.0f
         }
-        runCatching { soundPool.play(id, gain, gain, 1, 0, rate) }
+        if (!released.get()) {
+            runCatching { soundPool.play(id, gain, gain, 1, 0, rate) }
+        }
     }
 
+    @Synchronized
     private fun ensureCustomLoaded(path: String): Int {
+        if (released.get()) return 0
         if (path == customLoadedPath && customSoundId != 0) return customSoundId
         val f = File(path)
         if (!f.exists() || f.length() < 64L || f.length() > MAX_SFX_BYTES) return 0
@@ -125,6 +149,7 @@ class SoundEngine(context: Context) {
             runCatching { soundPool.unload(customSoundId) }
             readyIds.remove(customSoundId)
         }
+        if (released.get()) return 0
         val nextId = runCatching { soundPool.load(f.absolutePath, 1) }.getOrDefault(0)
         customLoadedPath = path
         customSoundId = nextId
@@ -146,27 +171,30 @@ class SoundEngine(context: Context) {
                 .take(32)
                 .ifBlank { "click_sfx" }
             val dir = File(appContext.filesDir, "yamraj_custom_sfx").apply { mkdirs() }
-            dir.listFiles()?.forEach { it.delete() }
-            val out = File(dir, "$safeName$ext")
+            val tempOut = File(dir, ".stage_$safeName$ext")
             var total = 0L
             val ins = appContext.contentResolver.openInputStream(uri)
                 ?: return ImportResult.Error("Cannot open selected audio file")
             ins.use { stream ->
-                FileOutputStream(out).use { fos ->
+                FileOutputStream(tempOut).use { fos ->
                     val buf = ByteArray(4096)
                     while (true) {
                         val n = stream.read(buf)
                         if (n <= 0) break
                         total += n
                         if (total > MAX_SFX_BYTES) {
-                            out.delete()
+                            tempOut.delete()
                             return ImportResult.Error("SFX clip must be under 1 MB")
                         }
                         fos.write(buf, 0, n)
                     }
                 }
             }
-            customLoadedPath = ""
+            dir.listFiles()?.filter { it != tempOut }?.forEach { it.delete() }
+            val out = File(dir, "$safeName$ext")
+            tempOut.copyTo(out, overwrite = true)
+            tempOut.delete()
+            invalidateCustomCache()
             ensureCustomLoaded(out.absolutePath)
             ImportResult.Ok(out.absolutePath to safeName.replace('_', ' '))
         }.getOrElse {
@@ -175,9 +203,11 @@ class SoundEngine(context: Context) {
     }
 
     fun release() {
-        runCatching { soundPool.release() }
-        loadedIds.clear()
-        readyIds.clear()
+        if (released.compareAndSet(false, true)) {
+            runCatching { soundPool.release() }
+            loadedIds.clear()
+            readyIds.clear()
+        }
     }
 
     private fun resolveRecipeKey(event: SoundEvent, style: ClickSoundStyle): String {

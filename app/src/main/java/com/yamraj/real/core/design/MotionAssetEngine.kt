@@ -58,30 +58,39 @@ object MotionAssetEngine {
                 }
             }
 
-            val summary = when (format) {
-                "JSON" -> inspectJsonAsset(outFile)
-                "RIV" -> "Rive binary stored (optional Phase 7+ native player)"
-                else -> {
-                    val res = LiquidGlassEngine.validateAndCompileCustomAgsl(outFile.readText(Charsets.UTF_8))
-                    when (res) {
-                        is AgslCompileResult.Ok -> "AGSL ready • ${res.summary}"
-                        is AgslCompileResult.Error -> "AGSL saved • ${res.message}"
-                    }
-                }
-            }
-
-            ImportResult.Ok(
-                ImportedMotionMeta(
-                    name = safeBase.replace('_', ' '),
-                    format = format,
-                    filePath = outFile.absolutePath,
-                    fileSizeBytes = outFile.length(),
-                    summary = summary
-                )
-            )
+            ImportResult.Ok(inspectLocalAsset(outFile, safeBase.replace('_', ' '), format))
         }.getOrElse {
             ImportResult.Error("Asset import failed: ${it.localizedMessage ?: "error"}")
         }
+    }
+
+    fun inspectLocalAsset(file: File, displayName: String? = null, formatOverride: String? = null): ImportedMotionMeta {
+        val ext = file.extension.uppercase()
+        val format = formatOverride ?: when (ext) {
+            "RIV" -> "RIV"
+            "AGSL" -> "AGSL"
+            else -> "JSON"
+        }
+        val summary = when (format) {
+            "JSON" -> inspectJsonAsset(file)
+            "RIV" -> "Rive binary stored (optional v1.1+ native player)"
+            else -> {
+                val res = runCatching {
+                    LiquidGlassEngine.validateAndCompileCustomAgsl(file.readText(Charsets.UTF_8))
+                }.getOrElse { AgslCompileResult.Error("Read failed") }
+                when (res) {
+                    is AgslCompileResult.Ok -> "AGSL ready • ${res.summary}"
+                    is AgslCompileResult.Error -> "AGSL saved • ${res.message}"
+                }
+            }
+        }
+        return ImportedMotionMeta(
+            name = (displayName ?: file.nameWithoutExtension.replace('_', ' ')).take(40),
+            format = format,
+            filePath = file.absolutePath,
+            fileSizeBytes = file.length(),
+            summary = summary
+        )
     }
 
     private fun inspectJsonAsset(file: File): String {

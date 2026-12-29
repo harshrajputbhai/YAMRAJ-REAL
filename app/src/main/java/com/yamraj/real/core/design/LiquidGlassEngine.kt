@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import java.util.Random
 
 sealed class AgslCompileResult {
-    data class Ok(val summary: String) : AgslCompileResult()
+    data class Ok(val summary: String, val uniforms: Set<String> = emptySet()) : AgslCompileResult()
     data class Error(val message: String) : AgslCompileResult()
 }
 
@@ -25,6 +25,15 @@ data class AgslTemplate(
     val name: String,
     val code: String
 )
+
+/**
+ * Reusable per-surface AGSL rim shader holder (P0-01 Fix).
+ * Compiled ONCE per surface via remember() and updated in-place inside DrawScope.
+ */
+interface RimShaderHolder {
+    val brush: ShaderBrush
+    fun update(w: Float, h: Float, timeSec: Float, strength: Float, tint: Color)
+}
 
 object LiquidGlassEngine {
     const val AURORA_AGSL = """
@@ -149,8 +158,18 @@ half4 main(float2 fragCoord) {
         )
     )
 
+    private val blockCommentRegex = Regex("""/\*[\s\S]*?\*/""")
+    private val lineCommentRegex = Regex("""//[^\n]*""")
+    private val uniformDeclRegex = Regex("""\buniform\s+\w+\s+(\w+)\s*;""")
+
     val supportsBackdropBlur: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val supportsAgslShaders: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
+    fun stripCommentsAndParseUniforms(source: String): Set<String> {
+        val noBlock = blockCommentRegex.replace(source, " ")
+        val noLine = lineCommentRegex.replace(noBlock, " ")
+        return uniformDeclRegex.findAll(noLine).map { it.groupValues[1] }.toSet()
+    }
 
     fun createBackdropBlurEffect(radiusPx: Float): RenderEffect? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
@@ -158,14 +177,20 @@ half4 main(float2 fragCoord) {
         return runCatching { BlurApi31.create(safe) }.getOrNull()
     }
 
+    fun createRimShaderHolder(): RimShaderHolder? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+        return runCatching { AgslApi33.createRimHolder() }.getOrNull()
+    }
+
     fun validateAndCompileCustomAgsl(source: String): AgslCompileResult {
         val trimmed = source.trim()
         if (trimmed.isEmpty()) return AgslCompileResult.Error("Shader code is empty")
         if (trimmed.length > 16_000) return AgslCompileResult.Error("Shader exceeds 16 KB limit")
-        if ("#version" in trimmed || "gl_FragCoord" in trimmed || "sampler2D" in trimmed) {
+        val cleaned = lineCommentRegex.replace(blockCommentRegex.replace(trimmed, " "), " ")
+        if ("#version" in cleaned || "gl_FragCoord" in cleaned || "sampler2D" in cleaned) {
             return AgslCompileResult.Error("Use AGSL syntax (no #version, gl_FragCoord or sampler2D)")
         }
-        if (!Regex("half4\\s+main\\s*\\(\\s*float2").containsMatchIn(trimmed)) {
+        if (!Regex("""half4\s+main\s*\(\s*float2""").containsMatchIn(cleaned)) {
             return AgslCompileResult.Error("Entry point must be: half4 main(float2 fragCoord)")
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
@@ -187,7 +212,7 @@ half4 main(float2 fragCoord) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
         if (source.isBlank() || intensity <= 0.01f) return null
         return runCatching {
-            AgslApi33.createCustomBrush(source, widthPx, heightPx, timeSec, intensity, iridescence, tintA, tintB)
+            AgslApi33.updateAndGetCustomBrush(source, widthPx, heightPx, timeSec, intensity, iridescence, tintA, tintB)
         }.getOrNull()
     }
 
@@ -203,21 +228,7 @@ half4 main(float2 fragCoord) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
         if (intensity <= 0.01f) return null
         return runCatching {
-            AgslApi33.createAuroraBrush(widthPx, heightPx, timeSec, intensity, iridescence, tintA, tintB)
-        }.getOrNull()
-    }
-
-    fun buildRimBrush(
-        widthPx: Float,
-        heightPx: Float,
-        timeSec: Float,
-        strength: Float,
-        tint: Color
-    ): ShaderBrush? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
-        if (strength <= 0.01f) return null
-        return runCatching {
-            AgslApi33.createIsolatedRimBrush(widthPx, heightPx, timeSec, strength, tint)
+            AgslApi33.updateAndGetAuroraBrush(widthPx, heightPx, timeSec, intensity, iridescence, tintA, tintB)
         }.getOrNull()
     }
 
@@ -262,21 +273,42 @@ half4 main(float2 fragCoord) {
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private object AgslApi33 {
         private var auroraShader: RuntimeShader? = null
+        private var auroraBrush: ShaderBrush? = null
+
         private var lastCustomSrc: String = ""
         private var customShader: RuntimeShader? = null
+        private var customBrush: ShaderBrush? = null
+        private var customUniforms: Set<String> = emptySet()
+
+        fun createRimHolder(): RimShaderHolder {
+            val sh = RuntimeShader(GLASS_RIM_AGSL)
+            val br = ShaderBrush(sh)
+            return object : RimShaderHolder {
+                override val brush: ShaderBrush = br
+                override fun update(w: Float, h: Float, timeSec: Float, strength: Float, tint: Color) {
+                    sh.setFloatUniform("uRes", w.coerceAtLeast(1f), h.coerceAtLeast(1f))
+                    sh.setFloatUniform("uTime", timeSec)
+                    sh.setFloatUniform("uStrength", strength.coerceIn(0f, 0.8f))
+                    sh.setFloatUniform("uTint", tint.red, tint.green, tint.blue, 1f)
+                }
+            }
+        }
 
         fun compileCustom(source: String): AgslCompileResult {
             return try {
+                val uniforms = stripCommentsAndParseUniforms(source)
                 val sh = RuntimeShader(source)
                 lastCustomSrc = source
                 customShader = sh
-                AgslCompileResult.Ok("Compiled cleanly on API ${Build.VERSION.SDK_INT}")
+                customBrush = ShaderBrush(sh)
+                customUniforms = uniforms
+                AgslCompileResult.Ok("Compiled cleanly on API ${Build.VERSION.SDK_INT}", uniforms)
             } catch (e: Exception) {
                 AgslCompileResult.Error(e.message?.take(220) ?: "AGSL compile error")
             }
         }
 
-        fun createCustomBrush(
+        fun updateAndGetCustomBrush(
             source: String,
             w: Float,
             h: Float,
@@ -285,26 +317,22 @@ half4 main(float2 fragCoord) {
             iridescence: Float,
             a: Color,
             b: Color
-        ): ShaderBrush {
-            val sh = if (customShader != null && lastCustomSrc == source) {
-                customShader!!
-            } else {
-                RuntimeShader(source).also {
-                    customShader = it
-                    lastCustomSrc = source
-                }
+        ): ShaderBrush? {
+            if (customShader == null || lastCustomSrc != source) {
+                if (compileCustom(source) is AgslCompileResult.Error) return null
             }
-            // Bind standard uniforms safely only if declared in the user's shader
-            if ("uRes" in source) runCatching { sh.setFloatUniform("uRes", w.coerceAtLeast(1f), h.coerceAtLeast(1f)) }
-            if ("uTime" in source) runCatching { sh.setFloatUniform("uTime", t) }
-            if ("uIntensity" in source) runCatching { sh.setFloatUniform("uIntensity", intensity.coerceIn(0f, 0.9f)) }
-            if ("uIridescence" in source) runCatching { sh.setFloatUniform("uIridescence", iridescence.coerceIn(0f, 1f)) }
-            if ("uTintA" in source) runCatching { sh.setFloatUniform("uTintA", a.red, a.green, a.blue, 1f) }
-            if ("uTintB" in source) runCatching { sh.setFloatUniform("uTintB", b.red, b.green, b.blue, 1f) }
-            return ShaderBrush(sh)
+            val sh = customShader ?: return null
+            val u = customUniforms
+            if ("uRes" in u) sh.setFloatUniform("uRes", w.coerceAtLeast(1f), h.coerceAtLeast(1f))
+            if ("uTime" in u) sh.setFloatUniform("uTime", t)
+            if ("uIntensity" in u) sh.setFloatUniform("uIntensity", intensity.coerceIn(0f, 0.9f))
+            if ("uIridescence" in u) sh.setFloatUniform("uIridescence", iridescence.coerceIn(0f, 1f))
+            if ("uTintA" in u) sh.setFloatUniform("uTintA", a.red, a.green, a.blue, 1f)
+            if ("uTintB" in u) sh.setFloatUniform("uTintB", b.red, b.green, b.blue, 1f)
+            return customBrush
         }
 
-        fun createAuroraBrush(
+        fun updateAndGetAuroraBrush(
             w: Float,
             h: Float,
             t: Float,
@@ -313,29 +341,17 @@ half4 main(float2 fragCoord) {
             a: Color,
             b: Color
         ): ShaderBrush {
-            val sh = auroraShader ?: RuntimeShader(AURORA_AGSL).also { auroraShader = it }
+            val sh = auroraShader ?: RuntimeShader(AURORA_AGSL).also {
+                auroraShader = it
+                auroraBrush = ShaderBrush(it)
+            }
             sh.setFloatUniform("uRes", w.coerceAtLeast(1f), h.coerceAtLeast(1f))
             sh.setFloatUniform("uTime", t)
             sh.setFloatUniform("uIntensity", intensity.coerceIn(0f, 0.9f))
             sh.setFloatUniform("uIridescence", iridescence.coerceIn(0f, 1f))
             sh.setFloatUniform("uTintA", a.red, a.green, a.blue, 1f)
             sh.setFloatUniform("uTintB", b.red, b.green, b.blue, 1f)
-            return ShaderBrush(sh)
-        }
-
-        fun createIsolatedRimBrush(
-            w: Float,
-            h: Float,
-            t: Float,
-            strength: Float,
-            tint: Color
-        ): ShaderBrush {
-            val sh = RuntimeShader(GLASS_RIM_AGSL)
-            sh.setFloatUniform("uRes", w.coerceAtLeast(1f), h.coerceAtLeast(1f))
-            sh.setFloatUniform("uTime", t)
-            sh.setFloatUniform("uStrength", strength.coerceIn(0f, 0.8f))
-            sh.setFloatUniform("uTint", tint.red, tint.green, tint.blue, 1f)
-            return ShaderBrush(sh)
+            return auroraBrush!!
         }
     }
 }

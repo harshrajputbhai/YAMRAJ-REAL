@@ -11,7 +11,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -51,6 +53,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -85,6 +88,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
+import kotlin.math.abs
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -98,6 +102,8 @@ fun LabsScreen(
     val mono = LocalYamrajMonoFamily.current
     val scope = rememberCoroutineScope()
     val accent = Color(config.accentColor)
+    val chromeContrast = if (config.isDark) Color.White else Color(0xFF0F172A)
+    val dockClearance = (config.layout.dockBottomOffsetDp + 108f).dp
     val motor = remember { ctrl.hapticsEngine.describeMotor() }
 
     var springOnRight by remember { mutableStateOf(false) }
@@ -127,11 +133,14 @@ fun LabsScreen(
             val res = withContext(Dispatchers.IO) { MotionAssetEngine.importMotionAsset(context, uri) }
             when (res) {
                 is ImportResult.Ok -> {
+                    val fileName = File(res.value.filePath).name
                     val insertedId = withContext(Dispatchers.IO) {
-                        db.insertMotionAsset(res.value.name, res.value.format, res.value.filePath, res.value.summary, res.value.fileSizeBytes)
+                        db.upsertMotionAssetByPath(res.value.name, res.value.format, res.value.filePath, res.value.summary, res.value.fileSizeBytes)
                     }
                     if (res.value.format == "JSON") {
-                        ctrl.updateConfig { it.copy(anim = it.anim.copy(heroPreset = HeroAnimPreset.LOTTIE_ASSET, activeAssetId = insertedId)) }
+                        ctrl.updateConfig {
+                            it.copy(anim = it.anim.copy(heroPreset = HeroAnimPreset.LOTTIE_ASSET, activeAssetId = insertedId, activeAssetFileName = fileName))
+                        }
                     } else if (res.value.format == "AGSL") {
                         runCatching { shaderDraft = File(res.value.filePath).readText(Charsets.UTF_8) }
                     }
@@ -149,11 +158,16 @@ fun LabsScreen(
     val animRotY by animateFloatAsState(if (config.motion.enable3DTilt) rotY else 0f, spring(0.7f, 360f), label = "tilt_y")
     val density = LocalDensity.current
 
-    Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 136.dp)) {
-        YamrajTopBar("Labs", "Native Lottie, AGSL Sandbox, SFX & Springs")
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .padding(bottom = dockClearance)
+    ) {
+        YamrajTopBar("Labs", "Native Lottie v5+, AGSL Sandbox & Springs")
 
         Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Live Motion Stage (Procedural + Native Lottie JSON!)
             YamrajSectionCard {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Live Motion Stage", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
@@ -181,11 +195,10 @@ fun LabsScreen(
                 YamrajSlider(config.anim.speed, { s -> ctrl.updateConfig { it.copy(anim = it.anim.copy(speed = s)) } }, valueRange = 0.25f..2.5f, label = "Playback Speed", valueLabel = String.format(Locale.US, "%.2fx", config.anim.speed))
             }
 
-            // Native Lottie / Rive / AGSL Import Registry
             YamrajSectionCard {
                 Text("Lottie (.json) / .riv / .agsl Assets", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                 Spacer(Modifier.height(4.dp))
-                Text("Built-in zero-dep Lottie shape-layer player renders rect, ellipse, star, bezier path, fill, stroke & eased keyframes directly. AE-only effects fall back safely.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
+                Text("Supports Lottie v4 & v5+ keyframes, split dimensions, morph paths, layer parenting & trim paths.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                 Spacer(Modifier.height(10.dp))
                 YamrajPrimaryButton("Import .json / .riv / .agsl", { assetImporter.launch(arrayOf("*/*")) }, icon = YamrajIcons.Plus, outlined = true, modifier = Modifier.fillMaxWidth())
                 if (assets.isNotEmpty()) {
@@ -201,13 +214,14 @@ fun LabsScreen(
                                 .border(BorderStroke(1.dp, if (isPlaying) accent else Color(config.borderColor)), RoundedCornerShape(12.dp))
                                 .clickable {
                                     if (rec.format == "JSON") {
-                                        ctrl.updateConfig { it.copy(anim = it.anim.copy(heroPreset = HeroAnimPreset.LOTTIE_ASSET, activeAssetId = rec.id)) }
+                                        val fn = File(rec.filePath).name
+                                        ctrl.updateConfig { it.copy(anim = it.anim.copy(heroPreset = HeroAnimPreset.LOTTIE_ASSET, activeAssetId = rec.id, activeAssetFileName = fn)) }
                                         ctrl.notifyToast("Loaded ${rec.name} in stage")
                                     } else if (rec.format == "AGSL") {
                                         runCatching { shaderDraft = File(rec.filePath).readText(Charsets.UTF_8) }
                                         ctrl.notifyToast("Loaded ${rec.name} into AGSL Sandbox")
                                     } else {
-                                        ctrl.notifyToast("Rive stored (native player planned for v1.1)")
+                                        ctrl.notifyToast("Rive stored (optional native player for v1.2+)")
                                     }
                                 }
                                 .padding(horizontal = 12.dp, vertical = 9.dp),
@@ -224,7 +238,7 @@ fun LabsScreen(
                                         db.deleteMotionAsset(rec.id)
                                     }
                                     if (rec.id == config.anim.activeAssetId) {
-                                        ctrl.updateConfig { it.copy(anim = it.anim.copy(heroPreset = HeroAnimPreset.LIQUID_ORB, activeAssetId = -1L)) }
+                                        ctrl.updateConfig { it.copy(anim = it.anim.copy(heroPreset = HeroAnimPreset.LIQUID_ORB, activeAssetId = -1L, activeAssetFileName = "")) }
                                     }
                                     reloadAssets()
                                 }
@@ -234,7 +248,6 @@ fun LabsScreen(
                 }
             }
 
-            // Live Custom AGSL Shader Sandbox (API 33+)
             YamrajSectionCard(accentHighlight = config.glass.customAgslEnabled) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(YamrajIcons.Code, null, tint = accent, modifier = Modifier.size(19.dp))
@@ -242,7 +255,7 @@ fun LabsScreen(
                     Text("Custom AGSL Shader Sandbox", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                 }
                 Spacer(Modifier.height(4.dp))
-                Text("Edit & compile live SkSL shaders on Android 13+. Uniforms: uRes, uTime, uIntensity, uTintA, uTintB. Bad code never crashes the app.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
+                Text("Edit & compile live SkSL shaders on Android 13+. Uniforms parsed once on compile.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                 Spacer(Modifier.height(8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LiquidGlassEngine.builtInTemplates.forEach { tpl ->
@@ -276,7 +289,7 @@ fun LabsScreen(
                         when (val res = LiquidGlassEngine.validateAndCompileCustomAgsl(shaderDraft)) {
                             is AgslCompileResult.Ok -> {
                                 shaderIsError = false
-                                shaderStatus = res.summary + " • Applied on Ultra tier"
+                                shaderStatus = "${res.summary} • ${res.uniforms.size} uniforms"
                                 ctrl.updateConfig {
                                     it.copy(glass = it.glass.copy(gpuTier = GpuTier.ULTRA, customAgslEnabled = true, customAgslCode = shaderDraft))
                                 }
@@ -297,7 +310,6 @@ fun LabsScreen(
                 }
             }
 
-            // Micro-Click SoundPool Deck
             YamrajSectionCard {
                 Text("SoundPool Micro-Click Deck", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                 Spacer(Modifier.height(4.dp))
@@ -320,7 +332,6 @@ fun LabsScreen(
                 }
             }
 
-            // Spring Motion Playground
             YamrajSectionCard {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Spring Playground", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
@@ -348,24 +359,44 @@ fun LabsScreen(
                 }
             }
 
-            // 3D Tilt Liquid Glass Card
+            // Horizontal-priority 3D Tilt card so vertical drags scroll Labs smoothly!
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .graphicsLayer { rotationX = animRotX; rotationY = animRotY; cameraDistance = 12f * density.density }
                     .clip(RoundedCornerShape(config.cardRadiusDp.dp))
                     .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.28f), Color(config.surfaceElevated), Color(config.accentSecondary).copy(alpha = 0.24f))))
-                    .border(BorderStroke(1.2.dp, Color.White.copy(alpha = 0.32f)), RoundedCornerShape(config.cardRadiusDp.dp))
+                    .border(BorderStroke(1.2.dp, chromeContrast.copy(alpha = 0.30f)), RoundedCornerShape(config.cardRadiusDp.dp))
                     .pointerInput(config.motion.enable3DTilt) {
-                        detectDragGestures(
-                            onDragEnd = { rotX = 0f; rotY = 0f },
-                            onDragCancel = { rotX = 0f; rotY = 0f },
-                            onDrag = { change, drag ->
-                                change.consume()
-                                rotY = (rotY + drag.x * 0.08f).coerceIn(-14f, 14f)
-                                rotX = (rotX - drag.y * 0.08f).coerceIn(-12f, 12f)
+                        if (!config.motion.enable3DTilt) return@pointerInput
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            var totalDx = 0f
+                            var totalDy = 0f
+                            var lockedAxis = 0 // 0 = undecided, 1 = horizontal tilt, 2 = vertical scroll
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull() ?: break
+                                if (!change.pressed) {
+                                    rotX = 0f; rotY = 0f
+                                    break
+                                }
+                                val delta = change.positionChange()
+                                totalDx += delta.x
+                                totalDy += delta.y
+                                if (lockedAxis == 0 && (abs(totalDx) > 10f || abs(totalDy) > 10f)) {
+                                    lockedAxis = if (abs(totalDx) >= abs(totalDy)) 1 else 2
+                                }
+                                if (lockedAxis == 1) {
+                                    change.consume()
+                                    rotY = (rotY + delta.x * 0.10f).coerceIn(-16f, 16f)
+                                    rotX = (rotX - delta.y * 0.06f).coerceIn(-12f, 12f)
+                                } else if (lockedAxis == 2) {
+                                    // Yield gesture cleanly to verticalScroll parent!
+                                    break
+                                }
                             }
-                        )
+                        }
                     }
                     .clickable { ctrl.haptic(HapticKind.CLICK); ctrl.sound(SoundEvent.CLICK); cardExpanded = !cardExpanded }
                     .animateContentSize()
@@ -374,11 +405,11 @@ fun LabsScreen(
                 Column {
                     Text("3D Tilt & Liquid Glass Lab", style = MaterialTheme.typography.titleLarge, color = Color(config.textPrimary))
                     Spacer(Modifier.height(4.dp))
-                    Text("Drag across card for parallax tilt. Tap to expand GPU status.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
+                    Text("Swipe left/right to tilt • scroll up/down freely • tap for GPU status.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                     if (cardExpanded) {
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            text = "RenderEffect Blur: ${if (LiquidGlassEngine.supportsBackdropBlur) "Active (API 31+)" else "Fallback"}\nAGSL Shaders: ${if (LiquidGlassEngine.supportsAgslShaders) "Active (API 33+)" else "Fallback"}\nTier: ${config.glass.gpuTier.label}",
+                            text = "RenderEffect Blur: ${if (LiquidGlassEngine.supportsBackdropBlur) "Active (API 31+)" else "Fallback"}\nAGSL RuntimeShader: ${if (LiquidGlassEngine.supportsAgslShaders) "Active (API 33+)" else "Fallback"}\nTier: ${config.glass.gpuTier.label}",
                             style = FontManager.tabular(MaterialTheme.typography.bodySmall, mono),
                             color = accent
                         )
@@ -386,7 +417,6 @@ fun LabsScreen(
                 }
             }
 
-            // Taptic Haptics Deck
             YamrajSectionCard {
                 Text("Taptic Haptics Deck", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                 Spacer(Modifier.height(4.dp))
@@ -418,7 +448,7 @@ fun LabsScreen(
                         Box(
                             modifier = Modifier
                                 .yamrajSurface(config.copy(surfaceMode = mode), shape = RoundedCornerShape(14.dp), accentHighlight = active)
-                                .clickable { ctrl.haptic(HapticKind.CLICK); ctrl.sound(SoundEvent.CLICK); ctrl.updateConfig { it.copy(surfaceMode = mode) } }
+                                .clickable { ctrl.haptic(HapticKind.CLICK); ctrl.sound(SoundEvent.CLICK); ctrl.updateConfig { it.copy(surfaceMode = mode).markCustomEdited() } }
                                 .padding(horizontal = 14.dp, vertical = 10.dp)
                         ) {
                             Text(mode.label, style = MaterialTheme.typography.labelLarge, color = if (active) accent else Color(config.textPrimary))

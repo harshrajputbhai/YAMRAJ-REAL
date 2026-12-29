@@ -128,7 +128,7 @@ data class TileOverride(
 data class GlassConfig(
     val gpuTier: GpuTier = GpuTier.BALANCED,
     val backdropBlurDp: Float = 18f,
-    val dockOpacity: Float = 0.92f,
+    val dockOpacity: Float = 0.94f,
     val agslShaderEnabled: Boolean = true,
     val customAgslEnabled: Boolean = false,
     val customAgslCode: String = "",
@@ -175,7 +175,7 @@ data class GlassConfig(
             return GlassConfig(
                 gpuTier = tier,
                 backdropBlurDp = obj.optDouble("backdropBlurDp", 18.0).toFloat(),
-                dockOpacity = obj.optDouble("dockOpacity", 0.92).toFloat(),
+                dockOpacity = obj.optDouble("dockOpacity", 0.94).toFloat(),
                 agslShaderEnabled = obj.optBoolean("agslShaderEnabled", true),
                 customAgslEnabled = obj.optBoolean("customAgslEnabled", false),
                 customAgslCode = obj.optString("customAgslCode", ""),
@@ -248,19 +248,22 @@ data class AnimConfig(
     val paused: Boolean = false,
     val staggerEntrance: Boolean = true,
     val gyroParallax: Boolean = true,
-    val activeAssetId: Long = -1L
+    val activeAssetId: Long = -1L,
+    val activeAssetFileName: String = ""
 ) {
     fun sanitized(): AnimConfig = copy(
-        speed = speed.coerceIn(0.25f, 2.5f)
+        speed = speed.coerceIn(0.25f, 2.5f),
+        activeAssetFileName = activeAssetFileName.trim().take(64)
     )
 
-    fun toJson(): JSONObject = JSONObject().apply {
+    fun toJson(overrideAssetFileName: String? = null): JSONObject = JSONObject().apply {
         put("heroPreset", heroPreset.name)
         put("speed", speed.toDouble())
         put("paused", paused)
         put("staggerEntrance", staggerEntrance)
         put("gyroParallax", gyroParallax)
         put("activeAssetId", activeAssetId)
+        put("activeAssetFileName", overrideAssetFileName ?: activeAssetFileName)
     }
 
     companion object {
@@ -275,7 +278,8 @@ data class AnimConfig(
                 paused = obj.optBoolean("paused", false),
                 staggerEntrance = obj.optBoolean("staggerEntrance", true),
                 gyroParallax = obj.optBoolean("gyroParallax", true),
-                activeAssetId = obj.optLong("activeAssetId", -1L)
+                activeAssetId = obj.optLong("activeAssetId", -1L),
+                activeAssetFileName = obj.optString("activeAssetFileName", "")
             ).sanitized()
         }
     }
@@ -496,6 +500,64 @@ data class ThemeConfig(
     val motion: MotionConfig = MotionConfig(),
     val recentColors: List<Int> = DEFAULT_RECENT_COLORS
 ) {
+    /**
+     * Applies a visual style preset while preserving the user's fonts, layout, per-tile overrides,
+     * custom SFX, custom AGSL code draft, and active Lottie asset selection.
+     */
+    fun applyVisualPreset(
+        preset: ThemeConfig,
+        preserveUserLayoutAndAssets: Boolean = true
+    ): ThemeConfig {
+        if (!preserveUserLayoutAndAssets) {
+            return preset.copy(
+                recentColors = recentColors,
+                fontSource = fontSource,
+                importedFontPath = importedFontPath,
+                importedFontName = importedFontName,
+                useSystemMonoForNumbers = useSystemMonoForNumbers
+            ).sanitized()
+        }
+        return preset.copy(
+            recentColors = recentColors,
+            fontSource = fontSource,
+            useSystemMonoForNumbers = useSystemMonoForNumbers,
+            importedFontPath = importedFontPath,
+            importedFontName = importedFontName,
+            followSystemFontScale = followSystemFontScale,
+            appFontScale = appFontScale,
+            letterSpacingSp = letterSpacingSp,
+            lineHeightMultiplier = lineHeightMultiplier,
+            headerWeight = headerWeight,
+            wallpaperPath = if (bgMode == BgMode.WALLPAPER && wallpaperPath.isNotBlank()) wallpaperPath else "",
+            bgMode = if (bgMode == BgMode.WALLPAPER && wallpaperPath.isNotBlank()) BgMode.WALLPAPER else preset.bgMode,
+            wallpaperDim = wallpaperDim,
+            glass = preset.glass.copy(
+                customAgslEnabled = false,
+                customAgslCode = glass.customAgslCode,
+                touchRippleShine = glass.touchRippleShine
+            ),
+            sound = sound.copy(
+                clickStyle = preset.sound.clickStyle
+            ),
+            anim = anim.copy(
+                heroPreset = if (anim.heroPreset == HeroAnimPreset.LOTTIE_ASSET && anim.activeAssetId > 0L) {
+                    HeroAnimPreset.LOTTIE_ASSET
+                } else preset.anim.heroPreset
+            ),
+            layout = layout,
+            motion = motion.copy(
+                preset = preset.motion.preset,
+                stiffness = preset.motion.stiffness,
+                dampingRatio = preset.motion.dampingRatio,
+                durationScale = preset.motion.durationScale,
+                pressScale = preset.motion.pressScale
+            )
+        ).sanitized()
+    }
+
+    fun markCustomEdited(): ThemeConfig =
+        if (id == "custom") this else copy(id = "custom")
+
     fun sanitized(): ThemeConfig = copy(
         schemaVersion = CURRENT_SCHEMA_VERSION,
         name = name.trim().take(40).ifEmpty { "Custom Theme" },
@@ -525,14 +587,19 @@ data class ThemeConfig(
         return copy(recentColors = next.take(12))
     }
 
-    fun toJson(includeLocalPaths: Boolean = true): JSONObject = JSONObject().apply {
+    fun toJson(
+        includeLocalPaths: Boolean = true,
+        overrideAssetFileName: String? = null
+    ): JSONObject = JSONObject().apply {
+        val safeBgMode = if (!includeLocalPaths && bgMode == BgMode.WALLPAPER) BgMode.GRADIENT_RADIAL else bgMode
+        val safeFontSource = if (!includeLocalPaths && fontSource == FontSourceType.IMPORTED) FontSourceType.BUNDLED_INTER else fontSource
         put("format", "ymtheme")
         put("schemaVersion", CURRENT_SCHEMA_VERSION)
         put("id", id)
         put("name", name)
         put("isDark", isDark)
         put("surfaceMode", surfaceMode.name)
-        put("bgMode", bgMode.name)
+        put("bgMode", safeBgMode.name)
         put("bgColor", enforceOpaque(bgColor))
         put("bgGradientEnd", enforceOpaque(bgGradientEnd))
         put("bgGradientAngle", bgGradientAngle.toDouble())
@@ -557,7 +624,7 @@ data class ThemeConfig(
         put("dockRadiusDp", dockRadiusDp.toDouble())
         put("buttonRadiusDp", buttonRadiusDp.toDouble())
         put("useIosControls", useIosControls)
-        put("fontSource", fontSource.name)
+        put("fontSource", safeFontSource.name)
         put("useSystemMonoForNumbers", useSystemMonoForNumbers)
         put("importedFontPath", if (includeLocalPaths) importedFontPath else "")
         put("importedFontName", if (includeLocalPaths) importedFontName else "")
@@ -568,7 +635,7 @@ data class ThemeConfig(
         put("headerWeight", headerWeight.name)
         put("glass", glass.toJson())
         put("sound", sound.toJson(includeLocalPaths))
-        put("anim", anim.toJson())
+        put("anim", anim.toJson(overrideAssetFileName))
         put("layout", layout.toJson())
         put("motion", motion.toJson())
         put("recentColors", JSONArray().apply { recentColors.forEach { put(it) } })
@@ -607,9 +674,7 @@ data class ThemeConfig(
             val recentArr = obj.optJSONArray("recentColors")
             val recents = if (recentArr != null && recentArr.length() > 0) {
                 buildList {
-                    for (i in 0 until min(recentArr.length(), 12)) {
-                        add(recentArr.optInt(i))
-                    }
+                    for (i in 0 until min(recentArr.length(), 12)) add(recentArr.optInt(i))
                 }
             } else fallback.recentColors
 
@@ -617,17 +682,22 @@ data class ThemeConfig(
                 obj.optDouble("globalRadiusDp", fallback.cardRadiusDp.toDouble()).toFloat()
             } else null
 
+            val rawWpPath = obj.optString("wallpaperPath", "")
+            val rawFontPath = obj.optString("importedFontPath", "")
+            val safeBgMode = if (bMode == BgMode.WALLPAPER && rawWpPath.isBlank()) BgMode.GRADIENT_RADIAL else bMode
+            val safeFontSource = if (fSrc == FontSourceType.IMPORTED && rawFontPath.isBlank()) fallback.fontSource else fSrc
+
             return ThemeConfig(
                 schemaVersion = CURRENT_SCHEMA_VERSION,
                 id = obj.optString("id", fallback.id).ifBlank { fallback.id },
                 name = obj.optString("name", fallback.name),
                 isDark = obj.optBoolean("isDark", fallback.isDark),
                 surfaceMode = sMode,
-                bgMode = bMode,
+                bgMode = safeBgMode,
                 bgColor = obj.optInt("bgColor", fallback.bgColor),
                 bgGradientEnd = obj.optInt("bgGradientEnd", fallback.bgGradientEnd),
                 bgGradientAngle = obj.optDouble("bgGradientAngle", fallback.bgGradientAngle.toDouble()).toFloat(),
-                wallpaperPath = obj.optString("wallpaperPath", ""),
+                wallpaperPath = rawWpPath,
                 wallpaperDim = obj.optDouble("wallpaperDim", fallback.wallpaperDim.toDouble()).toFloat(),
                 surfaceColor = obj.optInt("surfaceColor", fallback.surfaceColor),
                 surfaceElevated = obj.optInt("surfaceElevated", fallback.surfaceElevated),
@@ -648,9 +718,9 @@ data class ThemeConfig(
                 dockRadiusDp = obj.optDouble("dockRadiusDp", ((legacyRadius ?: 22f) + 8f).toDouble()).toFloat(),
                 buttonRadiusDp = obj.optDouble("buttonRadiusDp", (legacyRadius ?: fallback.buttonRadiusDp).toDouble()).toFloat(),
                 useIosControls = obj.optBoolean("useIosControls", fallback.useIosControls),
-                fontSource = fSrc,
+                fontSource = safeFontSource,
                 useSystemMonoForNumbers = obj.optBoolean("useSystemMonoForNumbers", false),
-                importedFontPath = obj.optString("importedFontPath", ""),
+                importedFontPath = rawFontPath,
                 importedFontName = obj.optString("importedFontName", ""),
                 followSystemFontScale = obj.optBoolean("followSystemFontScale", fallback.followSystemFontScale),
                 appFontScale = obj.optDouble("appFontScale", fallback.appFontScale.toDouble()).toFloat(),
@@ -698,7 +768,6 @@ object YamrajPresets {
         anim = AnimConfig(heroPreset = HeroAnimPreset.PULSE_RADAR)
     )
 
-    // Deeper dark glass base + crisp white/silver text fixes milky lavender washout!
     val LiquidAurora = ThemeConfig(
         id = "liquid_aurora",
         name = "Liquid Aurora",
@@ -727,7 +796,7 @@ object YamrajPresets {
         glass = GlassConfig(
             gpuTier = GpuTier.ULTRA,
             backdropBlurDp = 24f,
-            dockOpacity = 0.92f,
+            dockOpacity = 0.94f,
             agslShaderEnabled = true,
             shaderIntensity = 0.40f,
             shaderSpeed = 0.85f,
@@ -824,7 +893,7 @@ object YamrajPresets {
         dockRadiusDp = 34f,
         buttonRadiusDp = 20f,
         useIosControls = true,
-        glass = GlassConfig(gpuTier = GpuTier.BALANCED, backdropBlurDp = 20f, dockOpacity = 0.93f, shaderIntensity = 0.28f)
+        glass = GlassConfig(gpuTier = GpuTier.BALANCED, backdropBlurDp = 20f, dockOpacity = 0.94f, shaderIntensity = 0.28f)
     )
 
     val MaterialTonal = ThemeConfig(
@@ -883,6 +952,7 @@ object YamrajPresets {
         sound = SoundConfig(clickStyle = ClickSoundStyle.MECHANICAL)
     )
 
+    // PaperLight textMuted darkened to #4B5563 (~6.8:1 WCAG AA/AAA pass on white/light surface!)
     val PaperLight = ThemeConfig(
         id = "paper_light",
         name = "Paper Light",
@@ -900,8 +970,8 @@ object YamrajPresets {
         rimOpacity = 0.35f,
         borderColor = 0xFFD0D9E8.toInt(),
         textPrimary = 0xFF0F172A.toInt(),
-        textSecondary = 0xFF475569.toInt(),
-        textMuted = 0xFF64748B.toInt(),
+        textSecondary = 0xFF334155.toInt(),
+        textMuted = 0xFF4B5563.toInt(),
         tileRadiusDp = 20f,
         cardRadiusDp = 22f,
         dockRadiusDp = 30f,
@@ -929,6 +999,11 @@ object ColorMath {
         } else {
             String.format(Locale.US, "#%06X", argb and 0x00FFFFFF)
         }
+    }
+
+    fun isValidHex(raw: String): Boolean {
+        val cleaned = raw.trim().removePrefix("#")
+        return cleaned.length in listOf(6, 8) && cleaned.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
     }
 
     fun parseHex(raw: String, fallback: Int): Int {
@@ -959,5 +1034,13 @@ object ColorMath {
         return (lighter + 0.05) / (darker + 0.05)
     }
 
-    fun isLightColor(argb: Int): Boolean = relativeLuminance(argb) > 0.42
+    fun bestOnColor(
+        bgArgb: Int,
+        darkFg: Int = 0xFF041008.toInt(),
+        lightFg: Int = 0xFFFFFFFF.toInt()
+    ): Int {
+        return if (contrastRatio(darkFg, bgArgb) >= contrastRatio(lightFg, bgArgb)) darkFg else lightFg
+    }
+
+    fun isLightColor(argb: Int): Boolean = bestOnColor(argb) != 0xFFFFFFFF.toInt()
 }

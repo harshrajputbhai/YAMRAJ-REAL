@@ -8,7 +8,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -37,9 +40,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -52,6 +57,7 @@ import com.yamraj.real.core.design.LocalYamrajController
 import com.yamraj.real.core.design.LocalYamrajMonoFamily
 import com.yamraj.real.core.design.SoundEvent
 import com.yamraj.real.core.design.YamrajIcons
+import com.yamraj.real.core.design.yamrajPressScale
 import com.yamraj.real.core.design.yamrajSurface
 
 @Composable
@@ -126,7 +132,7 @@ fun YamrajSwitch(
             onCheckedChange = onCheckedChange,
             modifier = modifier,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
+                checkedThumbColor = Color(ColorMath.bestOnColor(config.accentColor)),
                 checkedTrackColor = accent,
                 uncheckedThumbColor = Color(config.textSecondary),
                 uncheckedTrackColor = Color(config.surfaceElevated),
@@ -139,6 +145,7 @@ fun YamrajSwitch(
     val trackColor by animateColorAsState(if (checked) accent else Color(config.surfaceElevated), tween(config.motion.effectiveDuration(180)), label = "ios_sw_track")
     val thumbOffset by animateDpAsState(if (checked) 22.dp else 3.dp, if (config.motion.reduceMotion) tween(60) else spring(0.78f, 520f), label = "ios_sw_thumb")
     val borderCol = if (checked) accent.copy(alpha = 0.8f) else Color(config.borderColor)
+    val thumbBorder = if (config.isDark) Color.Black.copy(alpha = 0.16f) else Color(0xFF0F172A).copy(alpha = 0.24f)
 
     Box(
         modifier = modifier
@@ -154,7 +161,7 @@ fun YamrajSwitch(
                 .offset(x = thumbOffset)
                 .size(23.dp)
                 .background(Color.White, CircleShape)
-                .border(0.5.dp, Color.Black.copy(alpha = 0.14f), CircleShape)
+                .border(0.8.dp, thumbBorder, CircleShape)
         )
     }
 }
@@ -168,9 +175,31 @@ fun YamrajSegmentedControl(
 ) {
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
+    val fontScale = LocalDensity.current.fontScale
     val count = options.size.coerceAtLeast(1)
     val safeIndex = selectedIndex.coerceIn(0, count - 1)
     val shape = RoundedCornerShape(config.buttonRadiusDp.dp)
+
+    // Use scrollable chip bar when high fontScale + long labels would otherwise truncate ("Wallpaper")
+    val needsScrollFallback = fontScale > 1.15f && options.size >= 4 && options.any { it.length >= 8 }
+    if (needsScrollFallback) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            options.forEachIndexed { idx, label ->
+                YamrajChip(
+                    label = label,
+                    selected = idx == safeIndex,
+                    onClick = { if (idx != safeIndex) onSelect(idx) },
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
+        }
+        return
+    }
 
     BoxWithConstraints(
         modifier = modifier
@@ -206,7 +235,8 @@ fun YamrajSegmentedControl(
                                 ctrl.sound(SoundEvent.TICK)
                                 onSelect(idx)
                             }
-                        },
+                        }
+                        .padding(horizontal = 4.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium, color = if (selected) Color(config.textPrimary) else Color(config.textSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -228,18 +258,25 @@ fun YamrajChip(
 ) {
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     val accent = accentOverride ?: Color(config.accentColor)
     val shape = CircleShape
     val bg = if (selected) accent.copy(alpha = 0.22f) else Color(config.surfaceElevated).copy(alpha = 0.85f)
     val border = if (selected) accent.copy(alpha = 0.88f) else Color(config.borderColor)
     val fg = if (selected) Color(config.textPrimary) else Color(config.textSecondary)
+    val shineBrush = if (pressed && config.glass.touchRippleShine) {
+        Brush.verticalGradient(listOf(accent.copy(alpha = 0.28f), Color.Transparent))
+    } else null
 
     Row(
         modifier = modifier
+            .yamrajPressScale(pressed, config.motion)
             .clip(shape)
             .background(bg, shape)
+            .let { mod -> if (shineBrush != null) mod.background(shineBrush, shape) else mod }
             .border(BorderStroke(if (selected) 1.2.dp else 1.dp, border), shape)
-            .clickable {
+            .clickable(interactionSource = interaction, indication = null) {
                 ctrl.haptic(HapticKind.TICK)
                 ctrl.sound(SoundEvent.TICK)
                 onClick()
@@ -267,6 +304,8 @@ fun YamrajPrimaryButton(
 ) {
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     val accent = containerColor ?: Color(config.accentColor)
     val shape = RoundedCornerShape(config.buttonRadiusDp.dp)
     val bg = when {
@@ -279,18 +318,25 @@ fun YamrajPrimaryButton(
         outlined -> accent.copy(alpha = 0.72f)
         else -> accent
     }
+    // WCAG 2.1 optimal foreground (CyberKernel #22C55E gets ~8.5:1 dark text instead of 2.28:1 white!)
     val fg = when {
         !enabled -> Color(config.textMuted)
         outlined -> Color(config.textPrimary)
-        else -> if (ColorMath.isLightColor(accent.toArgb())) Color(0xFF041008) else Color.White
+        else -> Color(ColorMath.bestOnColor(accent.toArgb()))
     }
+    val shineBrush = if (enabled && pressed && config.glass.touchRippleShine) {
+        val shineColor = if (config.isDark) Color.White else accent
+        Brush.verticalGradient(listOf(shineColor.copy(alpha = 0.24f), Color.Transparent))
+    } else null
 
     Row(
         modifier = modifier
+            .yamrajPressScale(pressed && enabled, config.motion)
             .clip(shape)
             .background(bg, shape)
+            .let { mod -> if (shineBrush != null) mod.background(shineBrush, shape) else mod }
             .border(BorderStroke(1.dp, border), shape)
-            .clickable(enabled = enabled) {
+            .clickable(enabled = enabled, interactionSource = interaction, indication = null) {
                 ctrl.haptic(HapticKind.CLICK)
                 ctrl.sound(SoundEvent.CLICK)
                 onClick()

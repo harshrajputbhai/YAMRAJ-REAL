@@ -5,8 +5,10 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -15,8 +17,11 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -24,14 +29,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.yamraj.real.core.db.YamrajDb
+import com.yamraj.real.core.design.BgMode
 import com.yamraj.real.core.design.ColorMath
+import com.yamraj.real.core.design.FontManager
 import com.yamraj.real.core.design.GpuTier
 import com.yamraj.real.core.design.HapticsEngine
 import com.yamraj.real.core.design.HeroAnimPreset
@@ -47,6 +59,7 @@ import com.yamraj.real.core.hardware.BatteryTelemetry
 import com.yamraj.real.core.hardware.NetworkMonitor
 import com.yamraj.real.core.hardware.NetworkSnapshot
 import com.yamraj.real.core.hardware.TorchController
+import com.yamraj.real.core.hardware.findLifecycleOwner
 import com.yamraj.real.core.security.SafeBootGuard
 import com.yamraj.real.ui.components.DockTab
 import com.yamraj.real.ui.components.ElasticDock
@@ -63,6 +76,7 @@ import com.yamraj.real.ui.screens.TorchScreen
 import com.yamraj.real.ui.screens.VaultScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private sealed class AppRoute {
@@ -74,6 +88,33 @@ private sealed class AppRoute {
     data object Tools : AppRoute()
 }
 
+private val AppRouteSaver: Saver<AppRoute, String> = Saver(
+    save = { r ->
+        when (r) {
+            is AppRoute.Tab -> "TAB:${r.tab.name}"
+            AppRoute.Notes -> "NOTES"
+            AppRoute.Torch -> "TORCH"
+            AppRoute.Battery -> "BATTERY"
+            AppRoute.Network -> "NETWORK"
+            AppRoute.Tools -> "TOOLS"
+        }
+    },
+    restore = { raw ->
+        when {
+            raw.startsWith("TAB:") -> {
+                val t = runCatching { DockTab.valueOf(raw.removePrefix("TAB:")) }.getOrDefault(DockTab.HOME)
+                AppRoute.Tab(t)
+            }
+            raw == "NOTES" -> AppRoute.Notes
+            raw == "TORCH" -> AppRoute.Torch
+            raw == "BATTERY" -> AppRoute.Battery
+            raw == "NETWORK" -> AppRoute.Network
+            raw == "TOOLS" -> AppRoute.Tools
+            else -> AppRoute.Tab(DockTab.HOME)
+        }
+    }
+)
+
 class MainActivity : ComponentActivity() {
     private lateinit var soundEngine: SoundEngine
 
@@ -81,17 +122,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         SafeBootGuard.install(this)
 
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        if (Build.VERSION.SDK_INT < 35) {
-            @Suppress("DEPRECATION")
-            run {
-                window.statusBarColor = AndroidColor.TRANSPARENT
-                window.navigationBarColor = AndroidColor.TRANSPARENT
-            }
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
         }
 
         val initialConfig = ThemeStore.loadActive(this)
         val safeState = SafeBootGuard.readState(this)
+        val safeFontFamily = FontManager.resolveSafeFallbackFamily(this)
         val db = YamrajDb.getInstance(this)
         val haptics = HapticsEngine(this)
         soundEngine = SoundEngine(this)
@@ -102,29 +143,46 @@ class MainActivity : ComponentActivity() {
             var startConfig by remember { mutableStateOf(initialConfig) }
 
             if (inSafeMode) {
-                SafeModeScreen(
-                    state = safeState,
-                    onDisableShadersAndContinue = {
-                        val safe = startConfig.copy(
-                            glass = startConfig.glass.copy(gpuTier = GpuTier.LITE, agslShaderEnabled = false, customAgslEnabled = false),
-                            anim = startConfig.anim.copy(heroPreset = HeroAnimPreset.NONE)
-                        ).sanitized()
-                        ThemeStore.saveActive(this, safe)
-                        SafeBootGuard.markHealthy(this)
-                        startConfig = safe
-                        inSafeMode = false
-                    },
-                    onResetThemeAndContinue = {
-                        ThemeStore.saveActive(this, YamrajPresets.CyberKernel)
-                        SafeBootGuard.markHealthy(this)
-                        startConfig = YamrajPresets.CyberKernel
-                        inSafeMode = false
-                    },
-                    onContinueUnchanged = {
-                        SafeBootGuard.markHealthy(this)
-                        inSafeMode = false
-                    }
-                )
+                // Dark non-cursive wrapper avoids light Material default & Samsung cursive leak!
+                val safeTypo = remember(safeFontFamily) {
+                    FontManager.buildTypography(safeFontFamily, YamrajPresets.CyberKernel)
+                }
+                MaterialTheme(
+                    colorScheme = darkColorScheme(
+                        background = Color(0xFF060908),
+                        surface = Color(0xFF111815),
+                        primary = Color(0xFF22C55E),
+                        onPrimary = Color(0xFF041208),
+                        onBackground = Color.White,
+                        onSurface = Color.White
+                    ),
+                    typography = safeTypo
+                ) {
+                    SafeModeScreen(
+                        state = safeState,
+                        safeFontFamily = safeFontFamily,
+                        onDisableShadersAndContinue = {
+                            val safe = startConfig.copy(
+                                glass = startConfig.glass.copy(gpuTier = GpuTier.LITE, agslShaderEnabled = false, customAgslEnabled = false),
+                                anim = startConfig.anim.copy(heroPreset = HeroAnimPreset.NONE)
+                            ).sanitized()
+                            ThemeStore.saveActive(this, safe)
+                            SafeBootGuard.armBootWatch(this)
+                            startConfig = safe
+                            inSafeMode = false
+                        },
+                        onResetThemeAndContinue = {
+                            ThemeStore.saveActive(this, YamrajPresets.CyberKernel)
+                            SafeBootGuard.armBootWatch(this)
+                            startConfig = YamrajPresets.CyberKernel
+                            inSafeMode = false
+                        },
+                        onContinueUnchanged = {
+                            SafeBootGuard.armBootWatch(this)
+                            inSafeMode = false
+                        }
+                    )
+                }
             } else {
                 YamrajAppRoot(
                     initialConfig = startConfig,
@@ -132,11 +190,21 @@ class MainActivity : ComponentActivity() {
                     haptics = haptics,
                     soundEngine = soundEngine,
                     torchController = torchController,
-                    onApplySystemBarAppearance = { bgArgb ->
-                        val lightBars = ColorMath.isLightColor(bgArgb)
-                        WindowInsetsControllerCompat(window, window.decorView).apply {
-                            isAppearanceLightStatusBars = lightBars
-                            isAppearanceLightNavigationBars = lightBars
+                    onApplySystemBarAppearance = { cfg ->
+                        val bgOpaque = ThemeConfig.enforceOpaque(cfg.bgColor)
+                        val lightBars = if (cfg.bgMode == BgMode.WALLPAPER && cfg.wallpaperDim >= 0.45f) {
+                            ColorMath.isLightColor(bgOpaque)
+                        } else {
+                            ColorMath.isLightColor(bgOpaque) && !cfg.isDark
+                        }
+                        val style = if (lightBars) {
+                            SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                        } else {
+                            SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                        }
+                        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            window.isNavigationBarContrastEnforced = false
                         }
                     }
                 )
@@ -144,7 +212,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStop() {
+        SafeBootGuard.markCleanExit(this)
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        SafeBootGuard.markCleanExit(this)
         if (::soundEngine.isInitialized) soundEngine.release()
         super.onDestroy()
     }
@@ -157,61 +231,113 @@ private fun YamrajAppRoot(
     haptics: HapticsEngine,
     soundEngine: SoundEngine,
     torchController: TorchController,
-    onApplySystemBarAppearance: (Int) -> Unit
+    onApplySystemBarAppearance: (ThemeConfig) -> Unit
 ) {
     val context = LocalContext.current
+    val ioScope = rememberCoroutineScope()
     var config by remember { mutableStateOf(initialConfig) }
-    var route by remember { mutableStateOf<AppRoute>(AppRoute.Tab(DockTab.HOME)) }
+    val latestConfig by rememberUpdatedState(config)
+    var route by rememberSaveable(stateSaver = AppRouteSaver) {
+        mutableStateOf<AppRoute>(AppRoute.Tab(DockTab.HOME))
+    }
 
     var notesCount by remember { mutableIntStateOf(0) }
     var vaultCount by remember { mutableIntStateOf(0) }
     var battery by remember { mutableStateOf(BatterySnapshot()) }
     var network by remember { mutableStateOf(NetworkSnapshot()) }
     var torch by remember { mutableStateOf(torchController.initialState()) }
+    var skipFirstSave by remember { mutableStateOf(true) }
 
-    val controller = remember(haptics, soundEngine, context) {
+    val controller = remember(haptics, soundEngine) {
         YamrajThemeController(
             updateConfig = { transform ->
-                val next = transform(config).sanitized()
-                config = next
-                ThemeStore.saveActive(context, next)
+                // No synchronous JSON serialization on slider drag! Debounced IO save handles persistence.
+                config = transform(config).sanitized()
             },
             replaceConfig = { nextRaw ->
-                val next = nextRaw.sanitized()
-                config = next
-                ThemeStore.saveActive(context, next)
+                config = nextRaw.sanitized()
             },
-            haptic = { kind -> haptics.play(kind, config.motion.hapticStrength) },
-            sound = { event -> soundEngine.play(event, config.sound) },
+            haptic = { kind -> haptics.play(kind, latestConfig.motion.hapticStrength) },
+            sound = { event -> soundEngine.play(event, latestConfig.sound) },
             hapticsEngine = haptics,
             soundEngine = soundEngine,
             notifyToast = { msg -> Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() }
         )
     }
 
-    LaunchedEffect(config.bgColor) {
-        onApplySystemBarAppearance(ThemeConfig.enforceOpaque(config.bgColor))
+    // Debounced async persistence (250ms) off the UI main thread!
+    LaunchedEffect(config) {
+        if (skipFirstSave) {
+            skipFirstSave = false
+            return@LaunchedEffect
+        }
+        delay(250L)
+        withContext(Dispatchers.IO) { ThemeStore.saveActive(context, config) }
+    }
+
+    LaunchedEffect(config.bgColor, config.isDark, config.bgMode, config.wallpaperDim) {
+        onApplySystemBarAppearance(config)
     }
 
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) { soundEngine.ensureGeneratedOnBackground() }
+        withContext(Dispatchers.IO) {
+            soundEngine.ensureGeneratedOnBackground(initialConfig.sound.customClickPath)
+        }
         notesCount = withContext(Dispatchers.IO) { db.countNotes() }
         vaultCount = withContext(Dispatchers.IO) { db.countVaultItems() }
-        battery = BatteryTelemetry.readSnapshot(context)
-        network = NetworkMonitor.readSnapshot(context)
-        // Mark boot healthy only after initial UI & background init survive 3.5 seconds
         delay(3500L)
         SafeBootGuard.markHealthy(context)
     }
 
+    // Scope hardware listeners strictly to ON_START / ON_STOP + flush config on ON_STOP!
     DisposableEffect(context) {
-        val batteryReceiver = BatteryTelemetry.registerReceiver(context) { snap -> battery = snap }
-        val networkCallback = NetworkMonitor.registerCallback(context) { snap -> network = snap }
-        val torchCallback = torchController.registerCallback { enabled -> torch = torch.copy(isOn = enabled) }
-        onDispose {
-            runCatching { context.unregisterReceiver(batteryReceiver) }
+        var batteryReceiver: android.content.BroadcastReceiver? = null
+        var networkCallback: android.net.ConnectivityManager.NetworkCallback? = null
+        var torchCallback: android.hardware.camera2.CameraManager.TorchCallback? = null
+
+        fun startListeners() {
+            battery = BatteryTelemetry.readSnapshot(context)
+            network = NetworkMonitor.readSnapshot(context)
+            if (batteryReceiver == null) {
+                batteryReceiver = BatteryTelemetry.registerReceiver(context) { snap -> battery = snap }
+            }
+            if (networkCallback == null) {
+                networkCallback = NetworkMonitor.registerCallback(context) { snap -> network = snap }
+            }
+            if (torchCallback == null) {
+                torchCallback = torchController.registerCallback(
+                    onModeChanged = { enabled -> torch = torch.copy(isOn = enabled) },
+                    onStrengthChanged = { level -> torch = torch.copy(currentLevel = level) }
+                )
+            }
+        }
+
+        fun stopListeners() {
+            batteryReceiver?.let { runCatching { context.unregisterReceiver(it) } }
+            batteryReceiver = null
             NetworkMonitor.unregisterCallback(context, networkCallback)
+            networkCallback = null
             torchController.unregisterCallback(torchCallback)
+            torchCallback = null
+        }
+
+        startListeners()
+        val lc = context.findLifecycleOwner()?.lifecycle
+        val obs = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> startListeners()
+                Lifecycle.Event.ON_STOP -> {
+                    stopListeners()
+                    val snapshot = latestConfig
+                    ioScope.launch(Dispatchers.IO) { ThemeStore.saveActive(context, snapshot) }
+                }
+                else -> Unit
+            }
+        }
+        lc?.addObserver(obs)
+        onDispose {
+            lc?.removeObserver(obs)
+            stopListeners()
         }
     }
 
@@ -236,7 +362,12 @@ private fun YamrajAppRoot(
 
     YamrajRealTheme(config = config, controller = controller) {
         YamrajRootBackground(config = config) {
-            Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .displayCutoutPadding()
+            ) {
                 AnimatedContent(
                     targetState = route,
                     transitionSpec = {
@@ -275,7 +406,7 @@ private fun YamrajAppRoot(
                             DockTab.STUDIO -> SettingsScreen(db = db)
                         }
                         AppRoute.Notes -> NotesScreen(db = db, onBack = { route = AppRoute.Tab(DockTab.HOME) }, onCountChanged = { notesCount = it })
-                        AppRoute.Torch -> TorchScreen(torch, { toggleTorch() }, { lvl -> torch = torch.copy(currentLevel = lvl); if (torch.isOn) toggleTorch(true, lvl) }, { route = AppRoute.Tab(DockTab.HOME) })
+                        AppRoute.Torch -> TorchScreen(torch, { toggleTorch() }, { lvl -> if (lvl != torch.currentLevel) { torch = torch.copy(currentLevel = lvl); if (torch.isOn) toggleTorch(true, lvl) } }, { route = AppRoute.Tab(DockTab.HOME) })
                         AppRoute.Battery -> BatteryScreen(battery, { route = AppRoute.Tab(DockTab.HOME) })
                         AppRoute.Network -> NetworkScreen(network, { route = AppRoute.Tab(DockTab.HOME) })
                         AppRoute.Tools -> ToolsScreen({ route = AppRoute.Tab(DockTab.HOME) })

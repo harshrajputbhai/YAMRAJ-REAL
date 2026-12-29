@@ -1,5 +1,6 @@
 package com.yamraj.real.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -24,6 +25,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -66,7 +69,7 @@ private val TILE_ACCENT_SWATCHES = listOf(
     0xFFF43F5E.toInt(),
     0xFFF59E0B.toInt(),
     0xFF14B8A6.toInt(),
-    0xFFFFFFFF.toInt()
+    0xFF0F172A.toInt()
 )
 
 @Composable
@@ -79,6 +82,10 @@ fun YamrajMorphSheet(
 ) {
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
+    val chromeContrast = if (config.isDark) Color.White else Color(0xFF0F172A)
+
+    BackHandler(enabled = visible) { onDismiss() }
+
     var dragY by remember(visible) { mutableFloatStateOf(0f) }
     val animOffsetY by animateFloatAsState(dragY.coerceAtLeast(0f), spring(0.82f, 460f), label = "morph_sheet_drag")
 
@@ -101,41 +108,54 @@ fun YamrajMorphSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(max = 560.dp)
                         .navigationBarsPadding()
+                        .imePadding()
                         .padding(start = 12.dp, end = 12.dp, bottom = (config.layout.dockBottomOffsetDp + 86f).dp)
                         .graphicsLayer { translationY = animOffsetY }
-                        .yamrajSurface(config, shape = shape, elevated = true, alphaFloor = 0.95f)
+                        .yamrajSurface(config, shape = shape, elevated = true, alphaFloor = 0.96f)
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                        .pointerInput(Unit) {
-                            detectVerticalDragGestures(
-                                onDragEnd = {
-                                    if (dragY > 150f) { ctrl.haptic(HapticKind.TICK); onDismiss() }
-                                    dragY = 0f
-                                },
-                                onDragCancel = { dragY = 0f },
-                                onVerticalDrag = { _, delta -> dragY = (dragY + delta).coerceAtLeast(0f) }
-                            )
-                        }
                         .padding(horizontal = 18.dp, vertical = 14.dp)
-                        .verticalScroll(rememberScrollState())
                 ) {
-                    Box(modifier = Modifier.align(Alignment.CenterHorizontally).width(42.dp).height(5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.32f)))
-                    Spacer(Modifier.height(12.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(title, style = MaterialTheme.typography.titleLarge, color = Color(config.textPrimary))
-                            if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
+                    // Drag-to-dismiss attached ONLY to handle + header so verticalScroll body never collides!
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pointerInput(Unit) {
+                                detectVerticalDragGestures(
+                                    onDragEnd = {
+                                        if (dragY > 120f) { ctrl.haptic(HapticKind.TICK); onDismiss() }
+                                        dragY = 0f
+                                    },
+                                    onDragCancel = { dragY = 0f },
+                                    onVerticalDrag = { _, delta -> dragY = (dragY + delta).coerceAtLeast(0f) }
+                                )
+                            }
+                    ) {
+                        Box(modifier = Modifier.align(Alignment.CenterHorizontally).width(42.dp).height(5.dp).clip(CircleShape).background(chromeContrast.copy(alpha = 0.34f)))
+                        Spacer(Modifier.height(12.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(title, style = MaterialTheme.typography.titleLarge, color = Color(config.textPrimary))
+                                if (!subtitle.isNullOrBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
+                            }
+                            Box(
+                                modifier = Modifier.size(34.dp).clip(CircleShape).background(Color(config.surfaceElevated), CircleShape)
+                                    .clickable { ctrl.haptic(HapticKind.TICK); ctrl.sound(SoundEvent.TICK); onDismiss() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(YamrajIcons.Close, "Close", tint = Color(config.textSecondary), modifier = Modifier.size(16.dp))
+                            }
                         }
-                        Box(
-                            modifier = Modifier.size(34.dp).clip(CircleShape).background(Color(config.surfaceElevated), CircleShape)
-                                .clickable { ctrl.haptic(HapticKind.TICK); ctrl.sound(SoundEvent.TICK); onDismiss() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(YamrajIcons.Close, "Close", tint = Color(config.textSecondary), modifier = Modifier.size(16.dp))
-                        }
+                        Spacer(Modifier.height(12.dp))
                     }
-                    Spacer(Modifier.height(12.dp))
-                    content()
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        content = content
+                    )
                 }
             }
         }
@@ -154,11 +174,12 @@ fun TileMicroInspectorSheet(
     val isVisible = moduleKey != null
     val key = moduleKey ?: "STUDIO"
     val curOv = config.layout.tileOverrides[key] ?: TileOverride()
+    val chromeContrast = if (config.isDark) Color.White else Color(0xFF0F172A)
 
     YamrajMorphSheet(
         visible = isVisible,
         title = "$moduleLabel Tile Override",
-        subtitle = "Edits only THIS tile • instant live preview",
+        subtitle = "Drag header down or Back to close",
         onDismiss = onDismiss
     ) {
         OutlinedTextField(
@@ -177,6 +198,23 @@ fun TileMicroInspectorSheet(
             )
         )
 
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = curOv.customSubtitle ?: "",
+            onValueChange = { txt ->
+                ctrl.updateConfig { c -> c.copy(layout = c.layout.withTileOverride(key, curOv.copy(customSubtitle = txt))) }
+            },
+            label = { Text("Custom Subtitle (blank = live badge)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Color(config.accentColor),
+                unfocusedBorderColor = Color(config.borderColor),
+                focusedTextColor = Color(config.textPrimary),
+                unfocusedTextColor = Color(config.textPrimary)
+            )
+        )
+
         Spacer(Modifier.height(10.dp))
         Text("Tile Accent Color", style = MaterialTheme.typography.labelLarge, color = Color(config.textPrimary))
         Spacer(Modifier.height(6.dp))
@@ -185,7 +223,7 @@ fun TileMicroInspectorSheet(
                 val sel = curOv.accentArgb == sw
                 Box(
                     modifier = Modifier.size(32.dp).clip(CircleShape).background(Color(sw), CircleShape)
-                        .border(BorderStroke(if (sel) 2.5.dp else 1.dp, if (sel) Color.White else Color.White.copy(alpha = 0.28f)), CircleShape)
+                        .border(BorderStroke(if (sel) 2.5.dp else 1.dp, if (sel) chromeContrast else chromeContrast.copy(alpha = 0.28f)), CircleShape)
                         .clickable {
                             ctrl.haptic(HapticKind.CLICK); ctrl.sound(SoundEvent.CLICK)
                             ctrl.updateConfig { c -> c.copy(layout = c.layout.withTileOverride(key, curOv.copy(accentArgb = if (sel) null else sw))) }
@@ -257,5 +295,6 @@ fun TileMicroInspectorSheet(
             }
             YamrajPrimaryButton("Open $moduleLabel", { onDismiss(); onOpenModule() }, modifier = Modifier.weight(1.3f))
         }
+        Spacer(Modifier.height(6.dp))
     }
 }

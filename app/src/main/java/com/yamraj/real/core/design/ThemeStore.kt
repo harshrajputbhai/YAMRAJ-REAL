@@ -26,22 +26,21 @@ object ThemeStore {
     private const val MAX_FONT_BYTES = 16 * 1024 * 1024
 
     fun loadActive(context: Context): ThemeConfig {
+        val defaultFallback = defaultForDevice(context)
         val v6 = context.getSharedPreferences(PREFS_NAME_V6, Context.MODE_PRIVATE)
         val raw6 = v6.getString(KEY_ACTIVE_CONFIG, null)
         if (!raw6.isNullOrBlank()) {
             return runCatching {
-                ThemeConfig.fromJson(JSONObject(raw6), fallback = YamrajPresets.CyberKernel)
-            }.getOrDefault(YamrajPresets.CyberKernel)
+                ThemeConfig.fromJson(JSONObject(raw6), fallback = defaultFallback)
+            }.getOrDefault(defaultFallback)
         }
 
-        // Seamless v5 / v4 migration preserving custom font, colors & presets
         for (legacyName in listOf(PREFS_NAME_V5_LEGACY, PREFS_NAME_V4_LEGACY)) {
             val legacy = context.getSharedPreferences(legacyName, Context.MODE_PRIVATE)
             val raw = legacy.getString(KEY_ACTIVE_CONFIG, null)
             if (!raw.isNullOrBlank()) {
                 val migrated = runCatching {
-                    val base = ThemeConfig.fromJson(JSONObject(raw), fallback = YamrajPresets.CyberKernel)
-                    // Refresh LiquidAurora washed-out legacy colors automatically while keeping user choice
+                    val base = ThemeConfig.fromJson(JSONObject(raw), fallback = defaultFallback)
                     if (base.id == "liquid_aurora" && base.surfaceColor == 0xA6151C32.toInt()) {
                         base.copy(
                             surfaceColor = YamrajPresets.LiquidAurora.surfaceColor,
@@ -51,12 +50,21 @@ object ThemeStore {
                             textMuted = YamrajPresets.LiquidAurora.textMuted
                         )
                     } else base
-                }.getOrDefault(YamrajPresets.CyberKernel)
+                }.getOrDefault(defaultFallback)
                 saveActive(context, migrated)
                 return migrated
             }
         }
-        return YamrajPresets.CyberKernel
+        return defaultFallback
+    }
+
+    private fun defaultForDevice(context: Context): ThemeConfig {
+        val hasBundled = FontManager.checkBundledStatus(context).hasBundledPrimary
+        return if (hasBundled) {
+            YamrajPresets.CyberKernel.copy(fontSource = FontSourceType.BUNDLED_INTER)
+        } else {
+            YamrajPresets.CyberKernel
+        }
     }
 
     fun saveActive(context: Context, config: ThemeConfig) {

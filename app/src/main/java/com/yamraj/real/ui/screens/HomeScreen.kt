@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -51,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.yamraj.real.BuildConfig
 import com.yamraj.real.core.db.YamrajDb
 import com.yamraj.real.core.design.FontManager
 import com.yamraj.real.core.design.HapticKind
@@ -118,20 +121,14 @@ fun HomeScreen(
     val ctrl = LocalYamrajController.current
     val mono = LocalYamrajMonoFamily.current
     val accent = Color(config.accentColor)
+    val warnColor = Color(config.warningColor)
+    val dockClearance = (config.layout.dockBottomOffsetDp + 108f).dp
 
     var tiltX by remember { mutableFloatStateOf(0f) }
     var tiltY by remember { mutableFloatStateOf(0f) }
     var inspectedDest by remember { mutableStateOf<HomeDestination?>(null) }
     var lastInspectedLabel by remember { mutableStateOf("Module") }
     var heroLottiePath by remember { mutableStateOf("") }
-    var entered by remember { mutableStateOf(!config.anim.staggerEntrance || config.motion.reduceMotion) }
-
-    LaunchedEffect(Unit) {
-        if (!entered) {
-            delay(20L)
-            entered = true
-        }
-    }
 
     LaunchedEffect(config.anim.heroPreset, config.anim.activeAssetId) {
         heroLottiePath = if (config.anim.heroPreset == HeroAnimPreset.LOTTIE_ASSET && config.anim.activeAssetId > 0L) {
@@ -161,8 +158,8 @@ fun HomeScreen(
     val baseTiles = mapOf(
         "NOTES" to HomeTileItem("Notes", "$notesCount saved", YamrajIcons.Notes, HomeDestination.NOTES, override = ovMap["NOTES"]),
         "VAULT" to HomeTileItem("Vault", "$vaultCount locked", YamrajIcons.Shield, HomeDestination.VAULT, accentArgb = 0xFF38BDF8.toInt(), override = ovMap["VAULT"]),
-        "TORCH" to HomeTileItem("Torch", if (torch.isOn) "ON" else "Ready", YamrajIcons.Torch, HomeDestination.TORCH, accentArgb = if (torch.isOn) 0xFFF59E0B.toInt() else null, active = torch.isOn, override = ovMap["TORCH"]),
-        "BATTERY" to HomeTileItem("Battery", "${battery.percent}%", YamrajIcons.Battery, HomeDestination.BATTERY, accentArgb = if (battery.isCharging) 0xFF22C55E.toInt() else null, override = ovMap["BATTERY"]),
+        "TORCH" to HomeTileItem("Torch", if (torch.isOn) "ON" else "Ready", YamrajIcons.Torch, HomeDestination.TORCH, accentArgb = if (torch.isOn) config.warningColor else null, active = torch.isOn, override = ovMap["TORCH"]),
+        "BATTERY" to HomeTileItem("Battery", "${battery.percent}%", YamrajIcons.Battery, HomeDestination.BATTERY, accentArgb = if (battery.isCharging) config.successColor else null, override = ovMap["BATTERY"]),
         "NETWORK" to HomeTileItem("Network", network.shortLabel, YamrajIcons.Network, HomeDestination.NETWORK, override = ovMap["NETWORK"]),
         "TOOLS" to HomeTileItem("Tools", "Inspector", YamrajIcons.Tools, HomeDestination.TOOLS, override = ovMap["TOOLS"]),
         "STUDIO" to HomeTileItem("Studio", config.surfaceMode.label, YamrajIcons.Studio, HomeDestination.STUDIO, override = ovMap["STUDIO"]),
@@ -183,8 +180,9 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
                 .padding(horizontal = 16.dp)
-                .padding(top = if (config.layout.compactHeader) 10.dp else 16.dp, bottom = 136.dp)
+                .padding(top = if (config.layout.compactHeader) 10.dp else 16.dp, bottom = dockClearance)
         ) {
             // Hero Header
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -198,7 +196,7 @@ fun HomeScreen(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "${config.name} • ${config.glass.gpuTier.label} • v1.0",
+                        text = "${config.name} • ${config.glass.gpuTier.label} • v${BuildConfig.VERSION_NAME}",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(config.textSecondary),
                         maxLines = 1,
@@ -209,18 +207,18 @@ fun HomeScreen(
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(if (torch.isOn) Color(0xFFF59E0B).copy(alpha = 0.24f) else Color(config.surfaceElevated), CircleShape)
-                        .border(BorderStroke(1.dp, if (torch.isOn) Color(0xFFF59E0B) else Color(config.borderColor)), CircleShape)
+                        .background(if (torch.isOn) warnColor.copy(alpha = 0.24f) else Color(config.surfaceElevated), CircleShape)
+                        .border(BorderStroke(1.dp, if (torch.isOn) warnColor else Color(config.borderColor)), CircleShape)
                         .clickable { ctrl.haptic(HapticKind.CLICK); ctrl.sound(SoundEvent.CLICK); onToggleTorchQuick() }
                         .padding(horizontal = 12.dp, vertical = 9.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(YamrajIcons.Torch, "Quick Torch", tint = if (torch.isOn) Color(0xFFF59E0B) else Color(config.textSecondary), modifier = Modifier.size(16.dp))
+                        Icon(YamrajIcons.Torch, "Quick Torch", tint = if (torch.isOn) warnColor else Color(config.textSecondary), modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(5.dp))
                         Text(
                             text = if (torch.isOn) "ON" else "OFF",
                             style = FontManager.tabular(MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), mono),
-                            color = if (torch.isOn) Color(0xFFF59E0B) else Color(config.textPrimary)
+                            color = if (torch.isOn) warnColor else Color(config.textPrimary)
                         )
                     }
                 }
@@ -250,7 +248,6 @@ fun HomeScreen(
 
             Spacer(Modifier.height(14.dp))
 
-            // Live Telemetry Strip (uses tabular numeric family — zero cursive!)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 YamrajStatPill(
                     label = "Battery",
@@ -261,7 +258,7 @@ fun HomeScreen(
                 YamrajStatPill(
                     label = "Network",
                     value = if (network.hasValidatedInternet) network.shortLabel else "Offline",
-                    accent = if (network.hasValidatedInternet) Color(config.accentSecondary) else Color(config.warningColor),
+                    accent = if (network.hasValidatedInternet) Color(config.accentSecondary) else warnColor,
                     modifier = Modifier.weight(1.2f).clickable { ctrl.haptic(HapticKind.TICK); ctrl.sound(SoundEvent.TICK); onNavigate(HomeDestination.NETWORK) }
                 )
                 YamrajStatPill(
@@ -287,13 +284,23 @@ fun HomeScreen(
                         rowItems.forEach { item ->
                             val idx = tileCounter++
                             val staggerDelay = if (config.anim.staggerEntrance && !config.motion.reduceMotion) idx * config.motion.staggerMs else 0
+                            // True per-tile staggered entrance (BOTH alpha AND y slide wait for tileEntered!)
+                            var tileEntered by remember(item.destination.key) {
+                                mutableStateOf(!config.anim.staggerEntrance || config.motion.reduceMotion)
+                            }
+                            LaunchedEffect(item.destination.key) {
+                                if (!tileEntered) {
+                                    delay(staggerDelay.toLong())
+                                    tileEntered = true
+                                }
+                            }
                             val alphaAnim by animateFloatAsState(
-                                targetValue = if (entered) 1f else 0f,
-                                animationSpec = tween(durationMillis = config.motion.effectiveDuration(240), delayMillis = staggerDelay),
+                                targetValue = if (tileEntered) 1f else 0f,
+                                animationSpec = tween(durationMillis = config.motion.effectiveDuration(220)),
                                 label = "tile_alpha_$idx"
                             )
                             val yAnim by animateFloatAsState(
-                                targetValue = if (entered) 0f else 18f,
+                                targetValue = if (tileEntered) 0f else 22f,
                                 animationSpec = spring(dampingRatio = config.motion.dampingRatio, stiffness = config.motion.stiffness),
                                 label = "tile_y_$idx"
                             )
@@ -323,7 +330,7 @@ fun HomeScreen(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column {
                         Text("Style Packs • Live", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
-                        Text("1-tap switch • zero rebuild", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
+                        Text("Preserves layout, fonts & tile overrides", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                     }
                     Text(
                         text = "Studio →",
@@ -336,14 +343,14 @@ fun HomeScreen(
                 Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     YamrajPresets.all.take(6).forEach { preset ->
                         YamrajChip(preset.name, config.id == preset.id, {
-                            ctrl.replaceConfig(preset.copy(recentColors = config.recentColors))
-                            ctrl.notifyToast("Applied ${preset.name}")
+                            ctrl.replaceConfig(config.applyVisualPreset(preset, preserveUserLayoutAndAssets = true))
+                            ctrl.notifyToast("Applied ${preset.name} (layout kept)")
                         }, accentOverride = Color(preset.accentColor))
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                YamrajSlider(config.tileRadiusDp, { r -> ctrl.updateConfig { it.copy(tileRadiusDp = r) } }, valueRange = 6f..36f, label = "Global Tile Radius", valueLabel = "${config.tileRadiusDp.toInt()} dp")
-                YamrajSlider(config.glass.dockOpacity, { o -> ctrl.updateConfig { it.copy(glass = it.glass.copy(dockOpacity = o)) } }, valueRange = 0.55f..0.99f, label = "Dock Backing Opacity", valueLabel = "${(config.glass.dockOpacity * 100).toInt()}%")
+                YamrajSlider(config.tileRadiusDp, { r -> ctrl.updateConfig { it.copy(tileRadiusDp = r).markCustomEdited() } }, valueRange = 6f..36f, label = "Global Tile Radius", valueLabel = "${config.tileRadiusDp.toInt()} dp")
+                YamrajSlider(config.glass.dockOpacity, { o -> ctrl.updateConfig { it.copy(glass = it.glass.copy(dockOpacity = o)).markCustomEdited() } }, valueRange = 0.55f..0.99f, label = "Dock Backing Opacity", valueLabel = "${(config.glass.dockOpacity * 100).toInt()}%")
             }
         }
 
@@ -373,6 +380,9 @@ private fun HomeModuleTile(
     val shape = RoundedCornerShape(radius.dp)
     val displayTitle = ov?.customLabel ?: item.title
     val displayBadge = ov?.customSubtitle ?: item.badge
+    val pressShine = if (pressed && config.glass.touchRippleShine) {
+        Brush.verticalGradient(listOf(tint.copy(alpha = 0.28f), Color.Transparent))
+    } else null
 
     Column(
         modifier = modifier
@@ -386,6 +396,7 @@ private fun HomeModuleTile(
                 accentOverride = ov?.accentArgb?.let { Color(it) },
                 enableAnimatedShimmer = item.active
             )
+            .let { mod -> if (pressShine != null) mod.background(pressShine, shape) else mod }
             .combinedClickable(interactionSource = interaction, indication = null, onClick = onClick, onLongClick = onLongClick)
             .padding(vertical = 14.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

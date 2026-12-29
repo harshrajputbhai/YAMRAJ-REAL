@@ -4,6 +4,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.provider.Settings
+import android.view.WindowManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,7 +36,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,8 +64,10 @@ import com.yamraj.real.core.design.SoundEvent
 import com.yamraj.real.core.design.YamrajIcons
 import com.yamraj.real.core.hardware.BatterySnapshot
 import com.yamraj.real.core.hardware.DeviceInspector
+import com.yamraj.real.core.hardware.DeviceSpecSnapshot
 import com.yamraj.real.core.hardware.NetworkSnapshot
 import com.yamraj.real.core.hardware.TorchState
+import com.yamraj.real.core.hardware.findActivity
 import com.yamraj.real.core.security.SafeBootGuard
 import com.yamraj.real.core.system.ShizukuBridge
 import com.yamraj.real.ui.components.YamrajPrimaryButton
@@ -67,35 +75,63 @@ import com.yamraj.real.ui.components.YamrajSectionCard
 import com.yamraj.real.ui.components.YamrajSlider
 import com.yamraj.real.ui.components.YamrajStatPill
 import com.yamraj.real.ui.components.YamrajTopBar
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
 fun TorchScreen(torch: TorchState, onToggle: () -> Unit, onSetLevel: (Int) -> Unit, onBack: () -> Unit) {
+    val context = LocalContext.current
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
     val mono = LocalYamrajMonoFamily.current
-    val activeColor = Color(0xFFF59E0B)
+    val activeColor = Color(config.warningColor)
+    val onActiveColor = Color(ColorMath.bestOnColor(config.warningColor))
     val orbColor by animateColorAsState(if (torch.isOn) activeColor else Color(config.surfaceElevated), tween(240), label = "torch_orb")
+    val dockClearance = (config.layout.dockBottomOffsetDp + 108f).dp
     var softScreenMode by remember { mutableStateOf(false) }
+
+    // Soft Light BackHandler + max brightness + KEEP_SCREEN_ON lifecycle!
+    BackHandler(enabled = softScreenMode) { softScreenMode = false }
+    DisposableEffect(softScreenMode) {
+        val window = context.findActivity()?.window
+        val prevBrightness = window?.attributes?.screenBrightness ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        if (softScreenMode && window != null) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            window.attributes = window.attributes.apply { screenBrightness = 1.0f }
+        }
+        onDispose {
+            if (softScreenMode && window != null) {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                window.attributes = window.attributes.apply { screenBrightness = prevBrightness }
+            }
+        }
+    }
 
     if (softScreenMode) {
         Box(modifier = Modifier.fillMaxSize().background(Color(0xFFFFF8EC)).clickable { softScreenMode = false }, contentAlignment = Alignment.Center) {
-            Text("Tap anywhere to close Soft Light", style = MaterialTheme.typography.titleMedium, color = Color(0xFF1F2937))
+            Text("Max brightness Soft Light • Tap or Back to close", style = MaterialTheme.typography.titleSmall, color = Color(0xFF1F2937))
         }
         return
     }
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 136.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .padding(bottom = dockClearance)
+    ) {
         YamrajTopBar("Torch", if (torch.hasFlash) "Direct CameraManager control" else "No rear flash detected", onBack)
         Spacer(Modifier.height(22.dp))
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Box(modifier = Modifier.size(190.dp).clip(CircleShape).background(Brush.radialGradient(if (torch.isOn) listOf(activeColor.copy(alpha = 0.42f), Color.Transparent) else listOf(Color(config.borderColor).copy(alpha = 0.25f), Color.Transparent)), CircleShape), contentAlignment = Alignment.Center) {
                 Box(modifier = Modifier.size(134.dp).clip(CircleShape).background(orbColor, CircleShape).border(BorderStroke(2.dp, if (torch.isOn) Color.White.copy(alpha = 0.7f) else Color(config.borderColor)), CircleShape).clickable(enabled = torch.hasFlash) { ctrl.haptic(HapticKind.HEAVY_CLICK); ctrl.sound(SoundEvent.CLICK); onToggle() }, contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(YamrajIcons.Torch, "Toggle Torch", tint = if (torch.isOn) Color(0xFF140C00) else Color(config.textPrimary), modifier = Modifier.size(44.dp))
+                        Icon(YamrajIcons.Torch, "Toggle Torch", tint = if (torch.isOn) onActiveColor else Color(config.textPrimary), modifier = Modifier.size(44.dp))
                         Spacer(Modifier.height(4.dp))
-                        Text(if (torch.isOn) "ON" else "OFF", style = FontManager.tabular(MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), mono), color = if (torch.isOn) Color(0xFF140C00) else Color(config.textSecondary))
+                        Text(if (torch.isOn) "ON" else "OFF", style = FontManager.tabular(MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), mono), color = if (torch.isOn) onActiveColor else Color(config.textSecondary))
                     }
                 }
             }
@@ -109,7 +145,19 @@ fun TorchScreen(torch: TorchState, onToggle: () -> Unit, onSetLevel: (Int) -> Un
                 if (torch.supportsStrengthSlider) {
                     Text("Android 13+ hardware strength levels (1–${torch.maxStrengthLevel})", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                     Spacer(Modifier.height(10.dp))
-                    YamrajSlider(torch.currentLevel.toFloat(), { onSetLevel(it.roundToInt()) }, valueRange = 1f..torch.maxStrengthLevel.toFloat(), steps = (torch.maxStrengthLevel - 1).coerceAtLeast(1), label = "Beam Level", valueLabel = "${torch.currentLevel} / ${torch.maxStrengthLevel}", accentColor = activeColor)
+                    YamrajSlider(
+                        value = torch.currentLevel.toFloat(),
+                        onValueChange = { raw ->
+                            val lvl = raw.roundToInt().coerceIn(1, torch.maxStrengthLevel)
+                            // Avoid spamming Camera2 HAL when integer level hasn't changed!
+                            if (lvl != torch.currentLevel) onSetLevel(lvl)
+                        },
+                        valueRange = 1f..torch.maxStrengthLevel.toFloat(),
+                        steps = (torch.maxStrengthLevel - 1).coerceAtLeast(1),
+                        label = "Beam Level",
+                        valueLabel = "${torch.currentLevel} / ${torch.maxStrengthLevel}",
+                        accentColor = activeColor
+                    )
                 } else {
                     Text("This device or One UI build exposes ON/OFF torch only.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                 }
@@ -117,7 +165,7 @@ fun TorchScreen(torch: TorchState, onToggle: () -> Unit, onSetLevel: (Int) -> Un
             YamrajSectionCard {
                 Text("Screen Soft Light", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                 Spacer(Modifier.height(4.dp))
-                Text("Warm full-screen night lamp when rear LED flash is too harsh.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
+                Text("Warm full-screen lamp at max brightness with screen kept awake.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                 Spacer(Modifier.height(12.dp))
                 YamrajPrimaryButton("Open Soft Light", { softScreenMode = true }, outlined = true, modifier = Modifier.fillMaxWidth())
             }
@@ -129,10 +177,21 @@ fun TorchScreen(torch: TorchState, onToggle: () -> Unit, onSetLevel: (Int) -> Un
 fun BatteryScreen(battery: BatterySnapshot, onBack: () -> Unit) {
     val config = LocalYamrajConfig.current
     val mono = LocalYamrajMonoFamily.current
-    val ringColor = when { battery.percent <= 20 && !battery.isCharging -> Color(config.dangerColor); battery.isCharging -> Color(config.successColor); else -> Color(config.accentColor) }
+    val dockClearance = (config.layout.dockBottomOffsetDp + 108f).dp
+    val ringColor = when {
+        battery.percent <= 20 && !battery.isCharging -> Color(config.dangerColor)
+        battery.isCharging -> Color(config.successColor)
+        else -> Color(config.accentColor)
+    }
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 136.dp)) {
-        YamrajTopBar("Battery", "Live listener active only while viewing", onBack)
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .padding(bottom = dockClearance)
+    ) {
+        YamrajTopBar("Battery", "Active while app is foregrounded (ON_START/ON_STOP)", onBack)
         Spacer(Modifier.height(14.dp))
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Box(modifier = Modifier.size(176.dp), contentAlignment = Alignment.Center) {
@@ -157,7 +216,7 @@ fun BatteryScreen(battery: BatterySnapshot, onBack: () -> Unit) {
                 SpecRow("Power Source", battery.pluggedLabel); SpecDivider()
                 SpecRow("Health", battery.healthLabel); SpecDivider()
                 SpecRow("Technology", battery.technology)
-                if (battery.currentNowMa != null) { SpecDivider(); SpecRow("Current Draw", "${battery.currentNowMa} mA") }
+                if (battery.currentDisplay != null) { SpecDivider(); SpecRow("Current Flow", battery.currentDisplay) }
             }
         }
     }
@@ -167,9 +226,17 @@ fun BatteryScreen(battery: BatterySnapshot, onBack: () -> Unit) {
 fun NetworkScreen(network: NetworkSnapshot, onBack: () -> Unit) {
     val context = LocalContext.current
     val config = LocalYamrajConfig.current
+    val ctrl = LocalYamrajController.current
+    val dockClearance = (config.layout.dockBottomOffsetDp + 108f).dp
     val statusColor = if (network.hasValidatedInternet) Color(config.successColor) else Color(config.warningColor)
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 136.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .padding(bottom = dockClearance)
+    ) {
         YamrajTopBar("Network", "ConnectivityManager live readout", onBack)
         Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             YamrajSectionCard(accentHighlight = network.hasValidatedInternet) {
@@ -191,13 +258,19 @@ fun NetworkScreen(network: NetworkSnapshot, onBack: () -> Unit) {
             YamrajSectionCard {
                 Text("Floating System Panels", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                 Spacer(Modifier.height(4.dp))
-                Text("Non-root Android restricts silent Wi-Fi/Data toggles, so these open native floating sheets.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
+                Text("Launched from Activity context so native floating panels overlay smoothly.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                 Spacer(Modifier.height(12.dp))
-                YamrajPrimaryButton("Internet Connectivity Sheet", { DeviceInspector.openConnectivityPanel(context, "internet") }, icon = YamrajIcons.Network, modifier = Modifier.fillMaxWidth())
+                YamrajPrimaryButton("Internet Connectivity Sheet", {
+                    if (!DeviceInspector.openConnectivityPanel(context, "internet")) ctrl.notifyToast("Panel unavailable on this ROM")
+                }, icon = YamrajIcons.Network, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    YamrajPrimaryButton("Wi-Fi Panel", { DeviceInspector.openConnectivityPanel(context, "wifi") }, outlined = true, modifier = Modifier.weight(1f))
-                    YamrajPrimaryButton("Volume Panel", { DeviceInspector.openConnectivityPanel(context, "volume") }, outlined = true, modifier = Modifier.weight(1f))
+                    YamrajPrimaryButton("Wi-Fi Panel", {
+                        if (!DeviceInspector.openConnectivityPanel(context, "wifi")) ctrl.notifyToast("Wi-Fi panel unavailable")
+                    }, outlined = true, modifier = Modifier.weight(1f))
+                    YamrajPrimaryButton("Volume Panel", {
+                        if (!DeviceInspector.openConnectivityPanel(context, "volume")) ctrl.notifyToast("Volume panel unavailable")
+                    }, outlined = true, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -209,19 +282,40 @@ fun ToolsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
+    val dockClearance = (config.layout.dockBottomOffsetDp + 108f).dp
 
-    val specs = remember { DeviceInspector.readSpecs(context) }
+    var refreshKey by remember { mutableIntStateOf(0) }
+    var specs by remember { mutableStateOf(DeviceSpecSnapshot()) }
+    var crashCount by remember { mutableIntStateOf(0) }
     val motor = remember { ctrl.hapticsEngine.describeMotor() }
     val shizuku = remember { ShizukuBridge.checkStatus(context) }
-    val bootState = remember { SafeBootGuard.readState(context) }
+
+    // Async disk/StatFs/SafeBoot reads off the UI main thread!
+    LaunchedEffect(refreshKey) {
+        specs = withContext(Dispatchers.IO) { DeviceInspector.readSpecs(context) }
+        crashCount = withContext(Dispatchers.IO) { SafeBootGuard.readState(context).crashCount }
+    }
 
     var hexInput by remember { mutableStateOf("#22C55E") }
     val parsedColor = ColorMath.parseHex(hexInput, 0xFF22C55E.toInt())
     val r = (parsedColor ushr 16) and 0xFF; val g = (parsedColor ushr 8) and 0xFF; val b = parsedColor and 0xFF
     val ratioVsBlack = ColorMath.contrastRatio(parsedColor, 0xFF000000.toInt())
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 136.dp)) {
-        YamrajTopBar("Tools & Inspector", specs.manufacturerModel, onBack)
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .padding(bottom = dockClearance)
+    ) {
+        YamrajTopBar("Tools & Inspector", specs.manufacturerModel, onBack, trailing = {
+            Box(
+                modifier = Modifier.size(38.dp).clip(CircleShape).background(Color(config.surfaceElevated), CircleShape)
+                    .border(BorderStroke(1.dp, Color(config.borderColor)), CircleShape)
+                    .clickable { ctrl.haptic(HapticKind.TICK); refreshKey++ },
+                contentAlignment = Alignment.Center
+            ) { Icon(YamrajIcons.Refresh, "Refresh Specs", tint = Color(config.accentColor), modifier = Modifier.size(18.dp)) }
+        })
         Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             YamrajSectionCard {
                 Row(verticalAlignment = Alignment.CenterVertically) { Icon(YamrajIcons.Cpu, null, tint = Color(config.accentColor), modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp)); Text("Device Telemetry", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary)) }
@@ -236,7 +330,7 @@ fun ToolsScreen(onBack: () -> Unit) {
                 SpecRow("Storage", specs.storageSummary); SpecDivider()
                 SpecRow("Haptics Motor", motor.summary); SpecDivider()
                 SpecRow("AGSL Shaders", if (LiquidGlassEngine.supportsAgslShaders) "Supported" else "Fallback"); SpecDivider()
-                SpecRow("Safe-Boot Guard", if (bootState.crashCount == 0) "Healthy" else "${bootState.crashCount} crash(es)"); SpecDivider()
+                SpecRow("Safe-Boot Guard", if (crashCount == 0) "Healthy" else "$crashCount crash(es)"); SpecDivider()
                 SpecRow("Shizuku Slot", if (shizuku.installed) "v${shizuku.versionName}" else "Not installed")
             }
 
@@ -244,7 +338,7 @@ fun ToolsScreen(onBack: () -> Unit) {
                 Text("Hex ↔ RGB & Contrast Lab", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(modifier = Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Color(parsedColor)).border(BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)), RoundedCornerShape(12.dp)))
+                    Box(modifier = Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Color(parsedColor)).border(BorderStroke(1.dp, if (config.isDark) Color.White.copy(alpha = 0.35f) else Color(0xFF0F172A).copy(alpha = 0.25f)), RoundedCornerShape(12.dp)))
                     OutlinedTextField(value = hexInput, onValueChange = { hexInput = it.take(9) }, label = { Text("Hex") }, singleLine = true, modifier = Modifier.weight(1f), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(config.accentColor), unfocusedBorderColor = Color(config.borderColor), focusedTextColor = Color(config.textPrimary), unfocusedTextColor = Color(config.textPrimary)))
                 }
                 Spacer(Modifier.height(10.dp))
@@ -262,13 +356,21 @@ fun ToolsScreen(onBack: () -> Unit) {
                 Text("Safe System Shortcuts", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    YamrajPrimaryButton("Display", { DeviceInspector.openSystemSettings(context, Settings.ACTION_DISPLAY_SETTINGS) }, outlined = true, modifier = Modifier.weight(1f))
-                    YamrajPrimaryButton("Vibration", { DeviceInspector.openSystemSettings(context, Settings.ACTION_SOUND_SETTINGS) }, outlined = true, modifier = Modifier.weight(1f))
+                    YamrajPrimaryButton("Display", {
+                        if (!DeviceInspector.openSystemSettings(context, Settings.ACTION_DISPLAY_SETTINGS)) ctrl.notifyToast("Display settings unavailable")
+                    }, outlined = true, modifier = Modifier.weight(1f))
+                    YamrajPrimaryButton("Vibration", {
+                        if (!DeviceInspector.openSystemSettings(context, Settings.ACTION_SOUND_SETTINGS)) ctrl.notifyToast("Sound settings unavailable")
+                    }, outlined = true, modifier = Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    YamrajPrimaryButton("Developer", { DeviceInspector.openSystemSettings(context, Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) }, outlined = true, modifier = Modifier.weight(1f))
-                    YamrajPrimaryButton("App Info", { DeviceInspector.openSystemSettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }, outlined = true, modifier = Modifier.weight(1f))
+                    YamrajPrimaryButton("Developer", {
+                        if (!DeviceInspector.openSystemSettings(context, Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) ctrl.notifyToast("Enable Developer Options in Settings first")
+                    }, outlined = true, modifier = Modifier.weight(1f))
+                    YamrajPrimaryButton("App Info", {
+                        if (!DeviceInspector.openSystemSettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS)) ctrl.notifyToast("App Info unavailable")
+                    }, outlined = true, modifier = Modifier.weight(1f))
                 }
             }
         }

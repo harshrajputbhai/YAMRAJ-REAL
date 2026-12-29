@@ -83,15 +83,14 @@ fun ElasticDock(
     var dockWidthPx by remember { mutableFloatStateOf(1f) }
     var lastScrubIdx by remember { mutableIntStateOf(selectedIndex) }
 
-    // Smooth bottom gradient scrim prevents scrolled cards/buttons from bleeding behind the dock!
     Box(
         modifier = modifier
             .fillMaxWidth()
             .background(
                 Brush.verticalGradient(
                     0.0f to Color.Transparent,
-                    0.38f to bgOpaque.copy(alpha = 0.72f),
-                    0.78f to bgOpaque.copy(alpha = 0.94f),
+                    0.35f to bgOpaque.copy(alpha = 0.78f),
+                    0.75f to bgOpaque.copy(alpha = 0.96f),
                     1.0f to bgOpaque
                 )
             )

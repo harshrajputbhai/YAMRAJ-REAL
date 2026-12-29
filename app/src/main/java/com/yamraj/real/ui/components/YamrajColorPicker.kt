@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -61,6 +62,7 @@ import com.yamraj.real.core.design.ThemeConfig
 import com.yamraj.real.core.design.YamrajIcons
 import com.yamraj.real.core.design.yamrajSurface
 import java.util.Locale
+import kotlin.math.roundToInt
 
 private val CURATED_SWATCHES = listOf(
     0xFF000000.toInt(), 0xFF050806.toInt(), 0xFF0D1117.toInt(), 0xFF161B22.toInt(),
@@ -85,6 +87,7 @@ fun YamrajColorPickerDialog(
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
     val mono = LocalYamrajMonoFamily.current
+    val chromeContrast = if (config.isDark) Color.White else Color(0xFF0F172A)
 
     val startArgb = if (lockOpaque) ThemeConfig.enforceOpaque(initialColor) else initialColor
     val initialHsv = remember(startArgb) { FloatArray(3).also { android.graphics.Color.colorToHSV(startArgb, it) } }
@@ -95,8 +98,12 @@ fun YamrajColorPickerDialog(
     var alpha by remember { mutableFloatStateOf(if (lockOpaque) 1f else ((startArgb ushr 24) and 0xFF) / 255f) }
     var activeTab by remember { mutableIntStateOf(0) }
     var hexText by remember { mutableStateOf(ColorMath.toHex(startArgb, includeAlpha = !lockOpaque)) }
+    var hexError by remember { mutableStateOf<String?>(null) }
 
-    val currentArgb = android.graphics.Color.HSVToColor(if (lockOpaque) 255 else (alpha * 255f).toInt().coerceIn(0, 255), floatArrayOf(hue, sat, value))
+    val currentArgb = android.graphics.Color.HSVToColor(
+        if (lockOpaque) 255 else (alpha * 255f).roundToInt().coerceIn(0, 255),
+        floatArrayOf(hue, sat, value)
+    )
 
     val currentHue by rememberUpdatedState(hue)
     val currentSat by rememberUpdatedState(sat)
@@ -105,8 +112,12 @@ fun YamrajColorPickerDialog(
     val currentLockOpaque by rememberUpdatedState(lockOpaque)
 
     fun refreshHexFromCurrentHsv(h: Float, s: Float, v: Float, a: Float) {
-        val c = android.graphics.Color.HSVToColor(if (currentLockOpaque) 255 else (a * 255f).toInt().coerceIn(0, 255), floatArrayOf(h, s, v))
+        val c = android.graphics.Color.HSVToColor(
+            if (currentLockOpaque) 255 else (a * 255f).roundToInt().coerceIn(0, 255),
+            floatArrayOf(h, s, v)
+        )
         hexText = ColorMath.toHex(c, includeAlpha = !currentLockOpaque)
+        hexError = null
     }
 
     fun syncFromArgb(argb: Int) {
@@ -116,26 +127,31 @@ fun YamrajColorPickerDialog(
         hue = hsv[0]; sat = hsv[1]; value = hsv[2]
         alpha = if (lockOpaque) 1f else ((safe ushr 24) and 0xFF) / 255f
         hexText = ColorMath.toHex(safe, includeAlpha = !lockOpaque)
+        hexError = null
     }
 
     val tabs = listOf("Swatches", "Spectrum", "Hex/RGB", "Alpha", "Recent")
     val ratio = contrastReferenceArgb?.let { ColorMath.contrastRatio(ThemeConfig.enforceOpaque(currentArgb), ThemeConfig.enforceOpaque(it)) }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
                 .padding(horizontal = 18.dp, vertical = 24.dp)
-                .yamrajSurface(config, shape = RoundedCornerShape(26.dp), elevated = true, alphaFloor = 0.94f)
-                .padding(18.dp)
+                .yamrajSurface(config, shape = RoundedCornerShape(26.dp), elevated = true, alphaFloor = 0.96f)
                 .verticalScroll(rememberScrollState())
+                .padding(18.dp)
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleLarge, color = Color(config.textPrimary))
                     Text(ColorMath.toHex(currentArgb, !lockOpaque), style = FontManager.tabular(MaterialTheme.typography.labelMedium, mono), color = Color(config.textSecondary))
                 }
-                Box(modifier = Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Color(currentArgb)).border(BorderStroke(1.5.dp, Color.White.copy(alpha = 0.35f)), RoundedCornerShape(14.dp)))
+                Box(modifier = Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Color(currentArgb)).border(BorderStroke(1.5.dp, chromeContrast.copy(alpha = 0.35f)), RoundedCornerShape(14.dp)))
             }
 
             if (ratio != null) {
@@ -178,7 +194,7 @@ fun YamrajColorPickerDialog(
                         val selected = (sw and 0x00FFFFFF) == (currentArgb and 0x00FFFFFF)
                         Box(
                             modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(sw), CircleShape)
-                                .border(BorderStroke(if (selected) 2.5.dp else 1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.25f)), CircleShape)
+                                .border(BorderStroke(if (selected) 2.5.dp else 1.dp, if (selected) chromeContrast else chromeContrast.copy(alpha = 0.25f)), CircleShape)
                                 .clickable { ctrl.haptic(HapticKind.CLICK); ctrl.sound(SoundEvent.CLICK); syncFromArgb(sw) }
                         )
                     }
@@ -210,28 +226,41 @@ fun YamrajColorPickerDialog(
                     }
                 }
                 2 -> {
-                    val r = (currentArgb ushr 16) and 0xFF; val g = (currentArgb ushr 8) and 0xFF; val b = currentArgb and 0xFF
+                    val r = (currentArgb ushr 16) and 0xFF
+                    val g = (currentArgb ushr 8) and 0xFF
+                    val b = currentArgb and 0xFF
+                    val alphaByte = if (lockOpaque) 255 else (alpha * 255f).roundToInt().coerceIn(0, 255)
                     OutlinedTextField(
                         value = hexText,
                         onValueChange = { input ->
                             hexText = input.take(9)
-                            val parsed = ColorMath.parseHex(hexText, currentArgb)
-                            if (hexText.removePrefix("#").length in listOf(6, 8)) {
+                            if (ColorMath.isValidHex(hexText)) {
+                                hexError = null
+                                val parsed = ColorMath.parseHex(hexText, currentArgb)
                                 val safe = if (lockOpaque) ThemeConfig.enforceOpaque(parsed) else parsed
                                 val hsv = FloatArray(3); android.graphics.Color.colorToHSV(safe, hsv)
                                 hue = hsv[0]; sat = hsv[1]; value = hsv[2]
                                 alpha = if (lockOpaque) 1f else ((safe ushr 24) and 0xFF) / 255f
+                            } else {
+                                hexError = if (lockOpaque) "Enter 6-digit hex (#RRGGBB)" else "Enter 6 or 8-digit hex (#AARRGGBB)"
                             }
                         },
+                        isError = hexError != null,
+                        supportingText = hexError?.let { msg -> { Text(msg, color = Color(config.dangerColor)) } },
                         label = { Text(if (lockOpaque) "Hex (#RRGGBB)" else "Hex (#AARRGGBB)") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(config.accentColor), unfocusedBorderColor = Color(config.borderColor), focusedTextColor = Color(config.textPrimary), unfocusedTextColor = Color(config.textPrimary))
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color(config.accentColor),
+                            unfocusedBorderColor = Color(config.borderColor),
+                            focusedTextColor = Color(config.textPrimary),
+                            unfocusedTextColor = Color(config.textPrimary)
+                        )
                     )
-                    Spacer(Modifier.height(10.dp))
-                    YamrajSlider(r.toFloat(), { syncFromArgb(android.graphics.Color.argb((alpha * 255).toInt(), it.toInt(), g, b)) }, valueRange = 0f..255f, label = "Red", valueLabel = "$r", accentColor = Color(0xFFEF4444))
-                    YamrajSlider(g.toFloat(), { syncFromArgb(android.graphics.Color.argb((alpha * 255).toInt(), r, it.toInt(), b)) }, valueRange = 0f..255f, label = "Green", valueLabel = "$g", accentColor = Color(0xFF22C55E))
-                    YamrajSlider(b.toFloat(), { syncFromArgb(android.graphics.Color.argb((alpha * 255).toInt(), r, g, it.toInt())) }, valueRange = 0f..255f, label = "Blue", valueLabel = "$b", accentColor = Color(0xFF3B82F6))
+                    Spacer(Modifier.height(8.dp))
+                    YamrajSlider(r.toFloat(), { syncFromArgb(android.graphics.Color.argb(alphaByte, it.roundToInt(), g, b)) }, valueRange = 0f..255f, label = "Red", valueLabel = "$r", accentColor = Color(0xFFEF4444))
+                    YamrajSlider(g.toFloat(), { syncFromArgb(android.graphics.Color.argb(alphaByte, r, it.roundToInt(), b)) }, valueRange = 0f..255f, label = "Green", valueLabel = "$g", accentColor = Color(0xFF22C55E))
+                    YamrajSlider(b.toFloat(), { syncFromArgb(android.graphics.Color.argb(alphaByte, r, g, it.roundToInt())) }, valueRange = 0f..255f, label = "Blue", valueLabel = "$b", accentColor = Color(0xFF3B82F6))
                 }
                 3 -> {
                     if (lockOpaque) {
@@ -244,7 +273,7 @@ fun YamrajColorPickerDialog(
                             }
                         }
                     } else {
-                        YamrajSlider(alpha, { alpha = it; hexText = ColorMath.toHex(android.graphics.Color.HSVToColor((it * 255).toInt().coerceIn(0, 255), floatArrayOf(hue, sat, value)), true) }, valueRange = 0.10f..1f, label = "Opacity (Alpha)", valueLabel = "${(alpha * 100).toInt()}%")
+                        YamrajSlider(alpha, { a -> alpha = a; hexText = ColorMath.toHex(android.graphics.Color.HSVToColor((a * 255f).roundToInt().coerceIn(0, 255), floatArrayOf(hue, sat, value)), true); hexError = null }, valueRange = 0.10f..1f, label = "Opacity (Alpha)", valueLabel = "${(alpha * 100f).roundToInt()}%")
                         Spacer(Modifier.height(6.dp))
                         Text("Use translucent alpha for glass cards and borders, never root background.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                     }
@@ -253,7 +282,7 @@ fun YamrajColorPickerDialog(
                     if (recentColors.isEmpty()) Text("No recent colors yet.", style = MaterialTheme.typography.bodyMedium, color = Color(config.textSecondary))
                     else FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         recentColors.forEach { rc ->
-                            Box(modifier = Modifier.size(42.dp).clip(CircleShape).background(Color(if (lockOpaque) ThemeConfig.enforceOpaque(rc) else rc), CircleShape).border(BorderStroke(1.dp, Color.White.copy(alpha = 0.30f)), CircleShape).clickable { ctrl.haptic(HapticKind.CLICK); syncFromArgb(rc) })
+                            Box(modifier = Modifier.size(42.dp).clip(CircleShape).background(Color(if (lockOpaque) ThemeConfig.enforceOpaque(rc) else rc), CircleShape).border(BorderStroke(1.dp, chromeContrast.copy(alpha = 0.30f)), CircleShape).clickable { ctrl.haptic(HapticKind.CLICK); syncFromArgb(rc) })
                         }
                     }
                 }

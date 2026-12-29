@@ -7,6 +7,7 @@ import com.yamraj.real.core.db.VaultItemRecord
 import com.yamraj.real.core.design.ImportResult
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.security.SecureRandom
 import java.util.Arrays
 import javax.crypto.AEADBadTagException
@@ -22,6 +23,12 @@ data class PortableVaultEntry(
     val secret: String
 )
 
+data class BackupExportReport(
+    val envelopeJson: String,
+    val exportedCount: Int,
+    val failedTitles: List<String>
+)
+
 object VaultBackupManager {
     private const val MAGIC = "YAMRAJ_YMVAULT_V1"
     private const val PBKDF2_ITERATIONS = 210_000
@@ -29,29 +36,47 @@ object VaultBackupManager {
     private const val IV_BYTES = 12
     private const val GCM_TAG_BITS = 128
     private const val MAX_FILE_BYTES = 4 * 1024 * 1024
+    private const val TEMP_EXPORT_FILE = "ymvault_pending_export.tmp"
 
     fun encryptBackupJson(
         items: List<VaultItemRecord>,
         passphrase: String
-    ): ImportResult<Pair<String, Int>> {
+    ): ImportResult<BackupExportReport> {
         if (passphrase.length < 8) {
             return ImportResult.Error("Passphrase must be at least 8 characters")
         }
         val arr = JSONArray()
+        val failedTitles = ArrayList<String>()
         var exportedCount = 0
+
         for (item in items) {
-            val dec = VaultCrypto.decrypt(item.ciphertextB64, item.ivB64)
-            if (dec is CryptoResult.Ok) {
-                arr.put(
-                    JSONObject().apply {
-                        put("title", item.title)
-                        put("category", item.category)
-                        put("secret", dec.value)
-                    }
-                )
-                exportedCount++
+            val dec = VaultCrypto.decryptVaultEnvelope(
+                fallbackTitle = item.title,
+                fallbackCategory = item.category,
+                ciphertextB64 = item.ciphertextB64,
+                ivB64 = item.ivB64
+            )
+            when (dec) {
+                is CryptoResult.Ok -> {
+                    arr.put(
+                        JSONObject().apply {
+                            put("title", dec.value.title)
+                            put("category", dec.value.category)
+                            put("secret", dec.value.secret)
+                        }
+                    )
+                    exportedCount++
+                }
+                is CryptoResult.Error -> {
+                    failedTitles.add("${item.title} (#${item.id})")
+                }
             }
         }
+
+        if (exportedCount == 0 && items.isNotEmpty()) {
+            return ImportResult.Error("Could not decrypt any vault entry to export")
+        }
+
         val plainObj = JSONObject().apply {
             put("magic", MAGIC)
             put("exportedAt", System.currentTimeMillis())
@@ -79,7 +104,7 @@ object VaultBackupManager {
                 put("iv", Base64.encodeToString(iv, Base64.NO_WRAP))
                 put("ciphertext", Base64.encodeToString(ciphertext, Base64.NO_WRAP))
             }
-            ImportResult.Ok(envelope.toString(2) to exportedCount)
+            ImportResult.Ok(BackupExportReport(envelope.toString(2), exportedCount, failedTitles))
         } catch (e: Exception) {
             ImportResult.Error("Backup encryption failed: ${e.localizedMessage ?: "error"}")
         } finally {
@@ -139,6 +164,38 @@ object VaultBackupManager {
         } finally {
             Arrays.fill(chars, '\u0000')
         }
+    }
+
+    /**
+     * Stages the ALREADY-ENCRYPTED .ymvault envelope to private cacheDir so SAF picker
+     * activity recreation can never silently drop an in-flight export!
+     */
+    fun savePendingEncryptedExport(context: Context, encryptedEnvelopeJson: String) {
+        runCatching {
+            File(context.cacheDir, TEMP_EXPORT_FILE).writeText(encryptedEnvelopeJson, Charsets.UTF_8)
+        }
+    }
+
+    fun consumePendingEncryptedExport(context: Context): String? {
+        val f = File(context.cacheDir, TEMP_EXPORT_FILE)
+        if (!f.exists()) return null
+        return try {
+            f.readText(Charsets.UTF_8)
+        } catch (_: Exception) {
+            null
+        } finally {
+            runCatching {
+                if (f.exists()) {
+                    val zeros = ByteArray(f.length().toInt().coerceAtMost(65536))
+                    f.writeBytes(zeros)
+                    f.delete()
+                }
+            }
+        }
+    }
+
+    fun clearPendingExport(context: Context) {
+        runCatching { File(context.cacheDir, TEMP_EXPORT_FILE).delete() }
     }
 
     fun writeBackupToUri(context: Context, uri: Uri, payload: String): ImportResult<Unit> {

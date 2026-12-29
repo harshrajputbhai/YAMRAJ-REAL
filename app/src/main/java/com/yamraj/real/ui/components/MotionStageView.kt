@@ -18,7 +18,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -43,6 +45,7 @@ import com.yamraj.real.core.design.LocalYamrajConfig
 import com.yamraj.real.core.design.LocalYamrajController
 import com.yamraj.real.core.design.LottieJsonParser
 import com.yamraj.real.core.design.LottieLoadResult
+import com.yamraj.real.core.design.LottieRenderCache
 import com.yamraj.real.core.design.SoundEvent
 import com.yamraj.real.core.design.drawLottieComposition
 import com.yamraj.real.core.design.yamrajSurface
@@ -55,10 +58,11 @@ import kotlin.math.min
 import kotlin.math.sin
 
 @Composable
-private fun rememberLoopProgress(active: Boolean, durationMs: Int): Float {
-    if (!active) return 0.25f
+private fun rememberLoopProgressState(active: Boolean, durationMs: Int): State<Float> {
+    val staticState = remember { mutableFloatStateOf(0.25f) }
+    if (!active) return staticState
     val inf = rememberInfiniteTransition(label = "motion_stage_loop")
-    val p by inf.animateFloat(
+    return inf.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -67,7 +71,6 @@ private fun rememberLoopProgress(active: Boolean, durationMs: Int): Float {
         ),
         label = "motion_stage_p"
     )
-    return p
 }
 
 @Composable
@@ -87,6 +90,9 @@ fun MotionStageCard(
     val context = LocalContext.current
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
+    val lottieCache = remember { LottieRenderCache() }
+    val wavePath1 = remember { Path() }
+    val wavePath2 = remember { Path() }
 
     var isResumed by remember { mutableStateOf(true) }
     DisposableEffect(context) {
@@ -117,11 +123,12 @@ fun MotionStageCard(
     } else {
         (6000f / speed.coerceIn(0.25f, 2.5f)).toInt()
     }
-    val progress = rememberLoopProgress(animateNow, baseDurationMs)
-    val phase = progress * (2.0 * PI).toFloat()
+    // Read progressState.value ONLY inside Canvas DrawScope -> zero parent recompositions!
+    val progressState = rememberLoopProgressState(animateNow, baseDurationMs)
 
     val accent = Color(config.accentColor)
     val secondary = Color(config.accentSecondary)
+    val strokeTint = if (config.isDark) Color.White else Color(0xFF0F172A)
     val shape = RoundedCornerShape(config.cardRadiusDp.dp)
 
     Box(
@@ -137,12 +144,14 @@ fun MotionStageCard(
             }
     ) {
         if (preset == HeroAnimPreset.LOTTIE_ASSET && lottieComp != null) {
-            val frame = lottieComp.inFrame + progress * lottieComp.totalFrames
             Canvas(modifier = Modifier.fillMaxSize().padding(8.dp)) {
-                drawLottieComposition(lottieComp, frame)
+                val frame = lottieComp.inFrame + progressState.value * lottieComp.totalFrames
+                drawLottieComposition(lottieComp, frame, lottieCache)
             }
         } else {
             Canvas(modifier = Modifier.fillMaxSize()) {
+                val progress = progressState.value
+                val phase = progress * (2.0 * PI).toFloat()
                 val w = size.width
                 val h = size.height
                 val cx = w * 0.5f + tiltY * 22f
@@ -155,20 +164,9 @@ fun MotionStageCard(
                         val oy1 = cy + sin(phase * 1.2f) * (h * 0.16f)
                         val ox2 = cx - cos(phase * 0.9f) * (w * 0.22f)
                         val oy2 = cy + sin(phase) * (h * 0.18f)
-                        drawCircle(
-                            brush = Brush.radialGradient(listOf(accent.copy(alpha = 0.72f), Color.Transparent), Offset(ox1, oy1), baseR * 1.9f),
-                            radius = baseR * 1.9f, center = Offset(ox1, oy1)
-                        )
-                        drawCircle(
-                            brush = Brush.radialGradient(listOf(secondary.copy(alpha = 0.64f), Color.Transparent), Offset(ox2, oy2), baseR * 1.75f),
-                            radius = baseR * 1.75f, center = Offset(ox2, oy2)
-                        )
-                        drawCircle(
-                            color = Color.White.copy(alpha = 0.28f),
-                            radius = baseR * (0.72f + sin(phase * 2f) * 0.08f),
-                            center = Offset(cx, cy),
-                            style = Stroke(width = 1.6.dp.toPx())
-                        )
+                        drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = 0.72f), Color.Transparent), Offset(ox1, oy1), baseR * 1.9f), baseR * 1.9f, Offset(ox1, oy1))
+                        drawCircle(Brush.radialGradient(listOf(secondary.copy(alpha = 0.64f), Color.Transparent), Offset(ox2, oy2), baseR * 1.75f), baseR * 1.75f, Offset(ox2, oy2))
+                        drawCircle(strokeTint.copy(alpha = 0.28f), baseR * (0.72f + sin(phase * 2f) * 0.08f), Offset(cx, cy), style = Stroke(width = 1.6.dp.toPx()))
                     }
                     HeroAnimPreset.PULSE_RADAR -> {
                         for (i in 0..2) {
@@ -208,22 +206,22 @@ fun MotionStageCard(
                             drawCircle(accent, 4.5.dp.toPx(), Offset(cx + cos(ang) * baseR * 1.15f, cy + sin(ang) * baseR * 1.15f))
                         }
                         drawCircle(secondary, 3.8.dp.toPx(), Offset(cx + cos(-phase * 1.6f) * baseR * 0.72f, cy + sin(-phase * 1.6f) * baseR * 0.72f))
-                        drawCircle(Color.White.copy(alpha = 0.88f), 3.dp.toPx(), Offset(cx, cy))
+                        drawCircle(strokeTint.copy(alpha = 0.88f), 3.dp.toPx(), Offset(cx, cy))
                     }
                     HeroAnimPreset.WAVEFORM -> {
-                        val path1 = Path()
-                        val path2 = Path()
+                        wavePath1.reset()
+                        wavePath2.reset()
                         val steps = 44
                         for (i in 0..steps) {
                             val frac = i / steps.toFloat()
                             val x = frac * w
                             val y1 = cy + sin(frac * 10f + phase * 1.4f) * (h * 0.22f) * sin(frac * PI.toFloat())
                             val y2 = cy + cos(frac * 8f - phase * 1.1f) * (h * 0.16f) * sin(frac * PI.toFloat())
-                            if (i == 0) { path1.moveTo(x, y1); path2.moveTo(x, y2) }
-                            else { path1.lineTo(x, y1); path2.lineTo(x, y2) }
+                            if (i == 0) { wavePath1.moveTo(x, y1); wavePath2.moveTo(x, y2) }
+                            else { wavePath1.lineTo(x, y1); wavePath2.lineTo(x, y2) }
                         }
-                        drawPath(path1, Brush.horizontalGradient(listOf(accent, secondary)), style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
-                        drawPath(path2, Color.White.copy(alpha = 0.35f), style = Stroke(1.3.dp.toPx(), cap = StrokeCap.Round))
+                        drawPath(wavePath1, Brush.horizontalGradient(listOf(accent, secondary)), style = Stroke(2.2.dp.toPx(), cap = StrokeCap.Round))
+                        drawPath(wavePath2, strokeTint.copy(alpha = 0.35f), style = Stroke(1.3.dp.toPx(), cap = StrokeCap.Round))
                     }
                     HeroAnimPreset.NONE, HeroAnimPreset.LOTTIE_ASSET -> Unit
                 }

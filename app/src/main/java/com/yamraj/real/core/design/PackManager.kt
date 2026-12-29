@@ -1,11 +1,14 @@
 package com.yamraj.real.core.design
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.net.Uri
+import com.yamraj.real.core.db.YamrajDb
 import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -23,14 +26,27 @@ object PackManager {
     private const val MAX_ENTRY_BYTES = 18 * 1024 * 1024L
     private const val MAX_TOTAL_BYTES = 40 * 1024 * 1024L
 
-    fun exportYmPackZip(context: Context, uri: Uri, config: ThemeConfig): ImportResult<Int> {
+    fun exportYmPackZip(
+        context: Context,
+        uri: Uri,
+        config: ThemeConfig,
+        db: YamrajDb
+    ): ImportResult<Int> {
         return runCatching {
             var count = 0
             val out = context.contentResolver.openOutputStream(uri)
                 ?: return ImportResult.Error("Cannot open export destination")
 
+            val activeAssetFileName = if (config.anim.activeAssetId > 0L) {
+                db.getMotionAssetById(config.anim.activeAssetId)?.filePath?.let { File(it).name }
+                    ?: config.anim.activeAssetFileName
+            } else config.anim.activeAssetFileName
+
             ZipOutputStream(out.buffered()).use { zos ->
-                val themeBytes = config.sanitized().toJson(includeLocalPaths = false).toString(2).toByteArray(Charsets.UTF_8)
+                val themeBytes = config.sanitized()
+                    .toJson(includeLocalPaths = false, overrideAssetFileName = activeAssetFileName)
+                    .toString(2)
+                    .toByteArray(Charsets.UTF_8)
                 writeEntry(zos, "theme.json", themeBytes)
                 count++
 
@@ -42,17 +58,19 @@ object PackManager {
                     }
                 }
 
+                // Preserve real wallpaper extension (.jpg / .png / .webp)!
                 if (config.wallpaperPath.isNotBlank()) {
                     val wp = File(config.wallpaperPath)
                     if (wp.exists() && wp.isFile && wp.length() <= MAX_ENTRY_BYTES) {
-                        writeFileEntry(zos, "wallpaper/bg.jpg", wp)
+                        val ext = wp.extension.lowercase(Locale.US).takeIf { it in listOf("jpg", "jpeg", "png", "webp") } ?: "jpg"
+                        writeFileEntry(zos, "wallpaper/bg.$ext", wp)
                         count++
                     }
                 }
 
                 if (config.sound.customClickPath.isNotBlank()) {
                     val sfx = File(config.sound.customClickPath)
-                    if (sfx.exists() && sfx.isFile && sfx.length() <= 2 * 1024 * 1024L) {
+                    if (sfx.exists() && sfx.isFile && sfx.length() <= 1024 * 1024L) {
                         writeFileEntry(zos, "sfx/${sanitizeFilename(sfx.name, "click.wav")}", sfx)
                         count++
                     }
@@ -75,21 +93,30 @@ object PackManager {
         }
     }
 
-    fun importYmPackZip(context: Context, uri: Uri): ImportResult<PackImportSummary> {
+    /**
+     * Two-phase atomic restore:
+     * 1. Extracts & validates the ENTIRE archive inside cacheDir staging (never deletes existing data!).
+     * 2. Only AFTER complete validation succeeds, commits files, upserts motion_assets in SQLite,
+     *    remaps activeAssetId from activeAssetFileName, and invalidates SoundEngine cache.
+     */
+    fun importYmPackZip(
+        context: Context,
+        uri: Uri,
+        db: YamrajDb,
+        soundEngine: SoundEngine
+    ): ImportResult<PackImportSummary> {
         return runCatching {
             val ins = context.contentResolver.openInputStream(uri)
                 ?: return ImportResult.Error("Cannot open selected pack")
 
-            var parsedConfig: ThemeConfig? = null
-            var restoredFontPath = ""
-            var restoredFontName = ""
-            var restoredWallpaperPath = ""
-            var restoredSfxPath = ""
-            var restoredSfxName = ""
-            var assetCount = 0
-
             val stagingRoot = File(context.cacheDir, "ympack_stage_${System.currentTimeMillis()}").apply { mkdirs() }
             try {
+                var parsedConfig: ThemeConfig? = null
+                var stagedFont: File? = null
+                var stagedWallpaper: File? = null
+                var stagedSfx: File? = null
+                val stagedAssets = ArrayList<File>()
+
                 var entries = 0
                 var totalBytes = 0L
 
@@ -134,53 +161,102 @@ object PackManager {
                                 parsedConfig = ThemeConfig.fromJson(JSONObject(targetFile.readText(Charsets.UTF_8)))
                             }
                             rawName.startsWith("font/") -> {
-                                if (ThemeStore.isValidFontHeader(targetFile)) {
-                                    val destDir = File(context.filesDir, "yamraj_fonts").apply { mkdirs() }
-                                    val safe = sanitizeFilename(targetFile.name, "pack_font.ttf")
-                                    val dest = File(destDir, safe)
-                                    targetFile.copyTo(dest, overwrite = true)
-                                    restoredFontPath = dest.absolutePath
-                                    restoredFontName = safe.substringBeforeLast('.').replace('_', ' ')
-                                    FontManager.clearCache()
+                                if (!ThemeStore.isValidFontHeader(targetFile)) {
+                                    return ImportResult.Error("Archive contains an invalid font file")
                                 }
+                                stagedFont = targetFile
                             }
                             rawName.startsWith("wallpaper/") -> {
-                                val ext = targetFile.extension.lowercase()
+                                val ext = targetFile.extension.lowercase(Locale.US)
                                 if (ext in listOf("jpg", "jpeg", "png", "webp")) {
-                                    val destDir = File(context.filesDir, "yamraj_wallpapers").apply { mkdirs() }
-                                    destDir.listFiles()?.forEach { it.delete() }
-                                    val dest = File(destDir, "pack_bg_${System.currentTimeMillis()}.$ext")
-                                    targetFile.copyTo(dest, overwrite = true)
-                                    restoredWallpaperPath = dest.absolutePath
+                                    val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                    BitmapFactory.decodeFile(targetFile.absolutePath, opts)
+                                    if (opts.outWidth <= 0 || opts.outHeight <= 0) {
+                                        return ImportResult.Error("Archive contains a corrupted wallpaper")
+                                    }
+                                    stagedWallpaper = targetFile
                                 }
                             }
                             rawName.startsWith("sfx/") -> {
-                                val ext = targetFile.extension.lowercase()
+                                val ext = targetFile.extension.lowercase(Locale.US)
                                 if (ext in listOf("wav", "ogg", "mp3") && targetFile.length() <= 1024 * 1024L) {
-                                    val destDir = File(context.filesDir, "yamraj_custom_sfx").apply { mkdirs() }
-                                    destDir.listFiles()?.forEach { it.delete() }
-                                    val safe = sanitizeFilename(targetFile.name, "click.$ext")
-                                    val dest = File(destDir, safe)
-                                    targetFile.copyTo(dest, overwrite = true)
-                                    restoredSfxPath = dest.absolutePath
-                                    restoredSfxName = safe.substringBeforeLast('.').replace('_', ' ')
+                                    stagedSfx = targetFile
                                 }
                             }
                             rawName.startsWith("assets/") -> {
-                                val ext = targetFile.extension.lowercase()
-                                if (ext in listOf("json", "riv", "agsl")) {
-                                    val destDir = File(context.filesDir, "yamraj_assets").apply { mkdirs() }
-                                    val safe = sanitizeFilename(targetFile.name, "asset.$ext")
-                                    val dest = File(destDir, safe)
-                                    targetFile.copyTo(dest, overwrite = true)
-                                    assetCount++
+                                val ext = targetFile.extension.lowercase(Locale.US)
+                                if (ext in listOf("json", "riv", "agsl") && targetFile.length() <= 8 * 1024 * 1024L) {
+                                    stagedAssets.add(targetFile)
                                 }
                             }
                         }
                     }
                 }
 
+                // VALIDATION GATE: abort cleanly BEFORE touching existing user files!
                 val baseConfig = parsedConfig ?: return ImportResult.Error("Archive is missing theme.json")
+
+                var restoredFontPath = ""
+                var restoredFontName = ""
+                stagedFont?.let { sf ->
+                    val destDir = File(context.filesDir, "yamraj_fonts").apply { mkdirs() }
+                    val safe = sanitizeFilename(sf.name, "pack_font.ttf")
+                    val dest = File(destDir, safe)
+                    sf.copyTo(dest, overwrite = true)
+                    restoredFontPath = dest.absolutePath
+                    restoredFontName = safe.substringBeforeLast('.').replace('_', ' ')
+                    FontManager.clearCache()
+                }
+
+                var restoredWallpaperPath = ""
+                stagedWallpaper?.let { sw ->
+                    val ext = sw.extension.lowercase(Locale.US).ifBlank { "jpg" }
+                    val destDir = File(context.filesDir, "yamraj_wallpapers").apply { mkdirs() }
+                    destDir.listFiles()?.forEach { it.delete() }
+                    val dest = File(destDir, "pack_bg_${System.currentTimeMillis()}.$ext")
+                    sw.copyTo(dest, overwrite = true)
+                    restoredWallpaperPath = dest.absolutePath
+                }
+
+                var restoredSfxPath = ""
+                var restoredSfxName = ""
+                stagedSfx?.let { ss ->
+                    val destDir = File(context.filesDir, "yamraj_custom_sfx").apply { mkdirs() }
+                    destDir.listFiles()?.forEach { it.delete() }
+                    val safe = sanitizeFilename(ss.name, "click.${ss.extension.lowercase(Locale.US).ifBlank { "wav" }}")
+                    val dest = File(destDir, safe)
+                    ss.copyTo(dest, overwrite = true)
+                    restoredSfxPath = dest.absolutePath
+                    restoredSfxName = safe.substringBeforeLast('.').replace('_', ' ')
+                    soundEngine.invalidateCustomCache()
+                }
+
+                // Upsert EVERY restored motion asset into SQLite motion_assets & remap activeAssetId!
+                val assetsDir = File(context.filesDir, "yamraj_assets").apply { mkdirs() }
+                var assetCount = 0
+                var remappedAssetId = -1L
+                var remappedFileName = baseConfig.anim.activeAssetFileName
+                val wantedName = baseConfig.anim.activeAssetFileName
+                for (sa in stagedAssets) {
+                    val ext = sa.extension.lowercase(Locale.US)
+                    val safe = sanitizeFilename(sa.name, "asset.$ext")
+                    val dest = File(assetsDir, safe)
+                    sa.copyTo(dest, overwrite = true)
+                    val meta = MotionAssetEngine.inspectLocalAsset(dest)
+                    val rowId = db.upsertMotionAssetByPath(
+                        name = meta.name,
+                        format = meta.format,
+                        filePath = meta.filePath,
+                        summary = meta.summary,
+                        sizeBytes = meta.fileSizeBytes
+                    )
+                    if (wantedName.isNotBlank() && safe.equals(wantedName, ignoreCase = true)) {
+                        remappedAssetId = rowId
+                        remappedFileName = safe
+                    }
+                    assetCount++
+                }
+
                 val finalConfig = baseConfig.copy(
                     importedFontPath = if (restoredFontPath.isNotBlank()) restoredFontPath else baseConfig.importedFontPath,
                     importedFontName = if (restoredFontName.isNotBlank()) restoredFontName else baseConfig.importedFontName,
@@ -189,7 +265,14 @@ object PackManager {
                     bgMode = if (restoredWallpaperPath.isNotBlank()) BgMode.WALLPAPER else if (baseConfig.bgMode == BgMode.WALLPAPER) BgMode.GRADIENT_RADIAL else baseConfig.bgMode,
                     sound = if (restoredSfxPath.isNotBlank()) {
                         baseConfig.sound.copy(customClickPath = restoredSfxPath, customClickName = restoredSfxName)
-                    } else baseConfig.sound
+                    } else baseConfig.sound,
+                    anim = baseConfig.anim.copy(
+                        activeAssetId = remappedAssetId,
+                        activeAssetFileName = if (remappedAssetId > 0L) remappedFileName else "",
+                        heroPreset = if (baseConfig.anim.heroPreset == HeroAnimPreset.LOTTIE_ASSET && remappedAssetId <= 0L) {
+                            HeroAnimPreset.LIQUID_ORB
+                        } else baseConfig.anim.heroPreset
+                    )
                 ).sanitized()
 
                 ImportResult.Ok(

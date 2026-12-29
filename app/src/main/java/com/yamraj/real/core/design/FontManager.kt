@@ -92,20 +92,19 @@ object FontManager {
             FontSourceType.SYSTEM_MONO -> FontFamily.Monospace
             FontSourceType.BUNDLED_INTER -> loadBundledPrimary(context) ?: FontFamily.SansSerif
             FontSourceType.BUNDLED_MONO -> loadBundledMono(context) ?: FontFamily.Monospace
-            FontSourceType.IMPORTED -> loadImportedFont(config.importedFontPath) ?: FontFamily.SansSerif
+            FontSourceType.IMPORTED -> loadImportedFont(config.importedFontPath) ?: loadBundledPrimary(context) ?: FontFamily.SansSerif
         }
         familyCache[cacheKey] = family
         return family
     }
 
-    /**
-     * Prevents Samsung One UI cursive system fonts from leaking into numbers & spec readouts.
-     * Uses bundled JetBrains Mono if available, else active clean primary font with tabular numerals ("tnum").
-     */
     fun resolveNumericFamily(context: Context, config: ThemeConfig, primaryFamily: FontFamily): FontFamily {
         if (config.useSystemMonoForNumbers) return FontFamily.Monospace
-        val bundledMono = loadBundledMono(context)
-        return bundledMono ?: primaryFamily
+        return loadBundledMono(context) ?: primaryFamily
+    }
+
+    fun resolveSafeFallbackFamily(context: Context): FontFamily {
+        return loadBundledMono(context) ?: loadBundledPrimary(context) ?: FontFamily.SansSerif
     }
 
     fun tabular(style: TextStyle, numericFamily: FontFamily): TextStyle {
@@ -117,19 +116,24 @@ object FontManager {
 
     @SuppressLint("DiscouragedApi")
     private fun loadBundledPrimary(context: Context): FontFamily? {
+        val key = "__bundled_primary__"
+        familyCache[key]?.let { return it }
         val res = context.resources
         val pkg = context.packageName
         val nunitoFonts = nunitoNames.mapNotNull { (resName, w) ->
             val id = res.getIdentifier(resName, "font", pkg)
             if (id != 0) Font(resId = id, weight = w) else null
         }
-        if (nunitoFonts.isNotEmpty()) return FontFamily(nunitoFonts)
-
+        if (nunitoFonts.isNotEmpty()) {
+            return FontFamily(nunitoFonts).also { familyCache[key] = it }
+        }
         val interFonts = interNames.mapNotNull { (resName, w) ->
             val id = res.getIdentifier(resName, "font", pkg)
             if (id != 0) Font(resId = id, weight = w) else null
         }
-        return if (interFonts.isNotEmpty()) FontFamily(interFonts) else null
+        return if (interFonts.isNotEmpty()) {
+            FontFamily(interFonts).also { familyCache[key] = it }
+        } else null
     }
 
     @SuppressLint("DiscouragedApi")
@@ -152,27 +156,25 @@ object FontManager {
         }.getOrNull()
     }
 
+    /**
+     * IMPORTANT (P0-04 Fix):
+     * Scaling is applied ONCE via LocalDensity.fontScale in YamrajRealTheme!
+     * Do NOT multiply size.sp by systemFontScale or appFontScale here (avoids quadratic s^2 inflation).
+     */
     fun buildTypography(
         fontFamily: FontFamily,
-        config: ThemeConfig,
-        systemFontScale: Float
+        config: ThemeConfig
     ): Typography {
-        val effectiveScale = if (config.followSystemFontScale) {
-            (config.appFontScale * systemFontScale).coerceIn(0.75f, 1.50f)
-        } else {
-            config.appFontScale.coerceIn(0.78f, 1.38f)
-        }
         val ls = config.letterSpacingSp
         val lh = config.lineHeightMultiplier
         val headerW = FontWeight(config.headerWeight.weightValue)
 
         fun ts(size: Float, weight: FontWeight, extraTracking: Float = 0f): TextStyle {
-            val scaled = size * effectiveScale
             return TextStyle(
                 fontFamily = fontFamily,
                 fontWeight = weight,
-                fontSize = scaled.sp,
-                lineHeight = (scaled * lh).sp,
+                fontSize = size.sp,
+                lineHeight = (size * lh).sp,
                 letterSpacing = (ls + extraTracking).sp
             )
         }
@@ -191,5 +193,13 @@ object FontManager {
             labelMedium = ts(12f, FontWeight.Medium, 0.12f),
             labelSmall = ts(10.5f, FontWeight.Medium, 0.15f)
         )
+    }
+
+    fun computeTargetFontScale(config: ThemeConfig, systemFontScale: Float): Float {
+        return if (config.followSystemFontScale) {
+            (config.appFontScale * systemFontScale).coerceIn(0.75f, 1.50f)
+        } else {
+            config.appFontScale.coerceIn(0.78f, 1.38f)
+        }
     }
 }

@@ -10,12 +10,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,31 +29,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.yamraj.real.core.design.FontManager
-import com.yamraj.real.core.design.LocalYamrajMonoFamily
 import com.yamraj.real.core.design.YamrajIcons
 import com.yamraj.real.core.security.SafeBootState
 
 @Composable
 fun SafeModeScreen(
     state: SafeBootState,
+    safeFontFamily: FontFamily,
     onDisableShadersAndContinue: () -> Unit,
     onResetThemeAndContinue: () -> Unit,
     onContinueUnchanged: () -> Unit
 ) {
     val context = LocalContext.current
-    val mono = LocalYamrajMonoFamily.current
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF060908))
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 32.dp),
+            .padding(horizontal = 20.dp, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(20.dp))
         Box(
             modifier = Modifier
                 .size(72.dp)
@@ -63,7 +69,7 @@ fun SafeModeScreen(
         Text("Safe Mode Recovery", style = MaterialTheme.typography.headlineMedium, color = Color.White)
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "YAMRAJ REAL detected ${state.crashCount} consecutive startup crashes. Your Notes, Vault secrets and Saved Themes are untouched.",
+            text = "YAMRAJ REAL detected ${state.crashCount} consecutive crashes. Your Notes, Vault secrets and Saved Themes are untouched.",
             style = MaterialTheme.typography.bodyMedium,
             color = Color(0xFFCBD5E1)
         )
@@ -81,7 +87,7 @@ fun SafeModeScreen(
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = state.lastCrashTrace.take(900),
-                    style = FontManager.tabular(MaterialTheme.typography.labelSmall, mono),
+                    style = FontManager.tabular(MaterialTheme.typography.labelSmall, safeFontFamily),
                     color = Color(0xFFE2E8F0)
                 )
             }
@@ -109,10 +115,10 @@ fun SafeModeScreen(
 
 @Composable
 private fun SafeModeActionButton(label: String, bg: Color, fg: Color, onClick: () -> Unit) {
-    androidx.compose.material3.Button(
+    Button(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
-        colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = bg, contentColor = fg),
+        colors = ButtonDefaults.buttonColors(containerColor = bg, contentColor = fg),
         modifier = Modifier.fillMaxWidth().height(50.dp)
     ) {
         Text(label, style = MaterialTheme.typography.labelLarge)
