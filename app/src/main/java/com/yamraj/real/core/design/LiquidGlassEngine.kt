@@ -351,7 +351,7 @@ half4 main(float2 fragCoord) {
             sh.setFloatUniform("uIridescence", iridescence.coerceIn(0f, 1f))
             sh.setFloatUniform("uTintA", a.red, a.green, a.blue, 1f)
             sh.setFloatUniform("uTintB", b.red, b.green, b.blue, 1f)
-            return auroraBrush!!
+            return auroraBrush ?: ShaderBrush(sh).also { auroraBrush = it }
         }
     }
 }

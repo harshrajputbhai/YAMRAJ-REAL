@@ -247,7 +247,7 @@ fun SettingsScreen(
         if (uri != null) {
             ModulePresetIO.importFullBundleZip(context, uri)
                 .onSuccess { (rawJson, count) ->
-                    ctrl.updateConfig { ThemeConfig.fromJson(JSONObject(rawJson)) }
+                    runCatching { JSONObject(rawJson) }.onSuccess { j -> ctrl.updateConfig { ThemeConfig.fromJson(j) } }
                     ctrl.notifyToast("Imported .ymtheme bundle ($count assets)")
                 }
                 .onFailure { ctrl.notifyToast("Bundle import failed: ${it.message}") }

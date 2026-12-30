@@ -177,7 +177,7 @@ object PackManager {
 
                         when {
                             rawName == "theme.json" -> {
-                                parsedConfig = ThemeConfig.fromJson(JSONObject(targetFile.readText(Charsets.UTF_8)))
+                                parsedConfig = runCatching { ThemeConfig.fromJson(JSONObject(targetFile.readText(Charsets.UTF_8))) }.getOrElse { return ImportResult.Error("Archive contains an invalid theme.json") }
                             }
                             rawName.startsWith("font/") -> {
                                 if (!ThemeStore.isValidFontHeader(targetFile)) {

@@ -140,7 +140,7 @@ object VaultBackupManager {
             val plain = String(plainBytes, Charsets.UTF_8)
             Arrays.fill(plainBytes, 0.toByte())
 
-            val obj = JSONObject(plain)
+            val obj = runCatching { JSONObject(plain) }.getOrElse { return ImportResult.Error("Corrupted backup data") }
             if (obj.optString("magic") != MAGIC) {
                 return ImportResult.Error("Invalid backup header")
             }

@@ -383,10 +383,7 @@ private fun YamrajAppRoot(
 
     // Smart Back navigation: sub-screens inside Settings return to Settings; tabs return to Home!
     BackHandler(enabled = route != AppRoute.Tab(DockTabId.HOME)) {
-        route = when (route) {
-            is AppRoute.Tab -> AppRoute.Tab(DockTabId.HOME)
-            else -> AppRoute.Tab(DockTabId.SETTINGS)
-        }
+        navigateBack(if (route is AppRoute.Tab) AppRoute.Tab(DockTabId.HOME) else AppRoute.Tab(DockTabId.SETTINGS))
     }
 
     fun toggleTorch(nextOn: Boolean? = null, level: Int = torch.currentLevel) {

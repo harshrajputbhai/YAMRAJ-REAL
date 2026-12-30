@@ -140,7 +140,7 @@ data class ElementFontOverride(
         fun fromJson(obj: JSONObject?): ElementFontOverride {
             if (obj == null) return ElementFontOverride()
             val src = runCatching {
-                FontSourceType.valueOf(obj.optString("fontSource", FontSourceType.BUNDLED_INTER.name))
+                runCatching { FontSourceType.valueOf(obj.optString("fontSource", FontSourceType.BUNDLED_INTER.name)) }.getOrDefault(FontSourceType.BUNDLED_INTER)
             }.getOrDefault(FontSourceType.BUNDLED_INTER)
             val w = if (obj.has("weight")) {
                 runCatching { HeaderWeightOption.valueOf(obj.optString("weight")) }.getOrNull()
@@ -235,7 +235,7 @@ data class BrandConfig(
         fun fromJson(obj: JSONObject?): BrandConfig {
             if (obj == null) return BrandConfig()
             val align = runCatching {
-                HomeTitleAlignment.valueOf(obj.optString("homeTitleAlignment", HomeTitleAlignment.TOP_CENTER.name))
+                runCatching { HomeTitleAlignment.valueOf(obj.optString("homeTitleAlignment", HomeTitleAlignment.TOP_CENTER.name)) }.getOrDefault(HomeTitleAlignment.TOP_CENTER)
             }.getOrDefault(HomeTitleAlignment.TOP_CENTER)
             val labelsObj = obj.optJSONObject("dockLabels")
             val fontsObj = obj.optJSONObject("dockFonts")
