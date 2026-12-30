@@ -13,3 +13,7 @@
 # Suppress optional API 31+/33+ runtime graphics warnings on older lint checks
 -dontwarn android.graphics.RuntimeShader
 -dontwarn android.graphics.RenderEffect
+
+# Fix R8 missing class error from snakeyaml
+-dontwarn java.beans.**
+-dontwarn org.yaml.snakeyaml.**
