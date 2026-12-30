@@ -2,6 +2,7 @@ package com.yamraj.real.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -411,6 +412,9 @@ fun SecurityPrivacyScreen(
 
     // Add Manual Target Dialog
     if (showAddTargetDialog) {
+        val catalogItems by SecurityRegistry.catalog.collectAsState()
+        val activeIds = areas.map { it.id }.toSet()
+        var showManualInput by remember { mutableStateOf(false) }
         var newTitle by remember { mutableStateOf("") }
         var newSub by remember { mutableStateOf("") }
         Dialog(onDismissRequest = { showAddTargetDialog = false }) {
@@ -422,46 +426,101 @@ fun SecurityPrivacyScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("Add Protected Area", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
-                BasicTextField(
-                    value = newTitle,
-                    onValueChange = { newTitle = it.take(40) },
-                    singleLine = true,
-                    textStyle = TextStyle(color = Color(config.textPrimary), fontSize = 15.sp),
-                    cursorBrush = SolidColor(accent),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(config.bgColor).copy(alpha = 0.5f))
-                        .border(BorderStroke(1.dp, Color(config.borderColor)), RoundedCornerShape(12.dp))
-                        .padding(12.dp)
-                )
-                Text("Description (optional)", style = MaterialTheme.typography.labelSmall, color = Color(config.textSecondary))
-                BasicTextField(
-                    value = newSub,
-                    onValueChange = { newSub = it.take(60) },
-                    singleLine = true,
-                    textStyle = TextStyle(color = Color(config.textPrimary), fontSize = 14.sp),
-                    cursorBrush = SolidColor(accent),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color(config.bgColor).copy(alpha = 0.5f))
-                        .border(BorderStroke(1.dp, Color(config.borderColor)), RoundedCornerShape(12.dp))
-                        .padding(12.dp)
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    YamrajPrimaryButton("Cancel", { showAddTargetDialog = false }, outlined = true, modifier = Modifier.weight(1f))
-                    YamrajPrimaryButton("Add", {
-                        if (newTitle.isNotBlank()) {
-                            SecurityRegistry.addManualTarget(context, newTitle, newSub)
-                            showAddTargetDialog = false
+
+                if (!showManualInput) {
+                    if (catalogItems.isEmpty()) {
+                        Text(
+                            "Pehle jis screen/feature ko lock karna hai use ek baar open karo — wo yahan automatically aa jayegi.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(config.textSecondary)
+                        )
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 260.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            catalogItems.forEach { item ->
+                                val alreadyAdded = item.id in activeIds
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(config.bgColor).copy(alpha = if (alreadyAdded) 0.35f else 0.55f))
+                                        .border(
+                                            BorderStroke(1.dp, if (alreadyAdded) accent.copy(alpha = 0.45f) else Color(config.borderColor)),
+                                            RoundedCornerShape(12.dp)
+                                        )
+                                        .clickable(enabled = !alreadyAdded) {
+                                            SecurityRegistry.addFromCatalog(context, item)
+                                            showAddTargetDialog = false
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(item.title, style = MaterialTheme.typography.bodyMedium, color = Color(config.textPrimary))
+                                        Text(item.subtitle, style = MaterialTheme.typography.labelSmall, color = Color(config.textSecondary))
+                                    }
+                                    Text(
+                                        if (alreadyAdded) "Added" else "+ Add",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (alreadyAdded) Color(config.textSecondary) else accent
+                                    )
+                                }
+                            }
                         }
-                    }, modifier = Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        YamrajPrimaryButton("Close", { showAddTargetDialog = false }, outlined = true, modifier = Modifier.weight(1f))
+                        YamrajPrimaryButton("Manual", { showManualInput = true }, modifier = Modifier.weight(1f))
+                    }
+                } else {
+                    BasicTextField(
+                        value = newTitle,
+                        onValueChange = { newTitle = it.take(40) },
+                        singleLine = true,
+                        textStyle = TextStyle(color = Color(config.textPrimary), fontSize = 15.sp),
+                        cursorBrush = SolidColor(accent),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(config.bgColor).copy(alpha = 0.5f))
+                            .border(BorderStroke(1.dp, Color(config.borderColor)), RoundedCornerShape(12.dp))
+                            .padding(12.dp)
+                    )
+                    Text("Description (optional)", style = MaterialTheme.typography.labelSmall, color = Color(config.textSecondary))
+                    BasicTextField(
+                        value = newSub,
+                        onValueChange = { newSub = it.take(60) },
+                        singleLine = true,
+                        textStyle = TextStyle(color = Color(config.textPrimary), fontSize = 14.sp),
+                        cursorBrush = SolidColor(accent),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(config.bgColor).copy(alpha = 0.5f))
+                            .border(BorderStroke(1.dp, Color(config.borderColor)), RoundedCornerShape(12.dp))
+                            .padding(12.dp)
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        YamrajPrimaryButton("Back", { showManualInput = false }, outlined = true, modifier = Modifier.weight(1f))
+                        YamrajPrimaryButton("Add", {
+                            if (newTitle.isNotBlank()) {
+                                SecurityRegistry.addManualTarget(context, newTitle, newSub)
+                                showAddTargetDialog = false
+                            }
+                        }, modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }
     }
 
+    
     // Key & Backup Management Dialog
     if (showKeyMgmtDialog) {
         Dialog(

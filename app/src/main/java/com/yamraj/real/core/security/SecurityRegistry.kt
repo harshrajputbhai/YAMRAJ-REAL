@@ -18,10 +18,14 @@ data class ProtectedArea(
 object SecurityRegistry {
     private const val PREFS_NAME = "yamraj_security_privacy_registry"
     private const val KEY_AREAS_JSON = "protected_areas_json"
+    private const val KEY_CATALOG_JSON = "catalog_areas_json"
     private const val KEY_ALLOW_SCREENSHOTS = "allow_screenshots"
 
     private val _areas = MutableStateFlow<List<ProtectedArea>>(defaultAreas())
     val areas: StateFlow<List<ProtectedArea>> = _areas.asStateFlow()
+
+    private val _catalog = MutableStateFlow<List<ProtectedArea>>(emptyList())
+    val catalog: StateFlow<List<ProtectedArea>> = _catalog.asStateFlow()
 
     private val _allowScreenshots = MutableStateFlow(true)
     val allowScreenshots: StateFlow<Boolean> = _allowScreenshots.asStateFlow()
@@ -62,7 +66,32 @@ object SecurityRegistry {
                     _areas.value = parsed
                 }
             }
-            initialized = true
+            val rawCat = prefs.getString(KEY_CATALOG_JSON, null)
+                if (!rawCat.isNullOrBlank()) {
+                    val parsedCat = runCatching {
+                        val arr = JSONArray(rawCat)
+                        buildList {
+                            for (i in 0 until arr.length()) {
+                                val o = arr.optJSONObject(i) ?: continue
+                                val id = o.optString("id").trim()
+                                if (id.isEmpty()) continue
+                                add(
+                                    ProtectedArea(
+                                        id = id,
+                                        title = o.optString("title", id),
+                                        subtitle = o.optString("subtitle", "Protected area"),
+                                        locked = false,
+                                        isManual = false
+                                    )
+                                )
+                            }
+                        }
+                    }.getOrNull()
+                    if (parsedCat != null) {
+                        _catalog.value = parsedCat.sortedBy { it.title.lowercase() }
+                    }
+                }
+                initialized = true
         }
     }
 
@@ -82,6 +111,60 @@ object SecurityRegistry {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putString(KEY_AREAS_JSON, arr.toString())
             .apply()
+    }
+
+    private fun persistCatalog(context: Context, list: List<ProtectedArea>) {
+        val arr = JSONArray()
+        list.forEach { a ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", a.id)
+                    put("title", a.title)
+                    put("subtitle", a.subtitle)
+                }
+            )
+        }
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_CATALOG_JSON, arr.toString())
+            .apply()
+    }
+
+    fun registerInCatalog(
+        context: Context,
+        id: String,
+        title: String,
+        subtitle: String
+    ) {
+        ensureLoaded(context)
+        val cleanId = id.trim()
+        if (cleanId.isEmpty()) return
+        val cleanTitle = title.trim().ifEmpty { cleanId }
+        val cleanSub = subtitle.trim().ifEmpty { "Protected area" }
+        val current = _catalog.value
+        val existing = current.find { it.id == cleanId }
+        if (existing != null && existing.title == cleanTitle && existing.subtitle == cleanSub) {
+            return
+        }
+        val updated = (current.filterNot { it.id == cleanId } +
+            ProtectedArea(cleanId, cleanTitle, cleanSub, locked = false, isManual = false))
+            .sortedBy { it.title.lowercase() }
+        _catalog.value = updated
+        persistCatalog(context, updated)
+    }
+
+    fun addFromCatalog(context: Context, item: ProtectedArea) {
+        ensureLoaded(context)
+        val current = _areas.value
+        if (current.any { it.id == item.id }) return
+        val next = current + ProtectedArea(
+            id = item.id,
+            title = item.title,
+            subtitle = item.subtitle,
+            locked = true,
+            isManual = true
+        )
+        _areas.value = next
+        persistAreas(context, next)
     }
 
     fun registerIfMissing(
