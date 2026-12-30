@@ -955,14 +955,14 @@ YamrajSectionCard {
                 SettingsNavRow(
                             icon = YamrajIcons.Labs,
                             tint = Color(config.accentColor),
-                            title = "Motion & Shader Lab",
+                            title = "Animation Effects",
                             subtitle = "Animations & effects",
                             badge = config.anim.heroPreset.label,
                             onClick = { onOpenDestination(SettingsDestination.LABS_TOOLS) }
                         )
             }
 YamrajSectionCard {
-                        Text("Motion Physics", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                        Text("Motion", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                         Spacer(Modifier.height(10.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             MotionPreset.entries.forEach { preset ->
@@ -973,22 +973,22 @@ YamrajSectionCard {
                         }
                         Spacer(Modifier.height(10.dp))
                         YamrajToggleRow("Reduce Motion", config.motion.reduceMotion, { r -> ctrl.updateConfig { it.copy(motion = it.motion.copy(reduceMotion = r)) } })
-                        YamrajToggleRow("3D Touch Card Tilt", config.motion.enable3DTilt, { t -> ctrl.updateConfig { it.copy(motion = it.motion.copy(enable3DTilt = t)) } }, subtitle = "Inside Motion & Shader Lab")
-                        YamrajSlider(config.motion.durationScale, { v -> ctrl.updateConfig { it.copy(motion = it.motion.copy(durationScale = v)) } }, valueRange = 0.2f..2.0f, label = "Duration Scale", valueLabel = String.format(Locale.US, "%.2fx", config.motion.durationScale))
-                        YamrajSlider(config.motion.pressScale, { v -> ctrl.updateConfig { it.copy(motion = it.motion.copy(pressScale = v)) } }, valueRange = 0.88f..0.99f, label = "Press Bounce Scale", valueLabel = String.format(Locale.US, "%.2fx", config.motion.pressScale))
+                        YamrajToggleRow("Card Tilt Effect", config.motion.enable3DTilt, { t -> ctrl.updateConfig { it.copy(motion = it.motion.copy(enable3DTilt = t)) } }, subtitle = "Applies to interactive cards")
+                        YamrajSlider(config.motion.durationScale, { v -> ctrl.updateConfig { it.copy(motion = it.motion.copy(durationScale = v)) } }, valueRange = 0.2f..2.0f, label = "Animation Speed", valueLabel = String.format(Locale.US, "%.2fx", config.motion.durationScale))
+                        YamrajSlider(config.motion.pressScale, { v -> ctrl.updateConfig { it.copy(motion = it.motion.copy(pressScale = v)) } }, valueRange = 0.88f..0.99f, label = "Press Feedback Scale", valueLabel = String.format(Locale.US, "%.2fx", config.motion.pressScale))
                 Spacer(Modifier.height(8.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    YamrajPrimaryButton(text = "Export Motion JSON", onClick = { motionExportLauncher.launch("yamraj_motion.json") }, outlined = true, modifier = Modifier.weight(1f))
-                    YamrajPrimaryButton(text = "Import Motion JSON", onClick = { motionImportLauncher.launch(arrayOf("application/json", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+                    YamrajPrimaryButton(text = "Export Motion Preset", onClick = { motionExportLauncher.launch("yamraj_motion.json") }, outlined = true, modifier = Modifier.weight(1f))
+                    YamrajPrimaryButton(text = "Import Motion Preset", onClick = { motionImportLauncher.launch(arrayOf("application/json", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
                 }
                     }
 
                     YamrajSectionCard {
-                        Row(verticalAlignment = Alignment.CenterVertically) { Icon(YamrajIcons.Volume, null, tint = Color(config.accentColor), modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp)); Text("Micro-Click SFX", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary)) }
+                        Row(verticalAlignment = Alignment.CenterVertically) { Icon(YamrajIcons.Volume, null, tint = Color(config.accentColor), modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp)); Text("System Sounds", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary)) }
                         Spacer(Modifier.height(6.dp))
-                        YamrajToggleRow("Enable Click SFX", config.sound.enabled, { e -> ctrl.updateConfig { it.copy(sound = it.sound.copy(enabled = e)) } })
+                        YamrajToggleRow("UI Sound Effects", config.sound.enabled, { e -> ctrl.updateConfig { it.copy(sound = it.sound.copy(enabled = e)) } })
                         YamrajToggleRow("Respect Silent / Vibrate Mode", config.sound.respectRingerMode, { r -> ctrl.updateConfig { it.copy(sound = it.sound.copy(respectRingerMode = r)) } })
-                        YamrajSlider(config.sound.masterVolume, { v -> ctrl.updateConfig { it.copy(sound = it.sound.copy(masterVolume = v)) } }, valueRange = 0f..1f, label = "SFX Volume", valueLabel = "${(config.sound.masterVolume * 100).toInt()}%")
+                        YamrajSlider(config.sound.masterVolume, { v -> ctrl.updateConfig { it.copy(sound = it.sound.copy(masterVolume = v)) } }, valueRange = 0f..1f, label = "Sound Volume", valueLabel = "${(config.sound.masterVolume * 100).toInt()}%")
                         Spacer(Modifier.height(6.dp))
                         YamrajSegmentedControl(ClickSoundStyle.entries.map { it.label }, ClickSoundStyle.entries.indexOf(config.sound.clickStyle), { idx ->
                             val st = ClickSoundStyle.entries[idx]
@@ -996,24 +996,24 @@ YamrajSectionCard {
                             ctrl.soundEngine.play(SoundEvent.CLICK, config.sound.copy(enabled = true, clickStyle = st))
                         })
                         Spacer(Modifier.height(8.dp))
-                        YamrajToggleRow("Button & Chip Tap Sound", config.sound.playOnButtons, { b -> ctrl.updateConfig { it.copy(sound = it.sound.copy(playOnButtons = b)) } }, subtitle = "Does not silence Success/Warning alerts")
-                        YamrajToggleRow("Dock Tab Sound", config.sound.playOnDock, { b -> ctrl.updateConfig { it.copy(sound = it.sound.copy(playOnDock = b)) } })
-                        YamrajToggleRow("Slider Detent Sound", config.sound.playOnSliderTick, { b -> ctrl.updateConfig { it.copy(sound = it.sound.copy(playOnSliderTick = b)) } })
-                        YamrajToggleRow("Vault / Labs Lock Sound", config.sound.playOnVault, { b -> ctrl.updateConfig { it.copy(sound = it.sound.copy(playOnVault = b)) } })
+                        YamrajToggleRow("Button Tap Sound", config.sound.playOnButtons, { b -> ctrl.updateConfig { it.copy(sound = it.sound.copy(playOnButtons = b)) } }, subtitle = "Does not silence Success/Warning alerts")
+                        YamrajToggleRow("Navigation Sound", config.sound.playOnDock, { b -> ctrl.updateConfig { it.copy(sound = it.sound.copy(playOnDock = b)) } })
+                        YamrajToggleRow("Slider Tick Sound", config.sound.playOnSliderTick, { b -> ctrl.updateConfig { it.copy(sound = it.sound.copy(playOnSliderTick = b)) } })
+                        YamrajToggleRow("Lock Sound", config.sound.playOnVault, { b -> ctrl.updateConfig { it.copy(sound = it.sound.copy(playOnVault = b)) } })
                         Spacer(Modifier.height(8.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            YamrajPrimaryButton(if (config.sound.customClickName.isBlank()) "Import Custom SFX" else "SFX: ${config.sound.customClickName}", { sfxPicker.launch(arrayOf("audio/*", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+                            YamrajPrimaryButton(if (config.sound.customClickName.isBlank()) "Import Sound" else "SFX: ${config.sound.customClickName}", { sfxPicker.launch(arrayOf("audio/*", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
                 Spacer(Modifier.height(8.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    YamrajPrimaryButton(text = "Export SFX JSON", onClick = { sfxExportLauncher.launch("yamraj_sfx.json") }, outlined = true, modifier = Modifier.weight(1f))
-                    YamrajPrimaryButton(text = "Import SFX JSON", onClick = { sfxImportLauncher.launch(arrayOf("application/json", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+                    YamrajPrimaryButton(text = "Export Sound Preset", onClick = { sfxExportLauncher.launch("yamraj_sfx.json") }, outlined = true, modifier = Modifier.weight(1f))
+                    YamrajPrimaryButton(text = "Import Sound Preset", onClick = { sfxImportLauncher.launch(arrayOf("application/json", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
                 }
                             if (config.sound.customClickPath.isNotBlank()) YamrajPrimaryButton("Clear", { ctrl.soundEngine.invalidateCustomCache(); ctrl.updateConfig { it.copy(sound = it.sound.copy(customClickPath = "", customClickName = "")) } }, outlined = true)
                         }
                     }
 
 YamrajSectionCard(accentHighlight = config.glass.gpuTier == GpuTier.ULTRA) {
-                        Row(verticalAlignment = Alignment.CenterVertically) { Icon(YamrajIcons.Layers, null, tint = Color(config.accentColor), modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp)); Text("GPU Rendering Tier", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary)) }
+                        Row(verticalAlignment = Alignment.CenterVertically) { Icon(YamrajIcons.Layers, null, tint = Color(config.accentColor), modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp)); Text("Visual Effects Quality", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary)) }
                         Spacer(Modifier.height(4.dp))
                         Text("", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                         Spacer(Modifier.height(10.dp))
@@ -1023,13 +1023,13 @@ YamrajSectionCard(accentHighlight = config.glass.gpuTier == GpuTier.ULTRA) {
                     
                 Spacer(Modifier.height(8.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    YamrajPrimaryButton(text = "Export Haptics JSON", onClick = { hapticsExportLauncher.launch("yamraj_haptics.json") }, outlined = true, modifier = Modifier.weight(1f))
-                    YamrajPrimaryButton(text = "Import Haptics JSON", onClick = { hapticsImportLauncher.launch(arrayOf("application/json", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+                    YamrajPrimaryButton(text = "Export Haptics Preset", onClick = { hapticsExportLauncher.launch("yamraj_haptics.json") }, outlined = true, modifier = Modifier.weight(1f))
+                    YamrajPrimaryButton(text = "Import Haptics Preset", onClick = { hapticsImportLauncher.launch(arrayOf("application/json", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
                 }
             }
 
                     YamrajSectionCard {
-                        Text("Apple Taptic-Style Haptics", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                        Text("Touch Feedback", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                         Spacer(Modifier.height(4.dp))
                         Text("Motor: ${motorInfo.summary}", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                         Spacer(Modifier.height(10.dp))
@@ -1039,7 +1039,7 @@ YamrajSectionCard(accentHighlight = config.glass.gpuTier == GpuTier.ULTRA) {
                             ctrl.hapticsEngine.play(HapticKind.CLICK, hs)
                         })
                         Spacer(Modifier.height(8.dp))
-                        YamrajToggleRow("Slider Detent Ticks", config.motion.hapticOnScrollTicks, { t -> ctrl.updateConfig { it.copy(motion = it.motion.copy(hapticOnScrollTicks = t)) } })
+                        YamrajToggleRow("Slider Haptics", config.motion.hapticOnScrollTicks, { t -> ctrl.updateConfig { it.copy(motion = it.motion.copy(hapticOnScrollTicks = t)) } })
                     }
                 },
                 securityContent = {
