@@ -504,69 +504,11 @@ fun JarvisRoomScreen(
                     )
                 }
                 JarvisMiniChip(config.label("vaultKeysLabel", "Keys"), theme.accentWarning, theme) { showVaultModal = true }
-                Spacer(Modifier.width(6.dp))
-                JarvisMiniChip(config.label("jsonEditorLabel", "JSON"), theme.accentPrimary, theme) {
-                    rawJsonDraft = config.raw.toString(2)
-                    showJsonModal = true
-                }
             }
 
-            // Master Bundle Row (.zip & full .json)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = theme.screenPaddingDp.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                JarvisMiniChip(config.label("exportBundleLabel", "Export .zip"), theme.accentSuccess, theme) {
-                    packExportLauncher.launch("yamraj_jarvis_pack.jarvispack.zip")
-                }
-                JarvisMiniChip(config.label("importBundleLabel", "Import .zip"), theme.accentSecondary, theme) {
-                    packImportLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
-                }
-                JarvisMiniChip("All JSON ↑", theme.accentPrimary, theme) { exportModule("all") }
-                JarvisMiniChip("All JSON ↓", theme.accentFailover, theme) { importModule("all") }
-                JarvisMiniChip(
-                    text = if (dryRunMode) config.label("dryRunLabel", "Dry-Run") else config.label("liveRunLabel", "Live"),
-                    tint = if (dryRunMode) theme.accentWarning else theme.accentDanger,
-                    theme = theme
-                ) { dryRunMode = !dryRunMode }
-            }
 
             Spacer(Modifier.height(8.dp))
 
-            // Dynamic Config-Driven Tab Dock
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = theme.screenPaddingDp.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                tabs.forEach { tab ->
-                    val selected = tab.id == activeTabId
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(if (selected) theme.accentPrimary.copy(alpha = 0.16f) else theme.bgSurface)
-                            .border(
-                                1.dp,
-                                if (selected) theme.accentPrimary else theme.borderSubtle,
-                                RoundedCornerShape(999.dp)
-                            )
-                            .clickable { activeTabId = tab.id }
-                            .padding(horizontal = 12.dp, vertical = 7.dp)
-                    ) {
-                        Text(
-                            text = "${tab.glyph} ${tab.title}",
-                            color = if (selected) theme.accentPrimary else theme.textSecondary,
-                            fontSize = theme.chipSp.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                        )
-                    }
-                }
-            }
 
             Spacer(Modifier.height(8.dp))
             Box(Modifier.fillMaxWidth().height(1.dp).background(theme.borderSubtle))
@@ -610,22 +552,6 @@ fun JarvisRoomScreen(
                                     JarvisActionBtn(config.label("voiceLabel", "Voice"), theme.accentSuccess, theme) { launchVoice() }
                                     JarvisActionBtn(config.label("visionLabel", "Vision"), theme.accentSecondary, theme) {
                                         visionLauncher.launch(arrayOf("image/*"))
-                                    }
-                                }
-                                Spacer(Modifier.height(8.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                                    config.personas.forEach { persona ->
-                                        val isAct = persona.id == config.activePersona?.id
-                                        JarvisMiniChip(
-                                            text = "${persona.badge} • ${persona.name}",
-                                            tint = if (isAct) theme.accentPrimary else theme.textSecondary,
-                                            theme = theme
-                                        ) {
-                                            commitConfig(config.mutate { root ->
-                                                val s = root.optJSONObject("agentSettings") ?: JSONObject().also { root.put("agentSettings", it) }
-                                                s.put("activePersonaId", persona.id)
-                                            })
-                                        }
                                     }
                                 }
                                 Spacer(Modifier.height(8.dp))
