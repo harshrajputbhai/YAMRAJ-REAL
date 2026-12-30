@@ -1,4 +1,6 @@
 package com.yamraj.real.ui.screens
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
 
 import android.os.CancellationSignal
 import android.view.WindowManager
@@ -64,6 +66,7 @@ fun LabsScreen(modifier: Modifier = Modifier) {
     val dockClearance = (config.layout.dockBottomOffsetDp + 108f).dp
 
     var unlocked by remember(lockRequired) { mutableStateOf(!lockRequired) }
+    var activeRoom by remember { mutableStateOf("hub") }
     var authError by remember { mutableStateOf<String?>(null) }
     var showPinDialog by remember { mutableStateOf(false) }
     var isSettingPin by remember { mutableStateOf(false) }
@@ -184,8 +187,75 @@ fun LabsScreen(modifier: Modifier = Modifier) {
             )
         }
     } else {
-        // Intentionally 100% BLANK/EMPTY after unlocking!
-        Box(modifier = modifier.fillMaxSize())
+        when (activeRoom) {
+            "jarvis" -> JarvisRoomScreen(onBack = { activeRoom = "hub" })
+            "hacking" -> HackingRoomScreen(onBack = { activeRoom = "hub" })
+            else -> Column(
+                modifier = modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF0D1117))
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 20.dp)
+                    .padding(bottom = dockClearance),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = tabLabel,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Color(config.textPrimary)
+                )
+                Text(
+                    text = "Select a modular room",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(config.textSecondary)
+                )
+                Spacer(Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(config.surfaceElevated))
+                        .border(BorderStroke(1.dp, Color(config.accentColor)), RoundedCornerShape(16.dp))
+                        .clickable { activeRoom = "jarvis" }
+                        .padding(16.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "◎  JARVIS Room",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color(config.textPrimary)
+                        )
+                        Text(
+                            text = "Multi-brain AI router, telemetry HUD, MCP, RAG memory & Sentinel",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(config.textSecondary)
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(config.surfaceElevated))
+                        .border(BorderStroke(1.dp, Color(config.borderColor)), RoundedCornerShape(16.dp))
+                        .clickable { activeRoom = "hacking" }
+                        .padding(16.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "⌘  Hacking Room",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color(config.textPrimary)
+                        )
+                        Text(
+                            text = "In-app browser, encoder/hash utility, console & JSON presets",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(config.textSecondary)
+                        )
+                    }
+                }
+            }
+        }
     }
 
     if (showPinDialog) {
