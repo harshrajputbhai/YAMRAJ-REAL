@@ -1,5 +1,6 @@
 package com.yamraj.real.ui.screens
 
+import androidx.compose.foundation.layout.navigationBarsPadding
 import com.yamraj.real.ui.components.YamrajGlassBackButton
 import android.app.Activity
 import android.content.ClipData
@@ -468,7 +469,12 @@ fun JarvisRoomScreen(
             .background(theme.bgCanvas)
             .statusBarsPadding()
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .navigationBarsPadding()
+            .padding(bottom = 128.dp)
+    ) {
             // Top Bar with clickable Back Arrow + Active Brain + Quick Actions
             Row(
                 modifier = Modifier
