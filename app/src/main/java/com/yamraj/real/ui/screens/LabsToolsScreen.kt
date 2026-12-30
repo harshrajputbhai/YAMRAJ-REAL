@@ -390,6 +390,11 @@ fun LabsToolsScreen(
                         })
                     }
                 }
+                Spacer(Modifier.height(10.dp))
+                YamrajSlider(config.motion.stiffness, { v -> ctrl.updateConfig { it.copy(motion = it.motion.copy(stiffness = v)) } }, valueRange = 120f..1200f, label = "Stiffness", valueLabel = "${config.motion.stiffness.toInt()}")
+                YamrajSlider(config.motion.dampingRatio, { v -> ctrl.updateConfig { it.copy(motion = it.motion.copy(dampingRatio = v)) } }, valueRange = 0.35f..1.0f, label = "Damping Ratio", valueLabel = String.format(Locale.US, "%.2f", config.motion.dampingRatio))
+                YamrajSlider(config.motion.durationScale, { v -> ctrl.updateConfig { it.copy(motion = it.motion.copy(durationScale = v)) } }, valueRange = 0.2f..2.2f, label = "Duration Scale", valueLabel = String.format(Locale.US, "%.2fx", config.motion.durationScale))
+                YamrajSlider(config.motion.pressScale, { v -> ctrl.updateConfig { it.copy(motion = it.motion.copy(pressScale = v)) } }, valueRange = 0.88f..0.99f, label = "Press Scale", valueLabel = String.format(Locale.US, "%.2f", config.motion.pressScale))
             }
 
             // Horizontal-priority 3D Tilt card so vertical drags scroll Labs smoothly!
