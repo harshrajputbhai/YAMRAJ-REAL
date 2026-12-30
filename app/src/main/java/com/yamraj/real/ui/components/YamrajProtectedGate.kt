@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.yamraj.real.core.design.LocalYamrajConfig
 import com.yamraj.real.core.design.yamrajSurface
+import com.yamraj.real.core.security.AppSecuritySession
 import com.yamraj.real.core.security.SecurityRegistry
 import com.yamraj.real.core.security.VaultCrypto
 
@@ -53,7 +54,7 @@ fun YamrajProtectedGate(
     val cleanId = id.trim().lowercase().replace(" ", "_")
     val isLockedPolicy = areas.firstOrNull { it.id == cleanId }?.locked ?: defaultLocked
     val hasCredential = remember(isLockedPolicy) { VaultCrypto.hasVaultPin(context) }
-    var unlocked by remember(cleanId, isLockedPolicy) { mutableStateOf(!isLockedPolicy) }
+    var unlocked by remember(cleanId, isLockedPolicy) { mutableStateOf(!isLockedPolicy || AppSecuritySession.isTargetUnlocked(cleanId)) }
 
     if (!isLockedPolicy || unlocked) {
         content()
@@ -106,7 +107,7 @@ fun YamrajProtectedGate(
                 isSetup = false,
                 titleOverride = "Unlock $title",
                 showCancel = false,
-                onAuthenticated = { unlocked = true }
+                onAuthenticated = { AppSecuritySession.markTargetUnlocked(cleanId); unlocked = true }
             )
         }
     }

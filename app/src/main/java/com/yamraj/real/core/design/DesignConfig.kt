@@ -181,7 +181,7 @@ data class BrandConfig(
     ),
     val hideHomeStatusBar: Boolean = true,
     val hideStatusBarEverywhere: Boolean = false,
-    val labsLockEnabled: Boolean = true
+    val labsLockEnabled: Boolean = false
 ) {
     fun labelFor(tab: DockTabId): String =
         dockLabels[tab]?.trim()?.take(18)?.ifBlank { tab.defaultLabel } ?: tab.defaultLabel
@@ -252,7 +252,7 @@ data class BrandConfig(
                 },
                 hideHomeStatusBar = obj.optBoolean("hideHomeStatusBar", true),
                 hideStatusBarEverywhere = obj.optBoolean("hideStatusBarEverywhere", false),
-                labsLockEnabled = obj.optBoolean("labsLockEnabled", true)
+                labsLockEnabled = obj.optBoolean("labsLockEnabled", false)
             ).sanitized()
         }
     }

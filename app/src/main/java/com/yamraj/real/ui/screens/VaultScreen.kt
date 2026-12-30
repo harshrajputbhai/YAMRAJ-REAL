@@ -206,7 +206,7 @@ fun VaultScreen(
 
     DisposableEffect(context) {
         val window = context.findActivity()?.window
-        window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        // FLAG_SECURE controlled globally in MainActivity via Allow Screenshots toggle
         val lifecycle = context.findLifecycleOwner()?.lifecycle
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
@@ -219,7 +219,7 @@ fun VaultScreen(
         onDispose {
             activeCancelSignal?.cancel()
             lifecycle?.removeObserver(observer)
-            window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            // FLAG_SECURE controlled globally in MainActivity via Allow Screenshots toggle
         }
     }
 

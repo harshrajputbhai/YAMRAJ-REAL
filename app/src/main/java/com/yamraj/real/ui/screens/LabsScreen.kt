@@ -65,7 +65,7 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null, back
     val context = LocalContext.current
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
-    val lockRequired = config.brand.labsLockEnabled
+    val lockRequired = false // Controlled globally via SecurityRegistry & YamrajProtectedGate
     val tabLabel = config.brand.labelFor(DockTabId.LABS)
     val dockClearance = (config.layout.dockBottomOffsetDp + 108f).dp
 
@@ -79,7 +79,7 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null, back
 
     DisposableEffect(context, lockRequired) {
         val window = context.findActivity()?.window
-        if (lockRequired) window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        // FLAG_SECURE controlled globally in MainActivity via Allow Screenshots toggle
         val lifecycle = context.findLifecycleOwner()?.lifecycle
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
@@ -95,7 +95,7 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null, back
             activeCancelSignal = null
             if (lockRequired) unlocked = false
             lifecycle?.removeObserver(observer)
-            if (lockRequired) window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            // FLAG_SECURE cleanup controlled globally in MainActivity
         }
     }
 
