@@ -257,6 +257,28 @@ fun LabsScreen(modifier: Modifier = Modifier) {
                         )
                     }
                 }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(config.surfaceElevated))
+                        .border(BorderStroke(1.dp, Color(0xFF00E5FF)), RoundedCornerShape(16.dp))
+                        .clickable { activeRoom = "osint" }
+                        .padding(16.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "OSINT Intel Room",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color(0xFF00E5FF)
+                        )
+                        Text(
+                            text = "Auto-detect scan, AI summary, entity graph, vault & case export",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(config.textSecondary)
+                        )
+                    }
+                }
             }
         }
     }
