@@ -49,7 +49,7 @@ fun YamrajProtectedGate(
     val context = LocalContext.current
     val config = LocalYamrajConfig.current
     // Load saved lock policy before the first frame, so restored screens never flash unlocked.
-    remember { SecurityRegistry.ensureLoaded(context) }
+    remember(context) { SecurityRegistry.ensureLoaded(context); true }
     LaunchedEffect(id) {
         SecurityRegistry.registerIfMissing(context, id, title, subtitle, defaultLocked)
     }
