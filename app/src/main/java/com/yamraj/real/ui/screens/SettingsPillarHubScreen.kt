@@ -62,7 +62,7 @@ enum class SettingsPillar(
 ) {
     IDENTITY("identity", "Identity", "Title Widget, Dock & Presets", "Brand"),
     APPEARANCE("appearance", "Appearance", "Colors, Glass, Blur & Shaders", "Visual"),
-    TYPOGRAPHY("typography", "Typography", "Global Font, Scale & Rhythm", "Fonts"),
+    TYPOGRAPHY("typography", "Font & Display", "Manage fonts, text size, and spacing", "Fonts"),
     MOTION("motion", "Motion & Feel", "Animations, Haptics & Sound", "Physics"),
     SECURITY("security", "Security", "Biometric Lock, Vault & Backup", "System")
 }

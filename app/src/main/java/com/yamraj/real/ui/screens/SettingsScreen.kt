@@ -899,14 +899,14 @@ YamrajSectionCard {
                 },
                 typographyContent = {
 YamrajSectionCard {
-                        Text("Global Font Source", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                        Text("Default Font", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                         Spacer(Modifier.height(4.dp))
-                        Text("Elements with a custom font inside Brand tab stay untouched.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
+                        Text("Custom fonts set in Identity remain unchanged.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                         Spacer(Modifier.height(10.dp))
                         Spacer(Modifier.height(10.dp))
-                        YamrajToggleRow("Use System Monospace for Numbers", config.useSystemMonoForNumbers, { m -> ctrl.updateConfig { it.copy(useSystemMonoForNumbers = m) } }, subtitle = "Off = crisp app font with tabular numerals")
+                        YamrajToggleRow("Monospace Numbers", config.useSystemMonoForNumbers, { m -> ctrl.updateConfig { it.copy(useSystemMonoForNumbers = m) } }, subtitle = "Use fixed-width digits for alignment")
                         Spacer(Modifier.height(10.dp))
-                        YamrajPrimaryButton("Import Global Font (.ttf / .otf)", { fontPicker.launch(arrayOf("*/*")) }, icon = YamrajIcons.Plus, outlined = true, modifier = Modifier.fillMaxWidth())
+                        YamrajPrimaryButton("Import Font (.ttf / .otf)", { fontPicker.launch(arrayOf("*/*")) }, icon = YamrajIcons.Plus, outlined = true, modifier = Modifier.fillMaxWidth())
 
                         if (importedFonts.isNotEmpty()) {
                             Spacer(Modifier.height(12.dp))
@@ -933,20 +933,20 @@ YamrajSectionCard {
                     }
 
                     YamrajSectionCard {
-                        Text("Typography Scale & Rhythm", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                        Text("Text Size & Spacing", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                         Spacer(Modifier.height(8.dp))
-                        YamrajToggleRow("Follow Phone Font Size", config.followSystemFontScale, { f -> ctrl.updateConfig { it.copy(followSystemFontScale = f) } })
+                        YamrajToggleRow("Use System Font Size", config.followSystemFontScale, { f -> ctrl.updateConfig { it.copy(followSystemFontScale = f) } })
                         var draftFontScale by remember(config.appFontScale) { mutableStateOf(config.appFontScale) }
                 YamrajSlider(
                     value = draftFontScale,
                     onValueChange = { v -> draftFontScale = v },
                     valueRange = 0.78f..1.38f,
-                    label = "App Font Scale",
+                    label = "Font Size",
                     valueLabel = String.format(Locale.US, "%.2fx", draftFontScale),
                     onValueChangeFinished = { ctrl.updateConfig { it.copy(appFontScale = draftFontScale) } }
                 )
-                        YamrajSlider(config.letterSpacingSp, { v -> ctrl.updateConfig { it.copy(letterSpacingSp = v) } }, valueRange = -0.3f..1.6f, label = "Letter Spacing", valueLabel = String.format(Locale.US, "%.2f sp", config.letterSpacingSp))
-                        YamrajSlider(config.lineHeightMultiplier, { v -> ctrl.updateConfig { it.copy(lineHeightMultiplier = v) } }, valueRange = 1.12f..1.70f, label = "Line Height", valueLabel = String.format(Locale.US, "%.2fx", config.lineHeightMultiplier))
+                        YamrajSlider(config.letterSpacingSp, { v -> ctrl.updateConfig { it.copy(letterSpacingSp = v) } }, valueRange = -0.3f..1.6f, label = "Character Spacing", valueLabel = String.format(Locale.US, "%.2f sp", config.letterSpacingSp))
+                        YamrajSlider(config.lineHeightMultiplier, { v -> ctrl.updateConfig { it.copy(lineHeightMultiplier = v) } }, valueRange = 1.12f..1.70f, label = "Line Spacing", valueLabel = String.format(Locale.US, "%.2fx", config.lineHeightMultiplier))
                         Spacer(Modifier.height(8.dp))
                     }
                 },
@@ -1176,7 +1176,7 @@ private fun ElementFontEditorBody(
     val ctrl = LocalYamrajController.current
 
     YamrajToggleRow(
-        title = "Use Global Font",
+        title = "Use Default Font",
         subtitle = "Off = dedicated font ONLY for $slotLabel",
         checked = override.useGlobalFont,
         onCheckedChange = { g -> onUpdate(override.copy(useGlobalFont = g)) }
@@ -1216,7 +1216,7 @@ private fun ElementFontEditorBody(
         value = override.letterSpacingSp,
         onValueChange = { sp -> onUpdate(override.copy(letterSpacingSp = sp, hasCustomLetterSpacing = true)) },
         valueRange = -0.6f..4.0f,
-        label = "$slotLabel Letter Spacing",
+        label = "$slotLabel Character Spacing",
         valueLabel = String.format(Locale.US, "%.2f sp", override.letterSpacingSp)
     )
     Spacer(Modifier.height(8.dp))
