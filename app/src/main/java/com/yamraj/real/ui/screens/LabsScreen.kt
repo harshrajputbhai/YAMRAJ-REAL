@@ -1,4 +1,5 @@
 package com.yamraj.real.ui.screens
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 
@@ -135,20 +136,28 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
     }
 
     if (!unlocked) {
-        Column(
+        Box(
             modifier = modifier
                 .fillMaxSize()
+                .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp)
-                .padding(bottom = dockClearance),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(bottom = dockClearance)
         ) {
             if (onBack != null) {
-                Row(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.Start) {
-                    YamrajGlassBackButton(label = "Home", onClick = onBack)
-                }
+                YamrajGlassBackButton(
+                    label = "Home",
+                    onClick = onBack,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(top = 12.dp)
+                )
             }
+            Column(
+                modifier = Modifier.align(Alignment.Center),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
             Box(
                 modifier = Modifier
                     .size(84.dp)
@@ -194,6 +203,8 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
                 modifier = Modifier.fillMaxWidth()
             )
         }
+        }
+
     } else {
         when (activeRoom) {
             "jarvis" -> JarvisRoomScreen(onBack = { activeRoom = "hub" })

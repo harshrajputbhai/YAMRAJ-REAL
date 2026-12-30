@@ -1,5 +1,6 @@
 package com.yamraj.real.ui.screens
 
+import com.yamraj.real.ui.components.YamrajGlassBackButton
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -145,20 +146,7 @@ fun SettingsPillarHubScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
-                    IconButton(
-                        onClick = { activePillar = null },
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(token.containerColor)
-                            .border(token.borderWidth, token.borderColor, CircleShape)
-                    ) {
-                        Icon(
-                            imageVector = backIcon,
-                            contentDescription = "Back",
-                            tint = token.titleColor
-                        )
-                    }
+                    YamrajGlassBackButton(label = "Settings", onClick = { activePillar = null })
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
