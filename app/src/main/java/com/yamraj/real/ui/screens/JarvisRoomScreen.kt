@@ -1,5 +1,6 @@
 package com.yamraj.real.ui.screens
 
+import com.yamraj.real.ui.components.YamrajGlassBackButton
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -475,22 +476,7 @@ fun JarvisRoomScreen(
                     .padding(horizontal = theme.screenPaddingDp.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(theme.bgSurface)
-                        .border(1.dp, theme.borderSubtle, CircleShape)
-                        .clickable { onBack() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = config.label("backGlyph", "←"),
-                        color = theme.accentPrimary,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                YamrajGlassBackButton(label = "Labs", onClick = onBack)
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
