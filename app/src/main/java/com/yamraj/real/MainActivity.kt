@@ -446,8 +446,8 @@ private fun YamrajAppRoot(
                     transitionSpec = {
                         val dur = config.motion.effectiveDuration(220)
                         if (config.motion.reduceMotion) fadeIn(tween(80)) togetherWith fadeOut(tween(80))
-                        else (fadeIn(tween(dur)) + slideInHorizontally(tween(dur)) { it / 14 }) togetherWith
-                            (fadeOut(tween(dur / 2)) + slideOutHorizontally(tween(dur)) { -it / 20 })
+                        else (fadeIn(tween(dur, delayMillis = dur / 3)) + slideInHorizontally(tween(dur)) { it / 16 }) togetherWith
+                            fadeOut(tween(dur / 3))
                     },
                     label = "root_route"
                 ) { current ->

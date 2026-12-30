@@ -108,6 +108,7 @@ import java.util.UUID
 @Composable
 fun JarvisRoomScreen(
     onBack: () -> Unit = {},
+    backLabel: String = "Labs",
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -483,7 +484,7 @@ fun JarvisRoomScreen(
                     .padding(horizontal = theme.screenPaddingDp.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                YamrajGlassBackButton(label = "Labs", onClick = onBack)
+                YamrajGlassBackButton(label = backLabel, onClick = onBack)
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(

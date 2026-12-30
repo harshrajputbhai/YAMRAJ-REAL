@@ -214,7 +214,7 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null, back
                 subtitle = "API keystore & secure workspace",
                 defaultLocked = false
             ) {
-                JarvisRoomScreen(onBack = { activeRoom = "hub" })
+                JarvisRoomScreen(onBack = { activeRoom = "hub" }, backLabel = LocalYamrajConfig.current.brand.labelFor(com.yamraj.real.core.design.DockTabId.LABS))
             }
             else -> Column(
                 modifier = modifier
