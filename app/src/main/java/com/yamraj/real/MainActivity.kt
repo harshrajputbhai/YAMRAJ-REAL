@@ -64,7 +64,9 @@ import com.yamraj.real.core.hardware.NetworkSnapshot
 import com.yamraj.real.core.hardware.TorchController
 import com.yamraj.real.core.hardware.findLifecycleOwner
 import com.yamraj.real.core.security.SafeBootGuard
+import com.yamraj.real.core.security.SecurityRegistry
 import com.yamraj.real.core.security.VaultCrypto
+import androidx.compose.runtime.collectAsState
 import com.yamraj.real.ui.components.YamrajAppLockOverlay
 import android.view.WindowManager
 import com.yamraj.real.core.hardware.findActivity
@@ -290,6 +292,8 @@ private fun YamrajAppRoot(
             }
 
     var notesCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { SecurityRegistry.ensureLoaded(context) }
+    val allowScreenshots by SecurityRegistry.allowScreenshots.collectAsState()
     var appLocked by remember { mutableStateOf(VaultCrypto.isAppLockEnabled(context)) }
     var lastStoppedAtMs by remember { mutableStateOf(0L) }
     var vaultCount by remember { mutableIntStateOf(0) }
@@ -419,10 +423,11 @@ private fun YamrajAppRoot(
 
     YamrajRealTheme(config = config, controller = controller) {
         YamrajRootBackground(config = config) {
-            DisposableEffect(appLocked) {
+            DisposableEffect(allowScreenshots) {
                 val w = context.findActivity()?.window
-                if (appLocked) w?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                onDispose { if (appLocked) w?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+                if (allowScreenshots) w?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                else w?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                onDispose { }
             }
             val rootMod = Modifier
                 .fillMaxSize()

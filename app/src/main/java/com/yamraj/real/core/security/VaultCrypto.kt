@@ -135,6 +135,7 @@ object VaultCrypto {
     private const val KEY_LOCK_MODE = "app_lock_mode"
     private const val KEY_APP_LOCK_ENABLED = "app_lock_enabled"
     private const val KEY_APP_LOCK_TIMEOUT_MS = "app_lock_timeout_ms"
+    private const val KEY_FINGERPRINT_ENABLED = "fingerprint_enabled"
     private const val KEY_HW_KEK_VERSION = "hw_kek_version"
 
     private val dekLock = Any()
@@ -671,4 +672,31 @@ object VaultCrypto {
 
     fun verifyAndUnlockWithCredential(context: Context, secret: String): Boolean =
         verifyAndUnlockWithPin(context, secret)
+
+    fun isFingerprintEnabled(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_PIN, Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_FINGERPRINT_ENABLED, true) && checkBiometricStatus(context).canPrompt
+    }
+
+    fun setFingerprintEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_PIN, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_FINGERPRINT_ENABLED, enabled)
+            .apply()
+    }
+
+    /**
+     * Turns off App Lock and removes the credential verifier while KEEPING the Vault DEK
+     * wrapped safely (encrypted data stays intact).
+     */
+    fun removeAppLockCredential(context: Context) {
+        context.getSharedPreferences(PREFS_PIN, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_APP_LOCK_ENABLED, false)
+            .remove(KEY_PIN_HASH)
+            .remove(KEY_PIN_SALT)
+            .remove(KEY_PIN_ITERS)
+            .putInt(KEY_FAIL_COUNT, 0)
+            .putInt(KEY_LOCKOUT_TIER, 0)
+            .putLong(KEY_LOCKOUT_ELAPSED, 0L)
+            .apply()
+    }
 }

@@ -1043,59 +1043,14 @@ YamrajSectionCard(accentHighlight = config.glass.gpuTier == GpuTier.ULTRA) {
                     }
                 },
                 securityContent = {
-            YamrajSectionCard(padding = 6.dp) {
-                SettingsNavRow(
-                            icon = YamrajIcons.Shield,
-                            tint = Color(0xFF38BDF8),
-                            title = "Encrypted Vault",
-                            subtitle = "Encrypted backup",
-                            badge = "$vaultCount",
-                            onClick = { onOpenDestination(SettingsDestination.VAULT) }
-                        )
-            }
-YamrajSectionCard {
-                        Row(verticalAlignment = Alignment.CenterVertically) { Icon(YamrajIcons.Shield, null, tint = Color(config.successColor), modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("Security & Release Status", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary)) }
-                        Spacer(Modifier.height(10.dp))
-                        YamrajToggleRow(
-                            title = "Lock ${config.brand.labelFor(DockTabId.LABS)} Tab (Auth Gate)",
-                            subtitle = "Requires biometric/PIN every visit; blank empty canvas inside",
-                            checked = config.brand.labsLockEnabled,
-                            onCheckedChange = { lock -> ctrl.updateConfig { it.copy(brand = it.brand.copy(labsLockEnabled = lock)) } }
-                        )
-                        HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f), modifier = Modifier.padding(vertical = 6.dp))
-                        SpecRow("App Version", "v${BuildConfig.VERSION_NAME} (Code ${BuildConfig.VERSION_CODE})"); HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f))
-                        SpecRow("SDK Target", "API 36 (minSdk 26)"); HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f))
-                        SpecRow("Settings Gate", "Unlocked (Safe recovery)"); HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f))
-                        SpecRow("Cloud Backups", "Disabled"); HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f))
-                        SpecRow("Vault Crypto", "AES-GCM"); HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f))
-                        SpecRow("Clipboard Guard", "Auto-clear 45s"); HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f))
-                        SpecRow("SQLite Engine", "Active"); HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f))
-                        SpecRow("Safe-Boot Guard", if (bootState.crashCount == 0) "Healthy" else "${bootState.crashCount} crash(es)"); HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f))
-                        SpecRow("Runtime API", "${Build.VERSION.SDK_INT}"); HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f))
-                        SpecRow("Shizuku Slot", if (shizukuStatus.installed) "v${shizukuStatus.versionName} (Idle)" else "Optional / Not Installed")
-                    }
-
-                    if (bootState.lastCrashTrace.isNotBlank()) {
-                        YamrajSectionCard {
-                            Text("Last Recorded Crash (${bootState.lastCrashTime})", style = MaterialTheme.typography.titleSmall, color = Color(config.warningColor))
-                            Spacer(Modifier.height(6.dp))
-                            Text(bootState.lastCrashTrace.take(500), style = FontManager.tabular(MaterialTheme.typography.labelSmall, mono), color = Color(config.textSecondary))
-                            Spacer(Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                YamrajPrimaryButton("Copy Trace", {
-                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                    cm?.setPrimaryClip(ClipData.newPlainText("yamraj_crash", bootState.lastCrashTrace))
-                                    ctrl.notifyToast("Crash log copied")
-                                }, outlined = true, modifier = Modifier.weight(1f))
-                                YamrajPrimaryButton("Clear", { SafeBootGuard.clearCrashLog(context); crashRefresh++ }, outlined = true, modifier = Modifier.weight(0.7f))
-                            }
-                        }
-                    }
-
-                
-                Spacer(Modifier.height(8.dp))
-                },
-                backIcon = YamrajIcons.Archive,
+            com.yamraj.real.ui.screens.SecurityPrivacyScreen(
+                onBack = {},
+                onOpenKeyBackup = { onOpenDestination(SettingsDestination.VAULT) },
+                showHeader = false,
+                scrollable = false
+            )
+        },
+        backIcon = YamrajIcons.Archive,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
