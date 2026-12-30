@@ -157,7 +157,7 @@
       "urlTemplate": "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
       "authHeader": "x-goog-api-key",
       "authPrefix": "",
-      "model": "gemini-2.5-flash",
+      "model": "gemini-3.5-flash-lite",
       "apiKeySlot": "gemini_api_key",
       "timeoutMs": 18000,
       "priority": 1,
