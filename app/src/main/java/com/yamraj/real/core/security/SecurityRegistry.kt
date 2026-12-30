@@ -30,7 +30,6 @@ object SecurityRegistry {
     private var initialized = false
 
     private fun defaultAreas(): List<ProtectedArea> = emptyList()
-    )
 
     fun ensureLoaded(context: Context) {
         if (initialized) return
