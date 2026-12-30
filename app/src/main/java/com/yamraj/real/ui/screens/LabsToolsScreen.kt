@@ -209,6 +209,23 @@ fun LabsToolsScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 YamrajSlider(config.anim.speed, { s -> ctrl.updateConfig { it.copy(anim = it.anim.copy(speed = s)) } }, valueRange = 0.25f..2.5f, label = "Playback Speed", valueLabel = String.format(Locale.US, "%.2fx", config.anim.speed))
+            Spacer(Modifier.height(10.dp))
+            Text("Show On Screen", style = MaterialTheme.typography.labelMedium, color = Color(config.textSecondary))
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("OFF" to "Off", "HOME" to "Home", "ALL" to "All").forEach { (key, label) ->
+                    YamrajChip(label, config.anim.overlayTarget == key, {
+                        ctrl.updateConfig { it.copy(anim = it.anim.copy(overlayTarget = key)) }
+                    })
+                }
+            }
+            if (config.anim.overlayTarget != "OFF") {
+                Spacer(Modifier.height(8.dp))
+                YamrajSlider(config.anim.overlayPosX, { v -> ctrl.updateConfig { it.copy(anim = it.anim.copy(overlayPosX = v)) } }, valueRange = 0f..1f, label = "Position X", valueLabel = "${(config.anim.overlayPosX * 100).toInt()}%")
+                YamrajSlider(config.anim.overlayPosY, { v -> ctrl.updateConfig { it.copy(anim = it.anim.copy(overlayPosY = v)) } }, valueRange = 0f..1f, label = "Position Y", valueLabel = "${(config.anim.overlayPosY * 100).toInt()}%")
+                YamrajSlider(config.anim.overlaySizeDp, { v -> ctrl.updateConfig { it.copy(anim = it.anim.copy(overlaySizeDp = v)) } }, valueRange = 48f..420f, label = "Size", valueLabel = "${config.anim.overlaySizeDp.toInt()} dp")
+                YamrajSlider(config.anim.overlayOpacity, { v -> ctrl.updateConfig { it.copy(anim = it.anim.copy(overlayOpacity = v)) } }, valueRange = 0.05f..1f, label = "Opacity", valueLabel = "${(config.anim.overlayOpacity * 100).toInt()}%")
+            }
             }
 
             YamrajSectionCard {

@@ -425,11 +425,21 @@ data class AnimConfig(
     val staggerEntrance: Boolean = true,
     val gyroParallax: Boolean = true,
     val activeAssetId: Long = -1L,
-    val activeAssetFileName: String = ""
+    val activeAssetFileName: String = "",
+    val overlayTarget: String = "OFF",
+    val overlayPosX: Float = 0.5f,
+    val overlayPosY: Float = 0.25f,
+    val overlaySizeDp: Float = 220f,
+    val overlayOpacity: Float = 0.45f
 ) {
     fun sanitized(): AnimConfig = copy(
         speed = speed.coerceIn(0.25f, 2.5f),
-        activeAssetFileName = activeAssetFileName.trim().take(64)
+        activeAssetFileName = activeAssetFileName.trim().take(64),
+        overlayTarget = overlayTarget.uppercase().takeIf { it in setOf("OFF", "HOME", "ALL") } ?: "OFF",
+        overlayPosX = overlayPosX.coerceIn(0f, 1f),
+        overlayPosY = overlayPosY.coerceIn(0f, 1f),
+        overlaySizeDp = overlaySizeDp.coerceIn(48f, 420f),
+        overlayOpacity = overlayOpacity.coerceIn(0.05f, 1f)
     )
 
     fun toJson(overrideAssetFileName: String? = null): JSONObject = JSONObject().apply {
@@ -440,6 +450,11 @@ data class AnimConfig(
         put("gyroParallax", gyroParallax)
         put("activeAssetId", activeAssetId)
         put("activeAssetFileName", overrideAssetFileName ?: activeAssetFileName)
+        put("overlayTarget", overlayTarget)
+        put("overlayPosX", overlayPosX.toDouble())
+        put("overlayPosY", overlayPosY.toDouble())
+        put("overlaySizeDp", overlaySizeDp.toDouble())
+        put("overlayOpacity", overlayOpacity.toDouble())
     }
 
     companion object {
@@ -455,7 +470,12 @@ data class AnimConfig(
                 staggerEntrance = obj.optBoolean("staggerEntrance", true),
                 gyroParallax = obj.optBoolean("gyroParallax", true),
                 activeAssetId = obj.optLong("activeAssetId", -1L),
-                activeAssetFileName = obj.optString("activeAssetFileName", "")
+                activeAssetFileName = obj.optString("activeAssetFileName", ""),
+                overlayTarget = obj.optString("overlayTarget", "OFF"),
+                overlayPosX = obj.optDouble("overlayPosX", 0.5).toFloat(),
+                overlayPosY = obj.optDouble("overlayPosY", 0.25).toFloat(),
+                overlaySizeDp = obj.optDouble("overlaySizeDp", 220.0).toFloat(),
+                overlayOpacity = obj.optDouble("overlayOpacity", 0.45).toFloat()
             ).sanitized()
         }
     }
