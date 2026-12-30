@@ -29,25 +29,7 @@ object SecurityRegistry {
     @Volatile
     private var initialized = false
 
-    private fun defaultAreas(): List<ProtectedArea> = listOf(
-        ProtectedArea(
-            id = "vault",
-            title = "Vault",
-            subtitle = "Encrypted credentials & notes",
-            locked = false
-        ),
-        ProtectedArea(
-            id = "labs",
-            title = "Labs",
-            subtitle = "Experimental tools & testing",
-            locked = false
-        ),
-        ProtectedArea(
-            id = "jarvis_room",
-            title = "Jarvis Room",
-            subtitle = "API keystore & secure workspace",
-            locked = false
-        )
+    private fun defaultAreas(): List<ProtectedArea> = emptyList()
     )
 
     fun ensureLoaded(context: Context) {
