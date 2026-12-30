@@ -173,7 +173,7 @@ class SoundEngine(context: Context) {
             val dir = File(appContext.filesDir, "yamraj_custom_sfx").apply { mkdirs() }
             val tempOut = File(dir, ".stage_$safeName$ext")
             var total = 0L
-            val ins = appContext.contentResolver.openInputStream(uri)
+            val ins = runCatching { appContext.contentResolver.openInputStream(uri) }.getOrNull()
                 ?: return ImportResult.Error("Cannot open selected audio file")
             ins.use { stream ->
                 FileOutputStream(tempOut).use { fos ->

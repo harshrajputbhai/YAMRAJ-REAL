@@ -38,7 +38,7 @@ object MotionAssetEngine {
             val dir = File(context.filesDir, "yamraj_assets").apply { mkdirs() }
             val outFile = File(dir, "$safeBase$ext")
 
-            val input = context.contentResolver.openInputStream(uri)
+            val input = runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
                 ?: return ImportResult.Error("Cannot open selected file")
 
             var total = 0L

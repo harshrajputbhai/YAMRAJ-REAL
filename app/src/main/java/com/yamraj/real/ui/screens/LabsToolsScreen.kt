@@ -116,7 +116,7 @@ fun LabsToolsScreen(
     var activeLottiePath by remember { mutableStateOf("") }
 
     var shaderDraft by remember {
-        mutableStateOf(config.glass.customAgslCode.ifBlank { LiquidGlassEngine.builtInTemplates.first().code })
+        mutableStateOf(config.glass.customAgslCode.ifBlank { LiquidGlassEngine.builtInTemplates.firstOrNull() ?: "".code })
     }
     var shaderStatus by remember { mutableStateOf<String?>(null) }
     var shaderIsError by remember { mutableStateOf(false) }

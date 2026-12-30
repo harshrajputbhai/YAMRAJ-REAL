@@ -312,7 +312,7 @@ object JarvisRouterEngine {
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val raw = stream?.bufferedReader(Charsets.UTF_8)?.readText().orEmpty()
             if (code !in 200..299) error("HTTP $code: ${raw.take(180)}")
-            val j = JSONObject(raw)
+            val j = runCatching { JSONObject(raw) }.getOrNull() ?: JSONObject()
             val cand = j.optJSONArray("candidates")?.optJSONObject(0)
             val outParts = cand?.optJSONObject("content")?.optJSONArray("parts")
             return buildString {
@@ -372,7 +372,7 @@ object JarvisRouterEngine {
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val raw = stream?.bufferedReader(Charsets.UTF_8)?.readText().orEmpty()
             if (code !in 200..299) error("HTTP $code: ${raw.take(180)}")
-            val j = JSONObject(raw)
+            val j = runCatching { JSONObject(raw) }.getOrNull() ?: JSONObject()
             return j.optJSONArray("choices")?.optJSONObject(0)
                 ?.optJSONObject("message")?.optString("content", "").orEmpty()
         } finally {

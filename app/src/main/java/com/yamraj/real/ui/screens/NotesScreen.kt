@@ -231,7 +231,7 @@ private fun NoteEditorDialog(initial: NoteRecord?, onDismiss: () -> Unit, onSave
     var title by remember { mutableStateOf(initial?.title ?: "") }
     var body by remember { mutableStateOf(initial?.body ?: "") }
     var tag by remember { mutableStateOf(initial?.tag ?: "General") }
-    var colorArgb by remember { mutableIntStateOf(initial?.colorArgb ?: NOTE_COLORS.first()) }
+    var colorArgb by remember { mutableIntStateOf(initial?.colorArgb ?: NOTE_COLORS.firstOrNull() ?: 0xFF22C55E.toInt()) }
     var pinned by remember { mutableStateOf(initial?.isPinned ?: false) }
     val words = body.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
 

@@ -385,10 +385,10 @@ object DeviceInspector {
             val activity = context.findActivity()
             if (activity != null) {
                 // Launch directly from Activity context so Settings.Panel floats smoothly over the app!
-                activity.startActivity(intent)
+                runCatching { activity.startActivity(intent) }
             } else {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(intent)
+                runCatching { context.startActivity(intent) }
             }
             true
         }.getOrDefault(false)

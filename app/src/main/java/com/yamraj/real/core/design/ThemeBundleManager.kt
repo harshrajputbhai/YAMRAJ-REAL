@@ -110,7 +110,7 @@ object ThemeBundleManager {
                     require(!name.contains("..")) { "Unsafe zip entry: $name" }
                     when {
                         name == BUNDLE_CONFIG_ENTRY -> {
-                            configJson = zip.bufferedReader(Charsets.UTF_8).readText()
+                            configJson = runCatching { zip.bufferedReader(Charsets.UTF_8).readText() }.getOrDefault("")
                         }
                         name.startsWith("$FONTS_DIR/") && !entry.isDirectory -> {
                             val fileName = File(name).name

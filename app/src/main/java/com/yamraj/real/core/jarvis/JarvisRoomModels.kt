@@ -494,7 +494,7 @@ data class JarvisRoomConfig(
         phase2Slots.firstOrNull { it.id == slotId }?.params?.get(key) ?: fallback
 
     fun mutate(block: (JSONObject) -> Unit): JarvisRoomConfig {
-        val copy = JSONObject(raw.toString())
+        val copy = runCatching { JSONObject(raw.toString()) }.getOrElse { JSONObject() }
         block(copy)
         return JarvisRoomConfig(copy)
     }
@@ -510,7 +510,7 @@ data class JarvisRoomConfig(
     }
 
     fun mergeModule(moduleKey: String, incoming: JSONObject): JarvisRoomConfig {
-        val copy = JSONObject(raw.toString())
+        val copy = runCatching { JSONObject(raw.toString()) }.getOrElse { JSONObject() }
         val payload = if (incoming.has("data")) incoming.get("data") else incoming
         copy.put(moduleKey, payload)
         return JarvisRoomConfig(copy)
@@ -746,7 +746,7 @@ object JarvisConfigStore {
                         zis.copyTo(baos)
                         val text = baos.toString("UTF-8")
                         if (entry.name.endsWith("jarvis_room_config.json")) {
-                            configJson = JSONObject(text)
+                            configJson = runCatching { JSONObject(text) }.getOrElse { JSONObject() }
                             importedEntries++
                         } else if (entry.name.endsWith("audit_ledger.json")) {
                             runCatching { ledgerFile(context).writeText(text, Charsets.UTF_8) }
