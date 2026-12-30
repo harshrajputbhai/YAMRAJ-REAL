@@ -4,6 +4,9 @@ import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.graphicsLayer
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -483,7 +486,7 @@ private fun YamrajAppRoot(
                 .let { mod -> if (shouldHideStatusBar) mod else mod.statusBarsPadding() }
 
             Box(modifier = rootMod) {
-                val showMotionOverlay = config.anim.heroPreset != com.yamraj.real.core.design.HeroAnimPreset.OFF && (
+                val showMotionOverlay = config.anim.heroPreset.name !in setOf("OFF", "NONE") && (
                     config.anim.overlayTarget == "ALL" ||
                     (config.anim.overlayTarget == "HOME" && route == AppRoute.Tab(DockTabId.HOME))
                 )

@@ -374,7 +374,7 @@ fun SettingsScreen(
             val res = withContext(Dispatchers.IO) { ThemeStore.importWallpaperFromUri(context, uri) }
             when (res) {
                 is ImportResult.Ok -> {
-                    ctrl.updateConfig { it.copy(bgMode = BgMode.WALLPAPER, wallpaperPath = res.value).markCustomEdited() }
+                    ctrl.updateConfig { it.copy(bgMode = BgMode.WALLPAPER, wallpaperPath = res.value) }
                     ctrl.haptic(HapticKind.SUCCESS); ctrl.notifyToast("Wallpaper applied")
                 }
                 is ImportResult.Error -> ctrl.notifyToast(res.message)
@@ -780,19 +780,19 @@ YamrajSectionCard {
 YamrajSectionCard {
                         Text("Background", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                         Spacer(Modifier.height(10.dp))
-                        YamrajSegmentedControl(BgMode.entries.map { it.label }, BgMode.entries.indexOf(config.bgMode), { idx -> ctrl.updateConfig { it.copy(bgMode = BgMode.entries[idx]).markCustomEdited() } })
+                        YamrajSegmentedControl(BgMode.entries.map { it.label }, BgMode.entries.indexOf(config.bgMode), { idx -> ctrl.updateConfig { it.copy(bgMode = BgMode.entries[idx]) } })
                         if (config.bgMode == BgMode.GRADIENT_LINEAR) {
                             Spacer(Modifier.height(10.dp))
-                            YamrajSlider(config.bgGradientAngle, { a -> ctrl.updateConfig { it.copy(bgGradientAngle = a).markCustomEdited() } }, valueRange = 0f..360f, label = "Gradient Angle", valueLabel = "${config.bgGradientAngle.toInt()}°")
+                            YamrajSlider(config.bgGradientAngle, { a -> ctrl.updateConfig { it.copy(bgGradientAngle = a) } }, valueRange = 0f..360f, label = "Gradient Angle", valueLabel = "${config.bgGradientAngle.toInt()}°")
                         }
                         if (config.bgMode == BgMode.WALLPAPER) {
                             Spacer(Modifier.height(10.dp))
                             YamrajPrimaryButton(if (config.wallpaperPath.isBlank()) "Choose Wallpaper" else "Change Wallpaper", { wallpaperPicker.launch(arrayOf("image/*")) }, icon = YamrajIcons.Image, outlined = true, modifier = Modifier.fillMaxWidth())
                             Spacer(Modifier.height(8.dp))
-                            YamrajSlider(config.wallpaperDim, { d -> ctrl.updateConfig { it.copy(wallpaperDim = d).markCustomEdited() } }, valueRange = 0.15f..0.94f, label = "Wallpaper Dimming", valueLabel = "${(config.wallpaperDim * 100).toInt()}%")
+                            YamrajSlider(config.wallpaperDim, { d -> ctrl.updateConfig { it.copy(wallpaperDim = d) } }, valueRange = 0.15f..0.94f, label = "Wallpaper Dimming", valueLabel = "${(config.wallpaperDim * 100).toInt()}%")
                         }
                         Spacer(Modifier.height(8.dp))
-                        YamrajToggleRow("Dark Mode", config.isDark, { dark -> ctrl.updateConfig { it.copy(isDark = dark).markCustomEdited() } }, subtitle = "Use dark appearance throughout the app")
+                        YamrajToggleRow("Dark Mode", config.isDark, { dark -> ctrl.updateConfig { it.copy(isDark = dark) } }, subtitle = "Use dark appearance throughout the app")
                     }
 
                 YamrajSectionCard {
@@ -847,38 +847,38 @@ YamrajSectionCard {
                     YamrajSectionCard {
                         Text("Glass & Effects", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                         Spacer(Modifier.height(8.dp))
-                        YamrajSlider(config.glass.dockOpacity, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(dockOpacity = v)).markCustomEdited() } }, valueRange = 0.55f..0.99f, label = "Navigation Bar Opacity", valueLabel = "${(config.glass.dockOpacity * 100).toInt()}%")
-                        YamrajSlider(config.glass.backdropBlurDp, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(backdropBlurDp = v)).markCustomEdited() } }, valueRange = 0f..42f, label = "Background Blur", valueLabel = "${config.glass.backdropBlurDp.toInt()} dp")
-                        YamrajToggleRow("Animated Background", config.glass.agslShaderEnabled, { e -> ctrl.updateConfig { it.copy(glass = it.glass.copy(agslShaderEnabled = e)).markCustomEdited() } }, subtitle = "Requires highest visual quality")
-                        YamrajToggleRow("Card Edge Highlight", config.glass.cardEdgeShimmer, { e -> ctrl.updateConfig { it.copy(glass = it.glass.copy(cardEdgeShimmer = e)).markCustomEdited() } }, subtitle = "Subtle top edge reflection on cards")
-                        YamrajToggleRow("Animated Edge Glow", config.glass.animatedRimSweep, { e -> ctrl.updateConfig { it.copy(glass = it.glass.copy(animatedRimSweep = e)).markCustomEdited() } }, subtitle = "Subtle moving highlight on active items")
-                        YamrajToggleRow("Touch Highlight", config.glass.touchRippleShine, { e -> ctrl.updateConfig { it.copy(glass = it.glass.copy(touchRippleShine = e)).markCustomEdited() } }, subtitle = "Light reflection when tapping controls")
+                        YamrajSlider(config.glass.dockOpacity, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(dockOpacity = v)) } }, valueRange = 0.55f..0.99f, label = "Navigation Bar Opacity", valueLabel = "${(config.glass.dockOpacity * 100).toInt()}%")
+                        YamrajSlider(config.glass.backdropBlurDp, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(backdropBlurDp = v)) } }, valueRange = 0f..42f, label = "Background Blur", valueLabel = "${config.glass.backdropBlurDp.toInt()} dp")
+                        YamrajToggleRow("Animated Background", config.glass.agslShaderEnabled, { e -> ctrl.updateConfig { it.copy(glass = it.glass.copy(agslShaderEnabled = e)) } }, subtitle = "Requires highest visual quality")
+                        YamrajToggleRow("Card Edge Highlight", config.glass.cardEdgeShimmer, { e -> ctrl.updateConfig { it.copy(glass = it.glass.copy(cardEdgeShimmer = e)) } }, subtitle = "Subtle top edge reflection on cards")
+                        YamrajToggleRow("Animated Edge Glow", config.glass.animatedRimSweep, { e -> ctrl.updateConfig { it.copy(glass = it.glass.copy(animatedRimSweep = e)) } }, subtitle = "Subtle moving highlight on active items")
+                        YamrajToggleRow("Touch Highlight", config.glass.touchRippleShine, { e -> ctrl.updateConfig { it.copy(glass = it.glass.copy(touchRippleShine = e)) } }, subtitle = "Light reflection when tapping controls")
                         if (config.glass.customAgslEnabled) {
                             Spacer(Modifier.height(6.dp))
                             YamrajPrimaryButton("Disable Custom Shader", { ctrl.updateConfig { it.copy(glass = it.glass.copy(customAgslEnabled = false)) } }, outlined = true, containerColor = Color(config.warningColor), modifier = Modifier.fillMaxWidth())
                         }
-                        YamrajSlider(config.glass.shaderIntensity, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(shaderIntensity = v)).markCustomEdited() } }, valueRange = 0f..0.85f, label = "Effect Intensity", valueLabel = "${(config.glass.shaderIntensity * 100).toInt()}%")
-                        YamrajSlider(config.glass.shaderSpeed, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(shaderSpeed = v)).markCustomEdited() } }, valueRange = 0.1f..2.2f, label = "Effect Speed", valueLabel = String.format(Locale.US, "%.2fx", config.glass.shaderSpeed))
-                        YamrajSlider(config.glass.iridescence, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(iridescence = v)).markCustomEdited() } }, valueRange = 0f..1f, label = "Color Shimmer", valueLabel = "${(config.glass.iridescence * 100).toInt()}%")
-                        YamrajSlider(config.glass.grainOpacity, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(grainOpacity = v)).markCustomEdited() } }, valueRange = 0f..0.14f, label = "Subtle Grain", valueLabel = "${(config.glass.grainOpacity * 100).toInt()}%")
+                        YamrajSlider(config.glass.shaderIntensity, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(shaderIntensity = v)) } }, valueRange = 0f..0.85f, label = "Effect Intensity", valueLabel = "${(config.glass.shaderIntensity * 100).toInt()}%")
+                        YamrajSlider(config.glass.shaderSpeed, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(shaderSpeed = v)) } }, valueRange = 0.1f..2.2f, label = "Effect Speed", valueLabel = String.format(Locale.US, "%.2fx", config.glass.shaderSpeed))
+                        YamrajSlider(config.glass.iridescence, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(iridescence = v)) } }, valueRange = 0f..1f, label = "Color Shimmer", valueLabel = "${(config.glass.iridescence * 100).toInt()}%")
+                        YamrajSlider(config.glass.grainOpacity, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(grainOpacity = v)) } }, valueRange = 0f..0.14f, label = "Subtle Grain", valueLabel = "${(config.glass.grainOpacity * 100).toInt()}%")
                     }
 
 YamrajSectionCard {
                         Text("Material Style", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                         Spacer(Modifier.height(10.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SurfaceMode.entries.forEach { mode -> YamrajChip(mode.label, config.surfaceMode == mode, { ctrl.updateConfig { it.copy(surfaceMode = mode).markCustomEdited() } }) }
+                            SurfaceMode.entries.forEach { mode -> YamrajChip(mode.label, config.surfaceMode == mode, { ctrl.updateConfig { it.copy(surfaceMode = mode) } }) }
                         }
                         Spacer(Modifier.height(10.dp))
-                        YamrajToggleRow("System-Style Switches", config.useIosControls, { ios -> ctrl.updateConfig { it.copy(useIosControls = ios).markCustomEdited() } }, subtitle = "Off uses standard Android switches")
+                        YamrajToggleRow("System-Style Switches", config.useIosControls, { ios -> ctrl.updateConfig { it.copy(useIosControls = ios) } }, subtitle = "Off uses standard Android switches")
                         YamrajToggleRow("Compact Headers", config.layout.compactHeader, { c -> ctrl.updateConfig { it.copy(layout = it.layout.copy(compactHeader = c)) } })
                     }
                     YamrajSectionCard {
                         Text("Corner Radii & Spacing", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                         Spacer(Modifier.height(8.dp))
-                        YamrajSlider(config.cardRadiusDp, { v -> ctrl.updateConfig { it.copy(cardRadiusDp = v).markCustomEdited() } }, valueRange = 6f..36f, label = "Cards & Sheets", valueLabel = "${config.cardRadiusDp.toInt()} dp")
-                        YamrajSlider(config.dockRadiusDp, { v -> ctrl.updateConfig { it.copy(dockRadiusDp = v).markCustomEdited() } }, valueRange = 10f..40f, label = "Bottom 3-Tab Dock", valueLabel = "${config.dockRadiusDp.toInt()} dp")
-                        YamrajSlider(config.buttonRadiusDp, { v -> ctrl.updateConfig { it.copy(buttonRadiusDp = v).markCustomEdited() } }, valueRange = 6f..32f, label = "Buttons & Inputs", valueLabel = "${config.buttonRadiusDp.toInt()} dp")
+                        YamrajSlider(config.cardRadiusDp, { v -> ctrl.updateConfig { it.copy(cardRadiusDp = v) } }, valueRange = 6f..36f, label = "Cards & Sheets", valueLabel = "${config.cardRadiusDp.toInt()} dp")
+                        YamrajSlider(config.dockRadiusDp, { v -> ctrl.updateConfig { it.copy(dockRadiusDp = v) } }, valueRange = 10f..40f, label = "Bottom 3-Tab Dock", valueLabel = "${config.dockRadiusDp.toInt()} dp")
+                        YamrajSlider(config.buttonRadiusDp, { v -> ctrl.updateConfig { it.copy(buttonRadiusDp = v) } }, valueRange = 6f..32f, label = "Buttons & Inputs", valueLabel = "${config.buttonRadiusDp.toInt()} dp")
                         YamrajSlider(config.layout.dockBottomOffsetDp, { v -> ctrl.updateConfig { it.copy(layout = it.layout.copy(dockBottomOffsetDp = v)) } }, valueRange = 2f..28f, label = "Dock Float Offset", valueLabel = "${config.layout.dockBottomOffsetDp.toInt()} dp")
                         YamrajSlider(config.layout.cardPaddingDp, { v -> ctrl.updateConfig { it.copy(layout = it.layout.copy(cardPaddingDp = v)) } }, valueRange = 10f..24f, label = "Card Padding", valueLabel = "${config.layout.cardPaddingDp.toInt()} dp")
                         YamrajSlider(config.layout.borderWidthDp, { v -> ctrl.updateConfig { it.copy(layout = it.layout.copy(borderWidthDp = v)) } }, valueRange = 0.5f..2.5f, label = "Border Stroke", valueLabel = String.format(Locale.US, "%.1f dp", config.layout.borderWidthDp))
@@ -886,8 +886,8 @@ YamrajSectionCard {
                     YamrajSectionCard {
                         Text("Glow & Specular Rim", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                         Spacer(Modifier.height(8.dp))
-                        YamrajSlider(config.glowIntensity, { v -> ctrl.updateConfig { it.copy(glowIntensity = v).markCustomEdited() } }, valueRange = 0f..0.85f, label = "Ambient Glow", valueLabel = "${(config.glowIntensity * 100).toInt()}%")
-                        YamrajSlider(config.rimOpacity, { v -> ctrl.updateConfig { it.copy(rimOpacity = v).markCustomEdited() } }, valueRange = 0f..0.55f, label = "Specular Top Rim", valueLabel = "${(config.rimOpacity * 100).toInt()}%")
+                        YamrajSlider(config.glowIntensity, { v -> ctrl.updateConfig { it.copy(glowIntensity = v) } }, valueRange = 0f..0.85f, label = "Ambient Glow", valueLabel = "${(config.glowIntensity * 100).toInt()}%")
+                        YamrajSlider(config.rimOpacity, { v -> ctrl.updateConfig { it.copy(rimOpacity = v) } }, valueRange = 0f..0.55f, label = "Specular Top Rim", valueLabel = "${(config.rimOpacity * 100).toInt()}%")
                     }
                 },
                 typographyContent = {
@@ -1010,15 +1010,15 @@ YamrajSectionCard(accentHighlight = config.glass.gpuTier == GpuTier.ULTRA) {
                         Spacer(Modifier.height(4.dp))
                         Text("", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                         Spacer(Modifier.height(10.dp))
-                        YamrajSegmentedControl(GpuTier.entries.map { it.label }, GpuTier.entries.indexOf(config.glass.gpuTier), { idx -> ctrl.updateConfig { it.copy(glass = it.glass.copy(gpuTier = GpuTier.entries[idx])).markCustomEdited() } })
+                        YamrajSegmentedControl(GpuTier.entries.map { it.label }, GpuTier.entries.indexOf(config.glass.gpuTier), { idx -> ctrl.updateConfig { it.copy(glass = it.glass.copy(gpuTier = GpuTier.entries[idx])) } })
                         Spacer(Modifier.height(8.dp))
                         Text("Blur: ${if (LiquidGlassEngine.supportsBackdropBlur) "API 31+ Active" else "Fallback"}  •  AGSL: ${if (LiquidGlassEngine.supportsAgslShaders) "API 33+ Active" else "Fallback"}", style = MaterialTheme.typography.labelSmall, color = Color(config.textMuted))
                         Spacer(Modifier.height(8.dp))
-                        YamrajSlider(config.glass.backdropBlurDp, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(backdropBlurDp = v).markCustomEdited()) } }, valueRange = 0f..42f, label = "Blur Radius", valueLabel = "${config.glass.backdropBlurDp.toInt()} dp")
-                        YamrajSlider(config.glass.shaderIntensity, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(shaderIntensity = v).markCustomEdited()) } }, valueRange = 0f..0.85f, label = "Shader Intensity", valueLabel = "${(config.glass.shaderIntensity * 100).toInt()}%")
-                        YamrajSlider(config.glass.shaderSpeed, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(shaderSpeed = v).markCustomEdited()) } }, valueRange = 0.1f..2.2f, label = "Shader Speed", valueLabel = String.format(Locale.US, "%.2fx", config.glass.shaderSpeed))
-                        YamrajSlider(config.glass.iridescence, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(iridescence = v).markCustomEdited()) } }, valueRange = 0f..1f, label = "Iridescence", valueLabel = "${(config.glass.iridescence * 100).toInt()}%")
-                        YamrajSlider(config.glass.grainOpacity, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(grainOpacity = v).markCustomEdited()) } }, valueRange = 0f..0.14f, label = "Grain", valueLabel = "${(config.glass.grainOpacity * 100).toInt()}%")
+                        YamrajSlider(config.glass.backdropBlurDp, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(backdropBlurDp = v)) } }, valueRange = 0f..42f, label = "Blur Radius", valueLabel = "${config.glass.backdropBlurDp.toInt()} dp")
+                        YamrajSlider(config.glass.shaderIntensity, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(shaderIntensity = v)) } }, valueRange = 0f..0.85f, label = "Shader Intensity", valueLabel = "${(config.glass.shaderIntensity * 100).toInt()}%")
+                        YamrajSlider(config.glass.shaderSpeed, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(shaderSpeed = v)) } }, valueRange = 0.1f..2.2f, label = "Shader Speed", valueLabel = String.format(Locale.US, "%.2fx", config.glass.shaderSpeed))
+                        YamrajSlider(config.glass.iridescence, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(iridescence = v)) } }, valueRange = 0f..1f, label = "Iridescence", valueLabel = "${(config.glass.iridescence * 100).toInt()}%")
+                        YamrajSlider(config.glass.grainOpacity, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(grainOpacity = v)) } }, valueRange = 0f..0.14f, label = "Grain", valueLabel = "${(config.glass.grainOpacity * 100).toInt()}%")
             }
 
                     YamrajSectionCard {
@@ -1077,7 +1077,7 @@ YamrajSectionCard(accentHighlight = config.glass.gpuTier == GpuTier.ULTRA) {
                     "dangerColor" -> cur.copy(dangerColor = chosen)
                     else -> cur
                 }
-                updated.markCustomEdited().withRecentColor(chosen)
+                updated.withRecentColor(chosen)
             }
         }
     }
