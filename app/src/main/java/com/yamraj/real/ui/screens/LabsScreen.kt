@@ -67,6 +67,7 @@ fun LabsScreen(modifier: Modifier = Modifier) {
 
     var unlocked by remember(lockRequired) { mutableStateOf(!lockRequired) }
     var activeRoom by remember { mutableStateOf("hub") }
+    var browserUrl by remember { mutableStateOf("https://intelx.io/") }
     var authError by remember { mutableStateOf<String?>(null) }
     var showPinDialog by remember { mutableStateOf(false) }
     var isSettingPin by remember { mutableStateOf(false) }
@@ -188,6 +189,8 @@ fun LabsScreen(modifier: Modifier = Modifier) {
         }
     } else {
         when (activeRoom) {
+            "osint" -> OsintRoomScreen(onBack = { activeRoom = "hub" }, onOpenBrowser = { u -> browserUrl = u; activeRoom = "browser" })
+            "browser" -> GeckoBrowserScreen(initialUrl = browserUrl, onBack = { activeRoom = "osint" })
             "jarvis" -> JarvisRoomScreen(onBack = { activeRoom = "hub" })
             "hacking" -> HackingRoomScreen(onBack = { activeRoom = "hub" })
             else -> Column(
