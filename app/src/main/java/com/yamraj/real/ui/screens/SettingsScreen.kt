@@ -481,7 +481,7 @@ YamrajSectionCard(padding = 6.dp) {
                             icon = YamrajIcons.Notes,
                             tint = Color(config.accentSecondary),
                             title = "Notes",
-                            subtitle = "Offline SQLite notes & Markdown export",
+                            subtitle = "Local notes and Markdown export",
                             badge = "$notesCount",
                             onClick = { onOpenDestination(SettingsDestination.NOTES) }
                         )
@@ -491,8 +491,8 @@ YamrajSectionCard(padding = 6.dp) {
                         SettingsNavRow(
                             icon = YamrajIcons.Torch,
                             tint = Color(config.warningColor),
-                            title = "Torch & Soft Light",
-                            subtitle = "Camera2 beam strength & night lamp",
+                            title = "Flashlight",
+                            subtitle = "Brightness control and screen light",
                             badge = if (torch.isOn) "ON" else "OFF",
                             onClick = { onOpenDestination(SettingsDestination.TORCH) }
                         )
@@ -500,7 +500,7 @@ YamrajSectionCard(padding = 6.dp) {
                         SettingsNavRow(
                             icon = YamrajIcons.Battery,
                             tint = if (battery.percent <= 20 && !battery.isCharging) Color(config.dangerColor) else Color(config.successColor),
-                            title = "Battery Telemetry",
+                            title = "Battery",
                             subtitle = battery.statusLabel,
                             badge = "${battery.percent}%",
                             onClick = { onOpenDestination(SettingsDestination.BATTERY) }
@@ -509,8 +509,8 @@ YamrajSectionCard(padding = 6.dp) {
                         SettingsNavRow(
                             icon = YamrajIcons.Network,
                             tint = if (network.hasValidatedInternet) Color(config.accentSecondary) else Color(config.warningColor),
-                            title = "Network Diagnostics",
-                            subtitle = if (network.hasValidatedInternet) "Validated internet" else "Offline",
+                            title = "Network",
+                            subtitle = if (network.hasValidatedInternet) "Connected" else "Offline",
                             badge = network.shortLabel,
                             onClick = { onOpenDestination(SettingsDestination.NETWORK) }
                         )
@@ -518,8 +518,8 @@ YamrajSectionCard(padding = 6.dp) {
                         SettingsNavRow(
                             icon = YamrajIcons.Cpu,
                             tint = Color(config.textPrimary),
-                            title = "Device Inspector & Tools",
-                            subtitle = "Specs, Hex/RGB lab & safe shortcuts",
+                            title = "Device Info",
+                            subtitle = "Hardware details and color utilities",
                             badge = "API ${Build.VERSION.SDK_INT}",
                             onClick = { onOpenDestination(SettingsDestination.TOOLS) }
                         )
@@ -528,21 +528,21 @@ YamrajSectionCard(padding = 6.dp) {
                     YamrajSectionCard {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Home Brand & Status Bar", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                                Text("App Title & Status Bar", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                                 Text("Current title: ${config.brand.homeTitle.ifBlank { "YAMRAJ REAL" }}", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            YamrajChip("Edit Brand", true, { section = SettingsSection.BRAND }, leadingIcon = YamrajIcons.Edit)
+                            YamrajChip("Edit Title", true, { section = SettingsSection.BRAND }, leadingIcon = YamrajIcons.Edit)
                         }
                         Spacer(Modifier.height(8.dp))
                         YamrajToggleRow(
                             title = "Hide Status Bar on Home",
-                            subtitle = "Full-bleed Home (hides time, 5G, battery; keeps cutout safe)",
+                            subtitle = "Hide time, signal, and battery on Home",
                             checked = config.brand.hideHomeStatusBar,
                             onCheckedChange = { hide -> ctrl.updateConfig { it.copy(brand = it.brand.copy(hideHomeStatusBar = hide)) } }
                         )
                         YamrajToggleRow(
                             title = "Hide Status Bar Everywhere",
-                            subtitle = "Immersive mode on Labs & Settings too",
+                            subtitle = "Hide status bar on all screens",
                             checked = config.brand.hideStatusBarEverywhere,
                             onCheckedChange = { hide -> ctrl.updateConfig { it.copy(brand = it.brand.copy(hideStatusBarEverywhere = hide)) } }
                         )
@@ -556,7 +556,7 @@ YamrajSectionCard(padding = 6.dp) {
                     }
                     YamrajSectionCard(accentHighlight = true) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Home Title (Isolated)", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                            Text("Home Title", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                             YamrajChip("Reset", false, {
                                 FontManager.deleteElementFontsForSlot(context, "title")
                                 ctrl.updateConfig {
@@ -594,7 +594,7 @@ YamrajSectionCard(padding = 6.dp) {
                         OutlinedTextField(
                             value = config.brand.homeTitle,
                             onValueChange = { txt -> ctrl.updateConfig { it.copy(brand = it.brand.copy(homeTitle = txt.take(36))) } },
-                            label = { Text("Home Title Text") },
+                            label = { Text("Title Text") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                             colors = OutlinedTextFieldDefaults.colors(
@@ -616,7 +616,7 @@ YamrajSectionCard(padding = 6.dp) {
                                 value = config.brand.homeTitleTopOffsetDp,
                                 onValueChange = { dp -> ctrl.updateConfig { it.copy(brand = it.brand.copy(homeTitleTopOffsetDp = dp)) } },
                                 valueRange = 8f..220f,
-                                label = "Top Offset (Below Cutout)",
+                                label = "Top Margin",
                                 valueLabel = "${config.brand.homeTitleTopOffsetDp.toInt()} dp"
                             )
                         }

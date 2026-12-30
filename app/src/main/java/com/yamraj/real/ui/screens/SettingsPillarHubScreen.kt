@@ -60,7 +60,7 @@ enum class SettingsPillar(
     val subtitle: String,
     val badge: String
 ) {
-    IDENTITY("identity", "Identity", "Title Widget, Dock & Presets", "Brand"),
+    IDENTITY("identity", "Identity", "App title, navigation bar, and presets", "Brand"),
     APPEARANCE("appearance", "Appearance", "Themes, colors, and visual style", "Visual"),
     TYPOGRAPHY("typography", "Font & Display", "Manage fonts, text size, and spacing", "Fonts"),
     MOTION("motion", "Sounds & Haptics", "Touch feedback, motion, and audio", "Physics"),
