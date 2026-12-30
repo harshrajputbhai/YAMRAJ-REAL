@@ -212,11 +212,11 @@ fun LabsToolsScreen(
             }
 
             YamrajSectionCard {
-                Text("Lottie (.json) / .riv / .agsl Assets", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                Text("Lottie (.json/.lottie) / .riv / .agsl/.sksl", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                 Spacer(Modifier.height(4.dp))
                 Text("Supports Lottie v4 & v5+ keyframes, split dimensions, morph paths, layer parenting & trim paths.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                 Spacer(Modifier.height(10.dp))
-                YamrajPrimaryButton("Import .json / .riv / .agsl", { assetImporter.launch(arrayOf("*/*")) }, icon = YamrajIcons.Plus, outlined = true, modifier = Modifier.fillMaxWidth())
+                YamrajPrimaryButton("Import .json / .lottie / .riv / .agsl / .sksl", { assetImporter.launch(arrayOf("*/*")) }, icon = YamrajIcons.Plus, outlined = true, modifier = Modifier.fillMaxWidth())
                 if (assets.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
                     assets.forEach { rec ->

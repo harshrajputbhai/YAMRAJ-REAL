@@ -24,9 +24,9 @@ object MotionAssetEngine {
             val lower = rawName.lowercase()
             val format = when {
                 lower.endsWith(".riv") -> "RIV"
-                lower.endsWith(".json") -> "JSON"
-                lower.endsWith(".agsl") -> "AGSL"
-                else -> return ImportResult.Error("Pick a .json (Lottie), .riv (Rive) or .agsl file")
+                lower.endsWith(".json") || lower.endsWith(".lottie") -> "JSON"
+                lower.endsWith(".agsl") || lower.endsWith(".sksl") -> "AGSL"
+                else -> return ImportResult.Error("Pick a .json/.lottie (Lottie), .riv (Rive), or .agsl/.sksl shader file")
             }
 
             val safeBase = rawName.substringBeforeLast('.')
