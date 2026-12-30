@@ -34,13 +34,13 @@ object SecurityRegistry {
             id = "vault",
             title = "Vault",
             subtitle = "Encrypted credentials & notes",
-            locked = true
+            locked = false
         ),
         ProtectedArea(
             id = "labs",
             title = "Labs",
             subtitle = "Experimental tools & testing",
-            locked = true
+            locked = false
         ),
         ProtectedArea(
             id = "jarvis_room",
@@ -111,7 +111,7 @@ object SecurityRegistry {
         defaultLocked: Boolean = false
     ) {
         ensureLoaded(context)
-        val cleanId = id.trim().lowercase().replace(" ", "_")
+        val cleanId = AppSecuritySession.normalize(id)
         if (cleanId.isEmpty()) return
         val current = _areas.value
         if (current.any { it.id == cleanId }) return

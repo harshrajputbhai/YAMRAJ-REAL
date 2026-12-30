@@ -64,6 +64,7 @@ import com.yamraj.real.core.hardware.NetworkSnapshot
 import com.yamraj.real.core.hardware.TorchController
 import com.yamraj.real.core.hardware.findLifecycleOwner
 import com.yamraj.real.core.security.SafeBootGuard
+import com.yamraj.real.core.security.AppSecuritySession
 import com.yamraj.real.core.security.SecurityRegistry
 import com.yamraj.real.core.security.VaultCrypto
 import androidx.compose.runtime.collectAsState
@@ -292,7 +293,7 @@ private fun YamrajAppRoot(
             }
 
     var notesCount by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) { SecurityRegistry.ensureLoaded(context) }
+    LaunchedEffect(Unit) { SecurityRegistry.ensureLoaded(context); AppSecuritySession.init(context) }
     val allowScreenshots by SecurityRegistry.allowScreenshots.collectAsState()
     var appLocked by remember { mutableStateOf(VaultCrypto.isAppLockEnabled(context)) }
     var lastStoppedAtMs by remember { mutableStateOf(0L) }
@@ -377,16 +378,17 @@ private fun YamrajAppRoot(
             when (event) {
                 Lifecycle.Event.ON_START -> {
                     startListeners()
-                    if (VaultCrypto.isAppLockEnabled(context) && lastStoppedAtMs > 0L) {
-                        val elapsed = android.os.SystemClock.elapsedRealtime() - lastStoppedAtMs
-                        if (elapsed >= VaultCrypto.getAppLockTimeoutMs(context)) {
+                    val expired = AppSecuritySession.onAppForegrounded()
+                    if (expired) {
+                        VaultCrypto.lockSession()
+                        if (VaultCrypto.isAppLockEnabled(context)) {
                             appLocked = true
-                            VaultCrypto.lockSession()
                         }
                     }
                 }
                 Lifecycle.Event.ON_STOP -> {
                     lastStoppedAtMs = android.os.SystemClock.elapsedRealtime()
+                    AppSecuritySession.onAppBackgrounded()
                     stopListeners()
                     val snapshot = latestConfig
                     ioScope.launch(Dispatchers.IO) { ThemeStore.saveActive(context, snapshot) }
@@ -500,7 +502,7 @@ private fun YamrajAppRoot(
                                     if (torch.isOn) toggleTorch(true, lvl)
                                 }
                             },
-                            onBack = { route = AppRoute.Tab(DockTabId.SETTINGS) }
+                            onBack = { navigateBack(AppRoute.Tab(DockTabId.SETTINGS)) }
                         )
                         AppRoute.Battery -> BatteryScreen(battery, { navigateBack(AppRoute.Tab(DockTabId.SETTINGS)) }, backLabelFor(settingsBackLabel))
                         AppRoute.Network -> NetworkScreen(network, { navigateBack(AppRoute.Tab(DockTabId.SETTINGS)) }, backLabelFor(settingsBackLabel))

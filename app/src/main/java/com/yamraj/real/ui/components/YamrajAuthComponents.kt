@@ -502,7 +502,7 @@ fun YamrajAuthModal(
     var msg by remember { mutableStateOf<String?>(null) }
 
     val bioStatus = remember { VaultCrypto.checkBiometricStatus(context) }
-    val showBio = !isSetup && bioStatus.canPrompt
+    val showBio = !isSetup && bioStatus.canPrompt && VaultCrypto.isFingerprintEnabled(context)
 
     fun resetEntry() {
         pin = ""; confirmPin = ""; firstPattern = null; password = ""; confirmPass = ""; setupStep = 0; msg = null

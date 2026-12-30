@@ -56,6 +56,7 @@ import com.yamraj.real.core.design.LocalYamrajConfig
 import com.yamraj.real.core.design.LocalYamrajController
 import com.yamraj.real.core.design.SoundEvent
 import com.yamraj.real.core.design.yamrajSurface
+import com.yamraj.real.core.security.AppSecuritySession
 import com.yamraj.real.core.security.SecurityRegistry
 import com.yamraj.real.core.security.VaultCrypto
 import com.yamraj.real.ui.components.VaultPinDialog
@@ -375,7 +376,7 @@ fun SecurityPrivacyScreen(
                 val options = listOf(0L to "Immediately", 30_000L to "After 30 sec", 60_000L to "After 1 min", 300_000L to "After 5 min")
                 options.forEach { (ms, label) ->
                     YamrajChip(label, timeoutMs == ms, {
-                        VaultCrypto.setAppLockTimeoutMs(context, ms)
+                        AppSecuritySession.setAutoLockSeconds(context, ms / 1000L)
                         refreshState()
                         showTimerDialog = false
                     })

@@ -51,10 +51,11 @@ fun YamrajProtectedGate(
         SecurityRegistry.registerIfMissing(context, id, title, subtitle, defaultLocked)
     }
     val areas by SecurityRegistry.areas.collectAsState()
-    val cleanId = id.trim().lowercase().replace(" ", "_")
+    val cleanId = AppSecuritySession.normalize(id)
+    val sessionEpoch by AppSecuritySession.sessionEpoch.collectAsState()
     val isLockedPolicy = areas.firstOrNull { it.id == cleanId }?.locked ?: defaultLocked
     val hasCredential = remember(isLockedPolicy) { VaultCrypto.hasVaultPin(context) }
-    var unlocked by remember(cleanId, isLockedPolicy) { mutableStateOf(!isLockedPolicy || AppSecuritySession.isTargetUnlocked(cleanId)) }
+    var unlocked by remember(cleanId, isLockedPolicy, sessionEpoch) { mutableStateOf(!isLockedPolicy || AppSecuritySession.isTargetUnlocked(cleanId)) }
 
     if (!isLockedPolicy || unlocked) {
         content()
