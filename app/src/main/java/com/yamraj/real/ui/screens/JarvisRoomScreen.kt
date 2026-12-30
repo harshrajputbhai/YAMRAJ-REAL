@@ -503,7 +503,6 @@ fun JarvisRoomScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                JarvisMiniChip(config.label("vaultKeysLabel", "Keys"), theme.accentWarning, theme) { showVaultModal = true }
             }
 
 
@@ -580,6 +579,10 @@ fun JarvisRoomScreen(
                                         },
                                         colors = SwitchDefaults.colors(checkedThumbColor = theme.bgCanvas, checkedTrackColor = theme.accentSuccess)
                                     )
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                JarvisActionBtn(config.label("vaultKeysLabel", "API Keys"), theme.accentWarning, theme, Modifier.fillMaxWidth()) {
+                                    showVaultModal = true
                                 }
                             }
                         }
