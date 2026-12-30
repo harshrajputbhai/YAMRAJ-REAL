@@ -81,7 +81,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 @Composable
-fun TorchScreen(torch: TorchState, onToggle: () -> Unit, onSetLevel: (Int) -> Unit, onBack: () -> Unit) {
+fun TorchScreen(torch: TorchState, onToggle: () -> Unit, onSetLevel: (Int) -> Unit, onBack: () -> Unit, backLabel: String = "Settings") {
     val context = LocalContext.current
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
