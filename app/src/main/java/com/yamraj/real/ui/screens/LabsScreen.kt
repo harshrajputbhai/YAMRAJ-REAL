@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -157,7 +159,7 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(Color(config.cardColor))
+                                .background(Color(config.textPrimary).copy(alpha = 0.08f))
                                 .clickable { onBack() },
                             contentAlignment = Alignment.Center
                         ) {
@@ -223,7 +225,7 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(Color(config.cardColor))
+                                .background(Color(config.textPrimary).copy(alpha = 0.08f))
                                 .clickable { onBack() },
                             contentAlignment = Alignment.Center
                         ) {
