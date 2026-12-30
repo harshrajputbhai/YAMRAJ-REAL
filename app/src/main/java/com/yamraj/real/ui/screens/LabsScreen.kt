@@ -4,6 +4,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 
 import android.os.CancellationSignal
+import androidx.activity.compose.BackHandler
 import android.view.WindowManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -62,7 +63,14 @@ import com.yamraj.real.ui.components.YamrajProtectedGate
  * - Once unlocked, renders a 100% BLANK empty canvas (all old Labs tools moved into Settings).
  */
 @Composable
-fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null, backLabel: String = "Home") {
+fun LabsScreen(
+    activeRoom: String,
+    onRoomChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    backLabel: String = "Home",
+    navEnabled: Boolean = true
+) {
     val context = LocalContext.current
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
@@ -71,7 +79,7 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null, back
     val dockClearance = (config.layout.dockBottomOffsetDp + 108f).dp
 
     var unlocked by remember(lockRequired) { mutableStateOf(!lockRequired) }
-    var activeRoom by remember { mutableStateOf("hub") }
+    BackHandler(enabled = navEnabled && activeRoom != "hub") { onRoomChange("hub") }
     var authError by remember { mutableStateOf<String?>(null) }
     var showPinDialog by remember { mutableStateOf(false) }
     var isSettingPin by remember { mutableStateOf(false) }
@@ -214,7 +222,7 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null, back
                 subtitle = "API keystore & secure workspace",
                 defaultLocked = false
             ) {
-                JarvisRoomScreen(onBack = { activeRoom = "hub" }, backLabel = LocalYamrajConfig.current.brand.labelFor(com.yamraj.real.core.design.DockTabId.LABS))
+                JarvisRoomScreen(onBack = { onRoomChange("hub") }, backLabel = LocalYamrajConfig.current.brand.labelFor(com.yamraj.real.core.design.DockTabId.LABS))
             }
             else -> Column(
                 modifier = modifier
@@ -245,7 +253,7 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null, back
                         .clip(RoundedCornerShape(16.dp))
                         .background(Color(config.surfaceElevated))
                         .border(BorderStroke(1.dp, Color(config.accentColor)), RoundedCornerShape(16.dp))
-                        .clickable { activeRoom = "jarvis" }
+                        .clickable { onRoomChange("jarvis") }
                         .padding(16.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

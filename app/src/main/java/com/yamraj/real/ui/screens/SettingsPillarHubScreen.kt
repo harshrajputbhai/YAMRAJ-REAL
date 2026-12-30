@@ -2,7 +2,7 @@ package com.yamraj.real.ui.screens
 
 import com.yamraj.real.core.design.DockTabId
 import com.yamraj.real.core.design.LocalYamrajConfig
-import androidx.compose.runtime.LaunchedEffect
+import androidx.activity.compose.BackHandler
 import com.yamraj.real.ui.components.YamrajGlassBackButton
 import com.yamraj.real.ui.components.YamrajProtectedGate
 import androidx.compose.animation.AnimatedContent
@@ -39,10 +39,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,7 +76,10 @@ data class PillarStyleToken(
 
 @Composable
 fun SettingsPillarHubScreen(
-    onActivePillarChange: (SettingsPillar?) -> Unit = {},
+    activePillar: SettingsPillar?,
+    onActivePillarChange: (SettingsPillar?) -> Unit,
+    navEnabled: Boolean,
+    hubHeader: @Composable () -> Unit,
     primaryColor: Color,
     surfaceColor: Color,
     borderColor: Color,
@@ -96,8 +95,7 @@ fun SettingsPillarHubScreen(
     backIcon: ImageVector,
     modifier: Modifier = Modifier
 ) {
-    var activePillar by remember { mutableStateOf<SettingsPillar?>(null) }
-    LaunchedEffect(activePillar) { onActivePillarChange(activePillar) }
+    BackHandler(enabled = navEnabled && activePillar != null) { onActivePillarChange(null) }
 
     AnimatedContent(
         targetState = activePillar,
@@ -114,12 +112,14 @@ fun SettingsPillarHubScreen(
         modifier = modifier.fillMaxSize()
     ) { pillar ->
         if (pillar == null) {
+            Column(modifier = Modifier.fillMaxSize()) {
+            hubHeader()
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 110.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxWidth().weight(1f)
             ) {
                 items(SettingsPillar.entries, key = { it.id }) { item ->
                     val token = pillarStyleOverride(item) ?: PillarStyleToken(
@@ -133,9 +133,10 @@ fun SettingsPillarHubScreen(
                         pillar = item,
                         icon = pillarIcons[item],
                         style = token,
-                        onClick = { activePillar = item }
+                        onClick = { onActivePillarChange(item) }
                     )
                 }
+            }
             }
         } else {
             val token = pillarStyleOverride(pillar) ?: PillarStyleToken(
@@ -152,7 +153,7 @@ fun SettingsPillarHubScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
-                    YamrajGlassBackButton(label = LocalYamrajConfig.current.brand.labelFor(DockTabId.SETTINGS), onClick = { activePillar = null })
+                    YamrajGlassBackButton(label = LocalYamrajConfig.current.brand.labelFor(DockTabId.SETTINGS), onClick = { onActivePillarChange(null) })
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(

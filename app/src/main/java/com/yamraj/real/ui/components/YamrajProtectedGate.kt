@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -47,6 +48,8 @@ fun YamrajProtectedGate(
 ) {
     val context = LocalContext.current
     val config = LocalYamrajConfig.current
+    // Load saved lock policy before the first frame, so restored screens never flash unlocked.
+    remember { SecurityRegistry.ensureLoaded(context) }
     LaunchedEffect(id) {
         SecurityRegistry.registerIfMissing(context, id, title, subtitle, defaultLocked)
     }
@@ -56,6 +59,12 @@ fun YamrajProtectedGate(
     val isLockedPolicy = areas.firstOrNull { it.id == cleanId }?.locked ?: defaultLocked
     val hasCredential = remember(isLockedPolicy) { VaultCrypto.hasVaultPin(context) }
     var unlocked by remember(cleanId, isLockedPolicy, sessionEpoch) { mutableStateOf(!isLockedPolicy || AppSecuritySession.isTargetUnlocked(cleanId)) }
+
+    // Must stay below the line above: the expiry check runs before this target is re-entered.
+    DisposableEffect(cleanId) {
+        AppSecuritySession.onTargetEntered(cleanId)
+        onDispose { AppSecuritySession.onTargetExited(cleanId) }
+    }
 
     if (!isLockedPolicy || unlocked) {
         content()

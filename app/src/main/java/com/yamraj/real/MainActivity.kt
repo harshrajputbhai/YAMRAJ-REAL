@@ -1,5 +1,6 @@
 package com.yamraj.real
 
+import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
@@ -16,6 +17,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +29,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -83,6 +90,7 @@ import com.yamraj.real.ui.screens.NetworkScreen
 import com.yamraj.real.ui.screens.NotesScreen
 import com.yamraj.real.ui.screens.SafeModeScreen
 import com.yamraj.real.ui.screens.SettingsDestination
+import com.yamraj.real.ui.screens.SettingsPillar
 import com.yamraj.real.ui.screens.SettingsScreen
 import com.yamraj.real.ui.screens.ToolsScreen
 import com.yamraj.real.ui.screens.TorchScreen
@@ -132,6 +140,11 @@ private val AppRouteSaver: Saver<AppRoute, String> = Saver(
             else -> AppRoute.Tab(DockTabId.HOME)
         }
     }
+)
+
+private val BackStackSaver: Saver<SnapshotStateList<AppRoute>, Any> = listSaver(
+    save = { stack -> stack.map { route -> with(AppRouteSaver) { save(route)!! } } },
+    restore = { saved -> saved.mapNotNull { AppRouteSaver.restore(it) }.toMutableStateList() }
 )
 
 class MainActivity : ComponentActivity() {
@@ -237,6 +250,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Every ActivityResult launcher (file/document pickers) passes through here.
+    @Deprecated("Deprecated in Java")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        if (requestCode >= 0) AppSecuritySession.expectExternalResult()
+        @Suppress("DEPRECATION")
+        super.startActivityForResult(intent, requestCode, options)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        AppSecuritySession.onExternalResultDelivered()
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
     override fun onStop() {
         SafeBootGuard.markCleanExit(this)
         super.onStop()
@@ -265,9 +293,12 @@ private fun YamrajAppRoot(
     var route by rememberSaveable(stateSaver = AppRouteSaver) {
         mutableStateOf<AppRoute>(AppRoute.Tab(DockTabId.HOME))
     }
-            val backStack = remember { androidx.compose.runtime.mutableStateListOf<AppRoute>() }
+            val backStack = rememberSaveable(saver = BackStackSaver) { mutableStateListOf<AppRoute>() }
+            // Nested destinations live here so they survive route changes and drive back labels.
+            var labsRoom by rememberSaveable { mutableStateOf("hub") }
+            var settingsPillar by rememberSaveable { mutableStateOf<SettingsPillar?>(null) }
             var lastSettingsSection by remember { mutableStateOf("HUB") }
-            val settingsBackLabel = if (lastSettingsSection == "HUB") config.brand.labelFor(DockTabId.SETTINGS) else lastSettingsSection.lowercase().replaceFirstChar { it.uppercase() }
+            val settingsBackLabel = settingsPillar?.title ?: config.brand.labelFor(DockTabId.SETTINGS)
             fun navigateTo(next: AppRoute) {
                 if (next != route) {
                     backStack.add(route)
@@ -276,6 +307,18 @@ private fun YamrajAppRoot(
             }
             fun navigateBack(fallback: AppRoute) {
                 route = if (backStack.isNotEmpty()) backStack.removeAt(backStack.lastIndex) else fallback
+            }
+            // Dock tabs are top level: Back goes to Home, never through tab history.
+            fun selectTab(tab: DockTabId) {
+                val next = AppRoute.Tab(tab)
+                if (route == next) {
+                    if (tab == DockTabId.LABS) labsRoom = "hub"
+                    if (tab == DockTabId.SETTINGS) settingsPillar = null
+                    return
+                }
+                backStack.clear()
+                if (tab != DockTabId.HOME) backStack.add(AppRoute.Tab(DockTabId.HOME))
+                route = next
             }
             fun backLabelFor(fallback: String = config.brand.labelFor(DockTabId.SETTINGS)): String {
                 val prev = backStack.lastOrNull() ?: return fallback
@@ -451,6 +494,16 @@ private fun YamrajAppRoot(
                     },
                     label = "root_route"
                 ) { current ->
+                    // Frozen per screen: an outgoing screen keeps its label during the fade.
+                    val backLabel = remember(current, config.brand, settingsBackLabel.takeIf { current !is AppRoute.Tab }) {
+                        backLabelFor(
+                            if (current is AppRoute.Tab) config.brand.labelFor(DockTabId.HOME) else settingsBackLabel
+                        )
+                    }
+                    // Ignores taps on a screen that is already animating out (double pop).
+                    fun goBack(fallback: DockTabId) {
+                        if (current == route) navigateBack(AppRoute.Tab(fallback))
+                    }
                     val (targetId, targetTitle) = when (current) {
                         is AppRoute.Tab -> current.tab.name.lowercase() to config.brand.labelFor(current.tab)
                         AppRoute.Vault -> "vault" to "Vault"
@@ -467,17 +520,26 @@ private fun YamrajAppRoot(
                         subtitle = "Protected area",
                         defaultLocked = false,
                         onOpenSecuritySettings = {
-                            lastSettingsSection = "SECURITY"
-                            navigateTo(AppRoute.Tab(DockTabId.SETTINGS))
+                            selectTab(DockTabId.SETTINGS)
+                            settingsPillar = SettingsPillar.SECURITY
                         }
                     ) {
  when (current) {
                         is AppRoute.Tab -> when (current.tab) {
                             DockTabId.HOME -> HomeScreen()
-                            DockTabId.LABS -> LabsScreen(onBack = { navigateBack(AppRoute.Tab(DockTabId.HOME)) }, backLabel = backLabelFor(config.brand.labelFor(DockTabId.HOME)))
+                            DockTabId.LABS -> LabsScreen(
+                                activeRoom = labsRoom,
+                                onRoomChange = { labsRoom = it },
+                                onBack = { goBack(DockTabId.HOME) },
+                                backLabel = backLabel,
+                                navEnabled = current == route
+                            )
                             DockTabId.SETTINGS -> SettingsScreen(
-                    onBack = { navigateBack(AppRoute.Tab(DockTabId.HOME)) },
-                    backLabel = backLabelFor(config.brand.labelFor(DockTabId.HOME)),
+                    onBack = { goBack(DockTabId.HOME) },
+                    backLabel = backLabel,
+                    activePillar = settingsPillar,
+                    onActivePillarChange = { settingsPillar = it },
+                    navEnabled = current == route,
                     initialSection = lastSettingsSection,
                     onSectionChanged = { lastSettingsSection = it },
                                 db = db,
@@ -502,18 +564,18 @@ private fun YamrajAppRoot(
                         AppRoute.Vault -> VaultScreen(
                             db = db,
                             onCountChanged = { vaultCount = it },
-                            onBack = { navigateBack(AppRoute.Tab(DockTabId.SETTINGS)) },
-                    backLabel = backLabelFor(settingsBackLabel)
+                            onBack = { goBack(DockTabId.SETTINGS) },
+                    backLabel = backLabel
                         )
                         AppRoute.LabsTools -> LabsToolsScreen(
                             db = db,
-                            onBack = { navigateBack(AppRoute.Tab(DockTabId.SETTINGS)) },
-                    backLabel = backLabelFor(settingsBackLabel)
+                            onBack = { goBack(DockTabId.SETTINGS) },
+                    backLabel = backLabel
                         )
                         AppRoute.Notes -> NotesScreen(
                             db = db,
-                            onBack = { navigateBack(AppRoute.Tab(DockTabId.SETTINGS)) },
-                    backLabel = backLabelFor(settingsBackLabel),
+                            onBack = { goBack(DockTabId.SETTINGS) },
+                    backLabel = backLabel,
                             onCountChanged = { notesCount = it }
                         )
                         AppRoute.Torch -> TorchScreen(
@@ -525,11 +587,12 @@ private fun YamrajAppRoot(
                                     if (torch.isOn) toggleTorch(true, lvl)
                                 }
                             },
-                            onBack = { navigateBack(AppRoute.Tab(DockTabId.SETTINGS)) }
+                            onBack = { goBack(DockTabId.SETTINGS) },
+                            backLabel = backLabel
                         )
-                        AppRoute.Battery -> BatteryScreen(battery, { navigateBack(AppRoute.Tab(DockTabId.SETTINGS)) }, backLabelFor(settingsBackLabel))
-                        AppRoute.Network -> NetworkScreen(network, { navigateBack(AppRoute.Tab(DockTabId.SETTINGS)) }, backLabelFor(settingsBackLabel))
-                        AppRoute.Tools -> ToolsScreen({ navigateBack(AppRoute.Tab(DockTabId.SETTINGS)) }, backLabelFor(settingsBackLabel))
+                        AppRoute.Battery -> BatteryScreen(battery, { goBack(DockTabId.SETTINGS) }, backLabel)
+                        AppRoute.Network -> NetworkScreen(network, { goBack(DockTabId.SETTINGS) }, backLabel)
+                        AppRoute.Tools -> ToolsScreen({ goBack(DockTabId.SETTINGS) }, backLabel)
                     }
                 
                     }
@@ -537,7 +600,7 @@ private fun YamrajAppRoot(
 
                 ElasticDock(
                     selectedTab = activeDockTab,
-                    onSelect = { tab -> navigateTo(AppRoute.Tab(tab)) },
+                    onSelect = { tab -> selectTab(tab) },
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
             
@@ -545,9 +608,13 @@ private fun YamrajAppRoot(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color(config.bgColor).copy(alpha = 0.99f)),
+                            .background(Color(config.bgColor).copy(alpha = 0.99f))
+                            // Swallow touches so the dock and screen underneath can't be used.
+                            .pointerInput(Unit) { detectTapGestures { } },
                         contentAlignment = Alignment.Center
                     ) {
+                        // Registered last, so system Back can't navigate behind the lock.
+                        BackHandler { (context.findActivity())?.moveTaskToBack(true) }
                         YamrajAuthModal(
                             isSetup = false,
                             titleOverride = "Unlock App",

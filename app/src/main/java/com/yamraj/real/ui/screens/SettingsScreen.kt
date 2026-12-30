@@ -151,6 +151,9 @@ fun SettingsScreen(
     network: NetworkSnapshot,
     torch: TorchState,
     onOpenDestination: (SettingsDestination) -> Unit,
+    activePillar: SettingsPillar?,
+    onActivePillarChange: (SettingsPillar?) -> Unit,
+    navEnabled: Boolean = true,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     backLabel: String = "Home",
@@ -441,17 +444,18 @@ fun SettingsScreen(
             .navigationBarsPadding()
             .padding(bottom = dockClearance)
     ) {
-        var activeSettingsPillar by remember { mutableStateOf<SettingsPillar?>(null) }
-        if (activeSettingsPillar == null) {
-        YamrajTopBar(
-            title = config.brand.labelFor(DockTabId.SETTINGS),
-                onBack = onBack,
-            subtitle = ""
-        )
-        }
-
         SettingsPillarHubScreen(
-            onActivePillarChange = { activeSettingsPillar = it },
+            activePillar = activePillar,
+            onActivePillarChange = onActivePillarChange,
+            navEnabled = navEnabled,
+            hubHeader = {
+                YamrajTopBar(
+                    title = config.brand.labelFor(DockTabId.SETTINGS),
+                    subtitle = "",
+                    onBack = onBack,
+                    backLabel = backLabel
+                )
+            },
                 primaryColor = MaterialTheme.colorScheme.primary,
                 surfaceColor = Color(0xFF111827).copy(alpha = 0.85f),
                 borderColor = Color.White.copy(alpha = 0.14f),

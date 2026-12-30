@@ -25,6 +25,13 @@ object AppSecuritySession {
     private var appUnlocked: Boolean = false
     private var lastBackgroundElapsedMs: Long = 0L
 
+    /** false = only the background timeout re-locks inner targets. */
+    var relockOnExit: Boolean = true
+
+    private val visibleTargets = mutableMapOf<String, Int>()
+    private val exitedAtMs = mutableMapOf<String, Long>()
+    private var pickerDeadlineMs: Long = 0L
+
     fun init(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val savedSec = prefs.getLong(KEY_AUTO_LOCK_SECONDS, -1L)
@@ -49,8 +56,39 @@ object AppSecuritySession {
     fun normalize(targetId: String): String =
         targetId.trim().lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
 
-    fun isTargetUnlocked(targetId: String): Boolean =
-        unlockedTargets.contains(normalize(targetId))
+    fun isTargetUnlocked(targetId: String): Boolean {
+        val key = normalize(targetId)
+        val leftAt = exitedAtMs[key]
+        if (relockOnExit && leftAt != null &&
+            SystemClock.elapsedRealtime() - leftAt >= _autoLockSeconds.value * 1000L
+        ) {
+            unlockedTargets.remove(key)
+            exitedAtMs.remove(key)
+        }
+        return unlockedTargets.contains(key)
+    }
+
+    fun onTargetEntered(targetId: String) {
+        val key = normalize(targetId)
+        visibleTargets[key] = (visibleTargets[key] ?: 0) + 1
+        exitedAtMs.remove(key)
+    }
+
+    fun onTargetExited(targetId: String) {
+        val key = normalize(targetId)
+        val remaining = (visibleTargets[key] ?: 1) - 1
+        if (remaining > 0) {
+            visibleTargets[key] = remaining
+        } else {
+            visibleTargets.remove(key)
+            exitedAtMs[key] = SystemClock.elapsedRealtime()
+        }
+    }
+
+    /** Call before launching a system picker so its return trip does not lock. */
+    fun expectExternalResult() {
+        pickerDeadlineMs = SystemClock.elapsedRealtime() + 120_000L
+    }
 
     fun markTargetUnlocked(targetId: String) {
         unlockedTargets.add(normalize(targetId))
@@ -62,9 +100,14 @@ object AppSecuritySession {
         appUnlocked = true
     }
 
+    fun onExternalResultDelivered() {
+        pickerDeadlineMs = 0L
+    }
+
     fun lockAll() {
         appUnlocked = false
         unlockedTargets.clear()
+        exitedAtMs.clear()
         _sessionEpoch.value = _sessionEpoch.value + 1
     }
 
@@ -77,6 +120,9 @@ object AppSecuritySession {
         if (lastBackgroundElapsedMs == 0L) return false
         val awayMs = SystemClock.elapsedRealtime() - lastBackgroundElapsedMs
         lastBackgroundElapsedMs = 0L
+        val pickerReturn = SystemClock.elapsedRealtime() < pickerDeadlineMs
+        pickerDeadlineMs = 0L
+        if (pickerReturn) return false
         return if (timerMs == 0L || awayMs >= timerMs) {
             lockAll()
             true
