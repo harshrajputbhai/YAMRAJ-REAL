@@ -174,12 +174,6 @@ fun HackingRoomScreen(
                     fontFamily = FontFamily.Monospace
                 )
             }
-            TextButton(onClick = { exportLauncher.launch("hacking_room_config.json") }) {
-                Text("Export", color = accent, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
-            }
-            TextButton(onClick = { importLauncher.launch(arrayOf("application/json", "*/*")) }) {
-                Text("Import", color = accent, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
-            }
         }
 
         Spacer(Modifier.height(10.dp))
@@ -188,35 +182,6 @@ fun HackingRoomScreen(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            RoomTab.entries.forEach { tab ->
-                val selected = tab == activeTab
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .background(
-                            if (selected) accent.copy(alpha = 0.16f) else surface,
-                            RoundedCornerShape(10.dp)
-                        )
-                        .border(
-                            1.dp,
-                            if (selected) accent else border,
-                            RoundedCornerShape(10.dp)
-                        )
-                        .clickable { activeTab = tab }
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        tab.label,
-                        color = if (selected) accent else textMuted,
-                        fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                    )
-                }
-            }
-        }
 
         Spacer(Modifier.height(10.dp))
 
