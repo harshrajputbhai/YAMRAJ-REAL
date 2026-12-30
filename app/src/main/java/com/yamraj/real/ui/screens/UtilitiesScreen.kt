@@ -123,7 +123,7 @@ fun TorchScreen(torch: TorchState, onToggle: () -> Unit, onSetLevel: (Int) -> Un
             .navigationBarsPadding()
             .padding(bottom = dockClearance)
     ) {
-        YamrajTopBar("Torch", if (torch.hasFlash) "Direct CameraManager control" else "No rear flash detected", onBack)
+        YamrajTopBar("Torch", if (torch.hasFlash) "Flashlight" else "No rear flash detected", onBack)
         Spacer(Modifier.height(22.dp))
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Box(modifier = Modifier.size(190.dp).clip(CircleShape).background(Brush.radialGradient(if (torch.isOn) listOf(activeColor.copy(alpha = 0.42f), Color.Transparent) else listOf(Color(config.borderColor).copy(alpha = 0.25f), Color.Transparent)), CircleShape), contentAlignment = Alignment.Center) {
@@ -191,7 +191,7 @@ fun BatteryScreen(battery: BatterySnapshot, onBack: () -> Unit) {
             .navigationBarsPadding()
             .padding(bottom = dockClearance)
     ) {
-        YamrajTopBar("Battery", "Active while app is foregrounded (ON_START/ON_STOP)", onBack)
+        YamrajTopBar("Battery", "", onBack)
         Spacer(Modifier.height(14.dp))
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Box(modifier = Modifier.size(176.dp), contentAlignment = Alignment.Center) {
@@ -237,7 +237,7 @@ fun NetworkScreen(network: NetworkSnapshot, onBack: () -> Unit) {
             .navigationBarsPadding()
             .padding(bottom = dockClearance)
     ) {
-        YamrajTopBar("Network", "ConnectivityManager live readout", onBack)
+        YamrajTopBar("Network", "Connection status", onBack)
         Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             YamrajSectionCard(accentHighlight = network.hasValidatedInternet) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

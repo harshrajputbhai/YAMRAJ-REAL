@@ -387,7 +387,7 @@ fun VaultScreen(
         ) {
             YamrajTopBar(
                 title = "Vault",
-                subtitle = "${entries.size} DEK-encrypted • FLAG_SECURE on",
+                subtitle = "${entries.size} saved",
                 onBack = onBack,
                 trailing = {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
