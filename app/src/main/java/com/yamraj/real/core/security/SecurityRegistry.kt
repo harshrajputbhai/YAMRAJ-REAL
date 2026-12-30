@@ -24,7 +24,7 @@ object SecurityRegistry {
     private val _areas = MutableStateFlow<List<ProtectedArea>>(defaultAreas())
     val areas: StateFlow<List<ProtectedArea>> = _areas.asStateFlow()
 
-    private val _catalog = MutableStateFlow<List<ProtectedArea>>(emptyList())
+    private val _catalog = MutableStateFlow<List<ProtectedArea>>(GeneratedSecurityCatalog.entries)
     val catalog: StateFlow<List<ProtectedArea>> = _catalog.asStateFlow()
 
     private val _allowScreenshots = MutableStateFlow(true)
@@ -88,7 +88,8 @@ object SecurityRegistry {
                     }
                 }.getOrNull()
                 if (parsedCat != null) {
-                    _catalog.value = parsedCat.sortedBy { it.title.lowercase() }
+                    val merged = (GeneratedSecurityCatalog.entries.associateBy { it.id } + parsedCat.associateBy { it.id }).values
+                        _catalog.value = merged.sortedBy { it.title.lowercase() }
                 }
             }
             initialized = true
