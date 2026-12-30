@@ -270,6 +270,22 @@ fun SecurityPrivacyScreen(
                     title = area.title,
                     subtitle = area.subtitle,
                     trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (area.isManual) {
+                            Text(
+                                text = "✕",
+                                color = Color(config.textSecondary),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        ctrl.haptic(HapticKind.TICK)
+                                        SecurityRegistry.removeManualTarget(context, area.id)
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
                         Switch(
                             checked = area.locked,
                             onCheckedChange = { on ->
@@ -281,6 +297,7 @@ fun SecurityPrivacyScreen(
                                 checkedTrackColor = accent
                             )
                         )
+                    }
                     },
                     onClick = null
                 )
