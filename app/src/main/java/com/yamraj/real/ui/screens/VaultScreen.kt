@@ -359,7 +359,7 @@ fun VaultScreen(
             Spacer(Modifier.height(18.dp))
             Text("Encrypted Vault", style = MaterialTheme.typography.headlineMedium, color = Color(config.textPrimary))
             Spacer(Modifier.height(6.dp))
-            Text("Dual-Wrapped DEK (AES-256-GCM) • FLAG_SECURE active\nAuto-locks on background • Encrypted metadata", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
+            Text("Encrypted local vault", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
             Spacer(Modifier.height(10.dp))
             Box(modifier = Modifier.clip(CircleShape).background(Color(config.surfaceElevated), CircleShape).border(BorderStroke(1.dp, Color(config.borderColor)), CircleShape).padding(horizontal = 12.dp, vertical = 6.dp)) {
                 Text(bioStatus.label, style = MaterialTheme.typography.labelSmall, color = Color(config.textSecondary))

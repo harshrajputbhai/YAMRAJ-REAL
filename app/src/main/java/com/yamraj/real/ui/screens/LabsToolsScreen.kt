@@ -166,7 +166,7 @@ fun LabsToolsScreen(
             .navigationBarsPadding()
             .padding(bottom = dockClearance)
     ) {
-        YamrajTopBar("Motion & Shader Lab", "All legacy Labs tools live in Settings", onBack = onBack)
+        YamrajTopBar("Motion & Shader Lab", "", onBack = onBack)
 
         Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             YamrajSectionCard {
@@ -326,7 +326,7 @@ fun LabsToolsScreen(
             }
 
             YamrajSectionCard {
-                Text("SoundPool Micro-Click Deck", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                Text("Click Sound Effects", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                 Spacer(Modifier.height(4.dp))
                 Text("Synthesized 16-bit PCM clicks (44.1 kHz) synced with Taptic haptics", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                 Spacer(Modifier.height(10.dp))

@@ -74,7 +74,7 @@ fun HackingRoomScreen(
     var consoleText by remember { mutableStateOf("# Hacking Room Console\n# Add notes, command references, or import a JSON config.\n") }
     var encodeInput by remember { mutableStateOf("") }
     var encodeOutput by remember { mutableStateOf("") }
-    var statusMsg by remember { mutableStateOf("Ready • Zero-hardcode JSON mode") }
+    var statusMsg by remember { mutableStateOf("Ready") }
 
     fun buildConfigJson(): JSONObject {
         val arr = JSONArray()

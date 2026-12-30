@@ -438,7 +438,7 @@ fun SettingsScreen(
     ) {
         YamrajTopBar(
             title = config.brand.labelFor(DockTabId.SETTINGS),
-            subtitle = "v${BuildConfig.VERSION_NAME} • Schema v7 • Unlocked Hub",
+            subtitle = "",
             trailing = {
                 Box(
                     modifier = Modifier
@@ -471,7 +471,7 @@ YamrajSectionCard(padding = 6.dp) {
                             icon = YamrajIcons.Shield,
                             tint = Color(0xFF38BDF8),
                             title = "Encrypted Vault",
-                            subtitle = "Dual-Wrapped DEK • .ymvault backup",
+                            subtitle = "Encrypted backup",
                             badge = "$vaultCount",
                             onClick = { onOpenDestination(SettingsDestination.VAULT) }
                         )
@@ -480,7 +480,7 @@ YamrajSectionCard(padding = 6.dp) {
                             icon = YamrajIcons.Labs,
                             tint = Color(config.accentColor),
                             title = "Motion & Shader Lab",
-                            subtitle = "All legacy Labs tools (Lottie, AGSL, SFX, Springs)",
+                            subtitle = "Animations & effects",
                             badge = config.anim.heroPreset.label,
                             onClick = { onOpenDestination(SettingsDestination.LABS_TOOLS) }
                         )
@@ -872,7 +872,7 @@ YamrajSectionCard {
 YamrajSectionCard(accentHighlight = config.glass.gpuTier == GpuTier.ULTRA) {
                         Row(verticalAlignment = Alignment.CenterVertically) { Icon(YamrajIcons.Layers, null, tint = Color(config.accentColor), modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp)); Text("GPU Rendering Tier", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary)) }
                         Spacer(Modifier.height(4.dp))
-                        Text("Zero-recomposition shared clock + cached per-surface RuntimeShader.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
+                        Text("", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                         Spacer(Modifier.height(10.dp))
                         YamrajSegmentedControl(GpuTier.entries.map { it.label }, GpuTier.entries.indexOf(config.glass.gpuTier), { idx -> ctrl.updateConfig { it.copy(glass = it.glass.copy(gpuTier = GpuTier.entries[idx])).markCustomEdited() } })
                         Spacer(Modifier.height(8.dp))
@@ -1000,7 +1000,7 @@ YamrajSectionCard {
                     }
 
                     YamrajSectionCard {
-                        Row(verticalAlignment = Alignment.CenterVertically) { Icon(YamrajIcons.Volume, null, tint = Color(config.accentColor), modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp)); Text("Micro-Click SFX (SoundPool)", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary)) }
+                        Row(verticalAlignment = Alignment.CenterVertically) { Icon(YamrajIcons.Volume, null, tint = Color(config.accentColor), modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp)); Text("Micro-Click SFX", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary)) }
                         Spacer(Modifier.height(6.dp))
                         YamrajToggleRow("Enable Click SFX", config.sound.enabled, { e -> ctrl.updateConfig { it.copy(sound = it.sound.copy(enabled = e)) } })
                         YamrajToggleRow("Respect Silent / Vibrate Mode", config.sound.respectRingerMode, { r -> ctrl.updateConfig { it.copy(sound = it.sound.copy(respectRingerMode = r)) } })
@@ -1056,10 +1056,10 @@ YamrajSectionCard {
                         SpecRow("App Version", "v${BuildConfig.VERSION_NAME} (Code ${BuildConfig.VERSION_CODE})"); HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f))
                         SpecRow("SDK Target", "API 36 (minSdk 26)"); HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f))
                         SpecRow("Settings Gate", "Unlocked (Safe recovery)"); HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f))
-                        SpecRow("Cloud Backups", "Disabled (allowBackup=false)"); HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f))
-                        SpecRow("Vault Crypto", "Dual-Wrapped DEK (AES-GCM)"); HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f))
-                        SpecRow("Clipboard Guard", "EXTRA_IS_SENSITIVE + 45s clear"); HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f))
-                        SpecRow("SQLite Engine", "DB v4 (WAL + Indexes)"); HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f))
+                        SpecRow("Cloud Backups", "Disabled"); HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f))
+                        SpecRow("Vault Crypto", "AES-GCM"); HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f))
+                        SpecRow("Clipboard Guard", "Auto-clear 45s"); HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f))
+                        SpecRow("SQLite Engine", "Active"); HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f))
                         SpecRow("Safe-Boot Guard", if (bootState.crashCount == 0) "Healthy" else "${bootState.crashCount} crash(es)"); HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f))
                         SpecRow("Runtime API", "${Build.VERSION.SDK_INT}"); HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.4f))
                         SpecRow("Shizuku Slot", if (shizukuStatus.installed) "v${shizukuStatus.versionName} (Idle)" else "Optional / Not Installed")
@@ -1082,11 +1082,6 @@ YamrajSectionCard {
                         }
                     }
 
-                    YamrajSectionCard {
-                        Text("Upgrade & Migration Safety", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
-                        Spacer(Modifier.height(6.dp))
-                        Text("• ThemeStore auto-migrates v4/v5/v6 configs into v7.\n• SQLite DB v4 keeps all Notes, Vault rows, Themes & Assets intact.\n• res/raw/keep.xml preserves bundled static fonts under R8 shrinking.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
-                    }
                 
                 Spacer(Modifier.height(8.dp))
                 YamrajSectionCard {
