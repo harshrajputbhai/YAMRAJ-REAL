@@ -483,7 +483,33 @@ private fun YamrajAppRoot(
                 .let { mod -> if (shouldHideStatusBar) mod else mod.statusBarsPadding() }
 
             Box(modifier = rootMod) {
-
+                val showMotionOverlay = config.anim.heroPreset != com.yamraj.real.core.design.HeroAnimPreset.OFF && (
+                    config.anim.overlayTarget == "ALL" ||
+                    (config.anim.overlayTarget == "HOME" && route == AppRoute.Tab(DockTabId.HOME))
+                )
+                if (showMotionOverlay) {
+                    androidx.compose.foundation.layout.BoxWithConstraints(
+                        modifier = androidx.compose.ui.Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = config.anim.overlayOpacity }
+                    ) {
+                        val sz = config.anim.overlaySizeDp.dp
+                        val xOff = (maxWidth - sz) * config.anim.overlayPosX
+                        val yOff = (maxHeight - sz) * config.anim.overlayPosY
+                        androidx.compose.foundation.layout.Box(
+                            modifier = androidx.compose.ui.Modifier
+                                .offset(x = xOff, y = yOff)
+                                .size(sz)
+                        ) {
+                            com.yamraj.real.ui.components.MotionStageCard(
+                                preset = config.anim.heroPreset,
+                                height = sz,
+                                speed = config.anim.speed,
+                                paused = config.anim.paused
+                            )
+                        }
+                    }
+                }
                 AnimatedContent(
                     targetState = route,
                     transitionSpec = {
