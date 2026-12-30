@@ -1245,15 +1245,15 @@ fun JarvisRoomScreen(
                                     }
                                 }
                                 if (updates.isNotEmpty()) {
-                                    commitConfig { root ->
-                                        val arr = root.optJSONArray("providers") ?: return@commitConfig
+                                    commitConfig(config.mutate { root ->
+                                        val arr = root.optJSONArray("providers") ?: return@mutate
                                         for (i in 0 until arr.length()) {
                                             val obj = arr.optJSONObject(i) ?: continue
                                             val pid = obj.optString("id")
                                             val best = updates[pid]
                                             if (best != null) obj.put("model", best)
                                         }
-                                    }
+                                    })
                                     toast("Auto-selected ${updates.size} top model(s)")
                                 }
                             }
