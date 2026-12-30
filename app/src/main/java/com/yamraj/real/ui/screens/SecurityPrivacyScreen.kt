@@ -178,6 +178,13 @@ fun SecurityPrivacyScreen(
             )
             SecurityDivider()
             SecurityNavRow(
+                title = "Auto-Lock Timing",
+                subtitle = timeoutLabel,
+                trailing = { ChevronIcon(Color(config.textSecondary)) },
+                onClick = { showTimerDialog = true }
+            )
+            SecurityDivider()
+            SecurityNavRow(
                 title = "Fingerprint Unlock",
                 subtitle = if (bioReady) "Hardware biometric only (no device PIN fallback)" else "No fingerprint enrolled on this device",
                 trailing = {

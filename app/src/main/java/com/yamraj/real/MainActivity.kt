@@ -74,6 +74,9 @@ import com.yamraj.real.core.hardware.findActivity
 import com.yamraj.real.ui.components.ElasticDock
 import com.yamraj.real.ui.screens.BatteryScreen
 import com.yamraj.real.ui.screens.HomeScreen
+import androidx.compose.foundation.background
+import com.yamraj.real.ui.components.YamrajAuthModal
+import com.yamraj.real.ui.components.YamrajProtectedGate
 import com.yamraj.real.ui.screens.LabsScreen
 import com.yamraj.real.ui.screens.LabsToolsScreen
 import com.yamraj.real.ui.screens.NetworkScreen
@@ -448,6 +451,27 @@ private fun YamrajAppRoot(
                     },
                     label = "root_route"
                 ) { current ->
+                    val (targetId, targetTitle) = when (current) {
+                        is AppRoute.Tab -> current.tab.name.lowercase() to config.brand.labelFor(current.tab)
+                        AppRoute.Vault -> "vault" to "Vault"
+                        AppRoute.Notes -> "notes" to "Notes"
+                        AppRoute.LabsTools -> "labs_tools" to "Motion & Lab"
+                        AppRoute.Torch -> "torch" to "Torch"
+                        AppRoute.Battery -> "battery" to "Battery"
+                        AppRoute.Network -> "network" to "Network"
+                        AppRoute.Tools -> "tools" to "Tools"
+                    }
+                    YamrajProtectedGate(
+                        id = targetId,
+                        title = targetTitle,
+                        subtitle = "Protected area",
+                        defaultLocked = false,
+                        onOpenSecuritySettings = {
+                            lastSettingsSection = "SECURITY"
+                            navigateTo(AppRoute.Tab(DockTabId.SETTINGS))
+                        }
+                    ) {
+ current ->
                     when (current) {
                         is AppRoute.Tab -> when (current.tab) {
                             DockTabId.HOME -> HomeScreen()
@@ -508,6 +532,8 @@ private fun YamrajAppRoot(
                         AppRoute.Network -> NetworkScreen(network, { navigateBack(AppRoute.Tab(DockTabId.SETTINGS)) }, backLabelFor(settingsBackLabel))
                         AppRoute.Tools -> ToolsScreen({ navigateBack(AppRoute.Tab(DockTabId.SETTINGS)) }, backLabelFor(settingsBackLabel))
                     }
+                
+                    }
                 }
 
                 ElasticDock(
@@ -515,6 +541,25 @@ private fun YamrajAppRoot(
                     onSelect = { tab -> navigateTo(AppRoute.Tab(tab)) },
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
+            
+                if (appLocked && VaultCrypto.isAppLockEnabled(context)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(config.bgColor).copy(alpha = 0.99f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        YamrajAuthModal(
+                            isSetup = false,
+                            titleOverride = "Unlock App",
+                            showCancel = false,
+                            onAuthenticated = {
+                                AppSecuritySession.markAppUnlocked()
+                                appLocked = false
+                            }
+                        )
+                    }
+                }
             }
         }
     }
