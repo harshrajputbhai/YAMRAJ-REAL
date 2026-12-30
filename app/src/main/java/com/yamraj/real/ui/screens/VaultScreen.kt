@@ -344,7 +344,7 @@ fun VaultScreen(
                 .navigationBarsPadding()
                 .padding(bottom = dockClearance)
         ) {
-            YamrajTopBar("Vault", "Encrypted secrets inside Settings", onBack = onBack)
+            YamrajTopBar("Vault", "Encrypted secrets inside Settings", onBack = onBack, backLabel = "Settings")
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -389,6 +389,7 @@ fun VaultScreen(
                 title = "Vault",
                 subtitle = "${entries.size} saved",
                 onBack = onBack,
+            backLabel = "Settings",
                 trailing = {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(

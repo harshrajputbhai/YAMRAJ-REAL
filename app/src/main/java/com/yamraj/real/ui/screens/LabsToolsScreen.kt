@@ -166,7 +166,7 @@ fun LabsToolsScreen(
             .navigationBarsPadding()
             .padding(bottom = dockClearance)
     ) {
-        YamrajTopBar("Motion & Shader Lab", "", onBack = onBack)
+        YamrajTopBar("Motion & Shader Lab", "", onBack = onBack, backLabel = "Settings")
 
         Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             YamrajSectionCard {

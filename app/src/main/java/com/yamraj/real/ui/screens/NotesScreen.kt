@@ -125,7 +125,7 @@ fun NotesScreen(db: YamrajDb, onBack: () -> Unit, onCountChanged: (Int) -> Unit)
             .navigationBarsPadding()
             .padding(bottom = dockClearance)
     ) {
-        YamrajTopBar("Notes", "${notes.size} note${if (notes.size == 1) "" else "s"}", onBack, trailing = {
+        YamrajTopBar("Notes", "${notes.size} note${if (notes.size == 1) "" else "s"}", onBack, backLabel = "Settings", trailing = {
             Box(
                 modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(config.accentColor), CircleShape)
                     .clickable { ctrl.haptic(HapticKind.CLICK); ctrl.sound(SoundEvent.CLICK); editingNote = null; showEditor = true },
