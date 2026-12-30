@@ -471,8 +471,7 @@ private fun YamrajAppRoot(
                             navigateTo(AppRoute.Tab(DockTabId.SETTINGS))
                         }
                     ) {
- current ->
-                    when (current) {
+ when (current) {
                         is AppRoute.Tab -> when (current.tab) {
                             DockTabId.HOME -> HomeScreen()
                             DockTabId.LABS -> LabsScreen(onBack = { navigateBack(AppRoute.Tab(DockTabId.HOME)) }, backLabel = backLabelFor(config.brand.labelFor(DockTabId.HOME)))
