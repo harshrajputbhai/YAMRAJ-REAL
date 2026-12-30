@@ -932,7 +932,15 @@ YamrajSectionCard {
                         Text("Typography Scale & Rhythm", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                         Spacer(Modifier.height(8.dp))
                         YamrajToggleRow("Follow Phone Font Size", config.followSystemFontScale, { f -> ctrl.updateConfig { it.copy(followSystemFontScale = f) } })
-                        YamrajSlider(config.appFontScale, { v -> ctrl.updateConfig { it.copy(appFontScale = v) } }, valueRange = 0.78f..1.38f, label = "App Font Scale", valueLabel = String.format(Locale.US, "%.2fx", config.appFontScale))
+                        var draftFontScale by remember(config.appFontScale) { mutableStateOf(config.appFontScale) }
+                YamrajSlider(
+                    value = draftFontScale,
+                    onValueChange = { v -> draftFontScale = v },
+                    valueRange = 0.78f..1.38f,
+                    label = "App Font Scale",
+                    valueLabel = String.format(Locale.US, "%.2fx", draftFontScale),
+                    onValueChangeFinished = { ctrl.updateConfig { it.copy(appFontScale = draftFontScale) } }
+                )
                         YamrajSlider(config.letterSpacingSp, { v -> ctrl.updateConfig { it.copy(letterSpacingSp = v) } }, valueRange = -0.3f..1.6f, label = "Letter Spacing", valueLabel = String.format(Locale.US, "%.2f sp", config.letterSpacingSp))
                         YamrajSlider(config.lineHeightMultiplier, { v -> ctrl.updateConfig { it.copy(lineHeightMultiplier = v) } }, valueRange = 1.12f..1.70f, label = "Line Height", valueLabel = String.format(Locale.US, "%.2fx", config.lineHeightMultiplier))
                         Spacer(Modifier.height(8.dp))
