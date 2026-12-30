@@ -95,6 +95,7 @@ import kotlin.math.abs
 fun LabsToolsScreen(
     db: YamrajDb,
     onBack: () -> Unit,
+    backLabel: String = "Settings",
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -166,7 +167,7 @@ fun LabsToolsScreen(
             .navigationBarsPadding()
             .padding(bottom = dockClearance)
     ) {
-        YamrajTopBar("Motion & Shader Lab", "", onBack = onBack, backLabel = "Settings")
+        YamrajTopBar("Motion & Shader Lab", "", onBack = onBack, backLabel = backLabel)
 
         Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             YamrajSectionCard {

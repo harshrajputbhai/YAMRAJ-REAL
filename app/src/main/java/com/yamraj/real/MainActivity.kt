@@ -255,6 +255,35 @@ private fun YamrajAppRoot(
     var route by rememberSaveable(stateSaver = AppRouteSaver) {
         mutableStateOf<AppRoute>(AppRoute.Tab(DockTabId.HOME))
     }
+            val backStack = remember { androidx.compose.runtime.mutableStateListOf<AppRoute>() }
+            var lastSettingsSection by remember { mutableStateOf("HUB") }
+            val settingsBackLabel = if (lastSettingsSection == "HUB") config.brand.labelFor(DockTabId.SETTINGS) else lastSettingsSection.lowercase().replaceFirstChar { it.uppercase() }
+            fun navigateTo(next: AppRoute) {
+                if (next != route) {
+                    backStack.add(route)
+                    route = next
+                }
+            }
+            fun navigateBack(fallback: AppRoute) {
+                route = if (backStack.isNotEmpty()) backStack.removeAt(backStack.lastIndex) else fallback
+            }
+            fun backLabelFor(fallback: String = config.brand.labelFor(DockTabId.SETTINGS)): String {
+                val prev = backStack.lastOrNull() ?: return fallback
+                return when (prev) {
+                    is AppRoute.Tab -> when (prev.tab) {
+                        DockTabId.HOME -> config.brand.labelFor(DockTabId.HOME)
+                        DockTabId.LABS -> config.brand.labelFor(DockTabId.LABS)
+                        DockTabId.SETTINGS -> settingsBackLabel
+                    }
+                    AppRoute.Vault -> "Vault"
+                    AppRoute.LabsTools -> "Motion & Lab"
+                    AppRoute.Notes -> "Notes"
+                    AppRoute.Torch -> "Torch"
+                    AppRoute.Battery -> "Battery"
+                    AppRoute.Network -> "Network"
+                    AppRoute.Tools -> "Tools"
+                }
+            }
 
     var notesCount by remember { mutableIntStateOf(0) }
     var vaultCount by remember { mutableIntStateOf(0) }
@@ -396,9 +425,11 @@ private fun YamrajAppRoot(
                     when (current) {
                         is AppRoute.Tab -> when (current.tab) {
                             DockTabId.HOME -> HomeScreen()
-                            DockTabId.LABS -> LabsScreen(onBack = { route = AppRoute.Tab(DockTabId.HOME) })
+                            DockTabId.LABS -> LabsScreen(onBack = { navigateBack(AppRoute.Tab(DockTabId.HOME)) })
                             DockTabId.SETTINGS -> SettingsScreen(
-                    onBack = { route = AppRoute.Tab(DockTabId.HOME) },
+                    onBack = { navigateBack(AppRoute.Tab(DockTabId.HOME)) },
+                    initialSection = lastSettingsSection,
+                    onSectionChanged = { lastSettingsSection = it },
                                 db = db,
                                 notesCount = notesCount,
                                 vaultCount = vaultCount,
@@ -406,14 +437,14 @@ private fun YamrajAppRoot(
                                 network = network,
                                 torch = torch,
                                 onOpenDestination = { dest ->
-                                    route = when (dest) {
-                                        SettingsDestination.VAULT -> AppRoute.Vault
-                                        SettingsDestination.LABS_TOOLS -> AppRoute.LabsTools
-                                        SettingsDestination.NOTES -> AppRoute.Notes
-                                        SettingsDestination.TORCH -> AppRoute.Torch
-                                        SettingsDestination.BATTERY -> AppRoute.Battery
-                                        SettingsDestination.NETWORK -> AppRoute.Network
-                                        SettingsDestination.TOOLS -> AppRoute.Tools
+                                    when (dest) {
+                                        SettingsDestination.VAULT -> navigateTo(AppRoute.Vault)
+                                        SettingsDestination.LABS_TOOLS -> navigateTo(AppRoute.LabsTools)
+                                        SettingsDestination.NOTES -> navigateTo(AppRoute.Notes)
+                                        SettingsDestination.TORCH -> navigateTo(AppRoute.Torch)
+                                        SettingsDestination.BATTERY -> navigateTo(AppRoute.Battery)
+                                        SettingsDestination.NETWORK -> navigateTo(AppRoute.Network)
+                                        SettingsDestination.TOOLS -> navigateTo(AppRoute.Tools)
                                     }
                                 }
                             )
@@ -421,15 +452,18 @@ private fun YamrajAppRoot(
                         AppRoute.Vault -> VaultScreen(
                             db = db,
                             onCountChanged = { vaultCount = it },
-                            onBack = { route = AppRoute.Tab(DockTabId.SETTINGS) }
+                            onBack = { navigateBack(AppRoute.Tab(DockTabId.SETTINGS)) },
+                    backLabel = backLabelFor(settingsBackLabel)
                         )
                         AppRoute.LabsTools -> LabsToolsScreen(
                             db = db,
-                            onBack = { route = AppRoute.Tab(DockTabId.SETTINGS) }
+                            onBack = { navigateBack(AppRoute.Tab(DockTabId.SETTINGS)) },
+                    backLabel = backLabelFor(settingsBackLabel)
                         )
                         AppRoute.Notes -> NotesScreen(
                             db = db,
-                            onBack = { route = AppRoute.Tab(DockTabId.SETTINGS) },
+                            onBack = { navigateBack(AppRoute.Tab(DockTabId.SETTINGS)) },
+                    backLabel = backLabelFor(settingsBackLabel),
                             onCountChanged = { notesCount = it }
                         )
                         AppRoute.Torch -> TorchScreen(
@@ -443,15 +477,15 @@ private fun YamrajAppRoot(
                             },
                             onBack = { route = AppRoute.Tab(DockTabId.SETTINGS) }
                         )
-                        AppRoute.Battery -> BatteryScreen(battery, { route = AppRoute.Tab(DockTabId.SETTINGS) })
-                        AppRoute.Network -> NetworkScreen(network, { route = AppRoute.Tab(DockTabId.SETTINGS) })
-                        AppRoute.Tools -> ToolsScreen({ route = AppRoute.Tab(DockTabId.SETTINGS) })
+                        AppRoute.Battery -> BatteryScreen(battery, { navigateBack(AppRoute.Tab(DockTabId.SETTINGS)) }, backLabelFor(settingsBackLabel))
+                        AppRoute.Network -> NetworkScreen(network, { navigateBack(AppRoute.Tab(DockTabId.SETTINGS)) }, backLabelFor(settingsBackLabel))
+                        AppRoute.Tools -> ToolsScreen({ navigateBack(AppRoute.Tab(DockTabId.SETTINGS)) }, backLabelFor(settingsBackLabel))
                     }
                 }
 
                 ElasticDock(
                     selectedTab = activeDockTab,
-                    onSelect = { tab -> route = AppRoute.Tab(tab) },
+                    onSelect = { tab -> navigateTo(AppRoute.Tab(tab)) },
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
             }

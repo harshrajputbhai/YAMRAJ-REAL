@@ -117,6 +117,7 @@ fun VaultScreen(
     db: YamrajDb,
     onCountChanged: (Int) -> Unit,
     onBack: (() -> Unit)? = null,
+    backLabel: String = "Settings",
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -348,7 +349,7 @@ fun VaultScreen(
                 title = "Vault",
                 subtitle = "",
                 onBack = onBack,
-                backLabel = "Settings",
+                backLabel = backLabel,
                 trailing = {
                     Box(
                         modifier = Modifier.size(38.dp).yamrajSurface(config, shape = CircleShape, elevated = true)
@@ -401,7 +402,7 @@ fun VaultScreen(
                 title = "Vault",
                 subtitle = "",
                 onBack = onBack,
-            backLabel = "Settings",
+            backLabel = backLabel,
                 trailing = {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(

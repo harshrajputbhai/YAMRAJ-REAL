@@ -152,7 +152,9 @@ fun SettingsScreen(
     torch: TorchState,
     onOpenDestination: (SettingsDestination) -> Unit,
     modifier: Modifier = Modifier,
-    onBack: (() -> Unit)? = null
+    onBack: (() -> Unit)? = null,
+    initialSection: String = "HUB",
+    onSectionChanged: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -253,7 +255,8 @@ fun SettingsScreen(
     }
     val dockClearance = (config.layout.dockBottomOffsetDp + 108f).dp
 
-    var section by remember { mutableStateOf(SettingsSection.HUB) }
+    var section by remember(initialSection) { mutableStateOf(SettingsSection.entries.firstOrNull { it.name == initialSection } ?: SettingsSection.HUB) }
+    LaunchedEffect(section) { onSectionChanged(section.name) }
     var savedThemes by remember { mutableStateOf<List<SavedThemeRecord>>(emptyList()) }
     var activePicker by remember { mutableStateOf<ColorTokenSpec?>(null) }
     var activeElementColorSlot by remember { mutableStateOf<String?>(null) }

@@ -123,7 +123,7 @@ fun TorchScreen(torch: TorchState, onToggle: () -> Unit, onSetLevel: (Int) -> Un
             .navigationBarsPadding()
             .padding(bottom = dockClearance)
     ) {
-        YamrajTopBar("Torch", "", onBack, backLabel = "Settings")
+        YamrajTopBar("Torch", "", onBack, backLabel = backLabel)
         Spacer(Modifier.height(22.dp))
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Box(modifier = Modifier.size(190.dp).clip(CircleShape).background(Brush.radialGradient(if (torch.isOn) listOf(activeColor.copy(alpha = 0.42f), Color.Transparent) else listOf(Color(config.borderColor).copy(alpha = 0.25f), Color.Transparent)), CircleShape), contentAlignment = Alignment.Center) {
@@ -174,7 +174,7 @@ fun TorchScreen(torch: TorchState, onToggle: () -> Unit, onSetLevel: (Int) -> Un
 }
 
 @Composable
-fun BatteryScreen(battery: BatterySnapshot, onBack: () -> Unit) {
+fun BatteryScreen(battery: BatterySnapshot, onBack: () -> Unit, backLabel: String = "Settings") {
     val config = LocalYamrajConfig.current
     val mono = LocalYamrajMonoFamily.current
     val dockClearance = (config.layout.dockBottomOffsetDp + 108f).dp
@@ -191,7 +191,7 @@ fun BatteryScreen(battery: BatterySnapshot, onBack: () -> Unit) {
             .navigationBarsPadding()
             .padding(bottom = dockClearance)
     ) {
-        YamrajTopBar("Battery", "", onBack, backLabel = "Settings")
+        YamrajTopBar("Battery", "", onBack, backLabel = backLabel)
         Spacer(Modifier.height(14.dp))
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Box(modifier = Modifier.size(176.dp), contentAlignment = Alignment.Center) {
@@ -223,7 +223,7 @@ fun BatteryScreen(battery: BatterySnapshot, onBack: () -> Unit) {
 }
 
 @Composable
-fun NetworkScreen(network: NetworkSnapshot, onBack: () -> Unit) {
+fun NetworkScreen(network: NetworkSnapshot, onBack: () -> Unit, backLabel: String = "Settings") {
     val context = LocalContext.current
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
@@ -237,7 +237,7 @@ fun NetworkScreen(network: NetworkSnapshot, onBack: () -> Unit) {
             .navigationBarsPadding()
             .padding(bottom = dockClearance)
     ) {
-        YamrajTopBar("Network", "", onBack, backLabel = "Settings")
+        YamrajTopBar("Network", "", onBack, backLabel = backLabel)
         Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             YamrajSectionCard(accentHighlight = network.hasValidatedInternet) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -278,7 +278,7 @@ fun NetworkScreen(network: NetworkSnapshot, onBack: () -> Unit) {
 }
 
 @Composable
-fun ToolsScreen(onBack: () -> Unit) {
+fun ToolsScreen(onBack: () -> Unit, backLabel: String = "Settings") {
     val context = LocalContext.current
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
@@ -308,7 +308,7 @@ fun ToolsScreen(onBack: () -> Unit) {
             .navigationBarsPadding()
             .padding(bottom = dockClearance)
     ) {
-        YamrajTopBar("Tools & Inspector", "", onBack, backLabel = "Settings", trailing = {
+        YamrajTopBar("Tools & Inspector", "", onBack, backLabel = backLabel, trailing = {
             Box(
                 modifier = Modifier.size(38.dp).clip(CircleShape).background(Color(config.surfaceElevated), CircleShape)
                     .border(BorderStroke(1.dp, Color(config.borderColor)), CircleShape)

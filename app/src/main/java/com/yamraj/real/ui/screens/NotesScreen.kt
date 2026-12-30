@@ -78,7 +78,8 @@ private val NOTE_TAGS = listOf("General", "Systems", "Idea", "Work", "Study")
 private val NOTE_COLORS = listOf(0xFF22C55E.toInt(), 0xFF2563EB.toInt(), 0xFF38BDF8.toInt(), 0xFFA855F7.toInt(), 0xFFF59E0B.toInt(), 0xFFEF4444.toInt())
 
 @Composable
-fun NotesScreen(db: YamrajDb, onBack: () -> Unit, onCountChanged: (Int) -> Unit) {
+fun NotesScreen(db: YamrajDb, onBack: () -> Unit,
+    backLabel: String = "Settings", onCountChanged: (Int) -> Unit) {
     val context = LocalContext.current
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
@@ -125,7 +126,7 @@ fun NotesScreen(db: YamrajDb, onBack: () -> Unit, onCountChanged: (Int) -> Unit)
             .navigationBarsPadding()
             .padding(bottom = dockClearance)
     ) {
-        YamrajTopBar("Notes", "${notes.size} note${if (notes.size == 1) "" else "s"}", onBack, backLabel = "Settings", trailing = {
+        YamrajTopBar("Notes", "${notes.size} note${if (notes.size == 1) "" else "s"}", onBack, backLabel = backLabel, trailing = {
             Box(
                 modifier = Modifier.size(40.dp).clip(CircleShape).background(Color(config.accentColor), CircleShape)
                     .clickable { ctrl.haptic(HapticKind.CLICK); ctrl.sound(SoundEvent.CLICK); editingNote = null; showEditor = true },
