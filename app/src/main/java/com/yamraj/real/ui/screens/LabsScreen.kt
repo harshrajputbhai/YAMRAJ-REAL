@@ -69,7 +69,6 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
 
     var unlocked by remember(lockRequired) { mutableStateOf(!lockRequired) }
     var activeRoom by remember { mutableStateOf("hub") }
-    var browserUrl by remember { mutableStateOf("https://intelx.io/") }
     var authError by remember { mutableStateOf<String?>(null) }
     var showPinDialog by remember { mutableStateOf(false) }
     var isSettingPin by remember { mutableStateOf(false) }
@@ -206,10 +205,8 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
         }
     } else {
         when (activeRoom) {
-            "osint" -> OsintRoomScreen(onBack = { activeRoom = "hub" }, onOpenBrowser = { u -> browserUrl = u; activeRoom = "browser" })
-            "browser" -> GeckoBrowserScreen(initialUrl = browserUrl, onBack = { activeRoom = "osint" })
+            "osint" -> OsintRoomScreen(onBack = { activeRoom = "hub" }, onOpenBrowser = { u -> runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u))) } })
             "jarvis" -> JarvisRoomScreen(onBack = { activeRoom = "hub" })
-            "hacking" -> HackingRoomScreen(onBack = { activeRoom = "hub" })
             else -> Column(
                 modifier = modifier
                     .fillMaxSize()
@@ -269,29 +266,7 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
                         )
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color(config.surfaceElevated))
-                        .border(BorderStroke(1.dp, Color(config.borderColor)), RoundedCornerShape(16.dp))
-                        .clickable { activeRoom = "hacking" }
-                        .padding(16.dp)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = "⌘  Hacking Room",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color(config.textPrimary)
-                        )
-                        Text(
-                            text = "In-app browser, encoder/hash utility, console & JSON presets",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color(config.textSecondary)
-                        )
-                    }
-                }
-                Box(
+                                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))

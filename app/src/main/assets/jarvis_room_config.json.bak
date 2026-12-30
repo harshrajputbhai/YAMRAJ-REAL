@@ -1,0 +1,559 @@
+{
+  "_schema": "yamraj.jarvis_room.v1",
+  "_version": "1.0.0",
+  "theme": {
+    "bgCanvas": "#0D1117",
+    "bgSurface": "#131922",
+    "bgElevated": "#1A2230",
+    "bgInput": "#0B0F14",
+    "borderSubtle": "#233042",
+    "borderAccent": "#00D4FF",
+    "accentPrimary": "#00D4FF",
+    "accentSecondary": "#38BDF8",
+    "accentSuccess": "#22C55E",
+    "accentWarning": "#F59E0B",
+    "accentDanger": "#EF4444",
+    "accentFailover": "#A855F7",
+    "textPrimary": "#E6EDF3",
+    "textSecondary": "#8B949E",
+    "textMuted": "#5A6577",
+    "orbCoreIdle": "#00D4FF",
+    "orbCoreListening": "#22C55E",
+    "orbCorePlanning": "#38BDF8",
+    "orbCoreExecuting": "#F59E0B",
+    "orbCoreVerifying": "#10B981",
+    "orbCoreFailover": "#A855F7",
+    "orbCoreError": "#EF4444",
+    "cornerRadiusDp": 16,
+    "cardPaddingDp": 14,
+    "screenPaddingDp": 14,
+    "orbSizeDp": 132,
+    "orbRotationMs": 6400,
+    "titleSp": 20,
+    "subtitleSp": 12,
+    "bodySp": 13,
+    "monoSp": 12,
+    "chipSp": 11
+  },
+  "labels": {
+    "screenTitle": "JARVIS ROOM",
+    "screenSubtitle": "Agentic Command Core",
+    "backGlyph": "←",
+    "backContentDesc": "Back",
+    "exportBundleLabel": "Export .zip",
+    "importBundleLabel": "Import .zip",
+    "jsonEditorLabel": "JSON",
+    "resetLabel": "Reset",
+    "exportJsonLabel": "Export JSON",
+    "importJsonLabel": "Import JSON",
+    "copyLabel": "Copy",
+    "pasteLabel": "Paste",
+    "saveLabel": "Save",
+    "closeLabel": "Close",
+    "runLabel": "Execute",
+    "voiceLabel": "Voice",
+    "visionLabel": "Vision",
+    "speakLabel": "Speak",
+    "clearLabel": "Clear",
+    "approveLabel": "Approve",
+    "rejectLabel": "Reject",
+    "dryRunLabel": "Dry-Run",
+    "liveRunLabel": "Live Run",
+    "addLabel": "+ Add",
+    "deleteLabel": "Delete",
+    "pinLabel": "Pin",
+    "unpinLabel": "Unpin",
+    "vaultKeysLabel": "API Keys",
+    "commandPlaceholder": "Goal, command, or prompt...",
+    "searchPlaceholder": "Semantic search memory...",
+    "pinPromptTitle": "Zero-Trust Gate",
+    "pinPromptHint": "Enter security PIN to approve action",
+    "hybridRouteLabel": "Hybrid Local-First",
+    "autoSpeakLabel": "Auto-Speak",
+    "autoFailoverLabel": "Auto-Failover",
+    "agentLoopLabel": "Plan → Act → Verify",
+    "stateIdle": "IDLE",
+    "stateListening": "LISTENING",
+    "statePlanning": "PLANNING",
+    "stateExecuting": "EXECUTING",
+    "stateVerifying": "VERIFYING",
+    "stateFailover": "FAILOVER",
+    "stateError": "ERROR",
+    "stateDone": "VERIFIED"
+  },
+  "tabs": [
+    {
+      "id": "agent",
+      "title": "Agent Core",
+      "glyph": "◎",
+      "enabled": true
+    },
+    {
+      "id": "telemetry",
+      "title": "Telemetry",
+      "glyph": "▤",
+      "enabled": true
+    },
+    {
+      "id": "mcp",
+      "title": "MCP & Hooks",
+      "glyph": "⌘",
+      "enabled": true
+    },
+    {
+      "id": "macros",
+      "title": "Macros",
+      "glyph": "▸",
+      "enabled": true
+    },
+    {
+      "id": "memory",
+      "title": "Memory RAG",
+      "glyph": "◆",
+      "enabled": true
+    },
+    {
+      "id": "sentinel",
+      "title": "Sentinel",
+      "glyph": "△",
+      "enabled": true
+    }
+  ],
+  "voice": {
+    "localeTag": "en-IN",
+    "speechRate": 1.02,
+    "pitch": 0.96,
+    "autoSendTranscript": false,
+    "autoSpeakReply": false,
+    "promptHint": "Speak command for JARVIS"
+  },
+  "agentSettings": {
+    "maxFailoverRetries": 4,
+    "hybridLocalFirst": true,
+    "sensitiveKeywords": [
+      "vault",
+      "password",
+      "pin",
+      "token",
+      "secret",
+      "key",
+      "aadhaar",
+      "pan",
+      "bank",
+      "private"
+    ],
+    "temperature": 0.35,
+    "maxTokens": 900,
+    "maxVisionBytes": 1200000,
+    "topMemoryHits": 4,
+    "activePersonaId": "stark_tactical"
+  },
+  "providers": [
+    {
+      "id": "gemini_primary",
+      "name": "Gemini Frontier",
+      "tier": "cloud",
+      "format": "gemini_rest",
+      "urlTemplate": "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+      "authHeader": "x-goog-api-key",
+      "authPrefix": "",
+      "model": "gemini-3.5-flash-lite",
+      "apiKeySlot": "gemini_api_key",
+      "timeoutMs": 18000,
+      "priority": 1,
+      "supportsVision": true,
+      "enabled": true
+    },
+    {
+      "id": "groq_fast",
+      "name": "Groq Fast Cloud",
+      "tier": "cloud",
+      "format": "openai_compat",
+      "urlTemplate": "https://api.groq.com/openai/v1/chat/completions",
+      "authHeader": "Authorization",
+      "authPrefix": "Bearer ",
+      "model": "llama-3.3-70b-versatile",
+      "apiKeySlot": "groq_api_key",
+      "timeoutMs": 14000,
+      "priority": 2,
+      "supportsVision": false,
+      "enabled": true
+    },
+    {
+      "id": "openrouter_backup",
+      "name": "OpenRouter Router",
+      "tier": "cloud",
+      "format": "openai_compat",
+      "urlTemplate": "https://openrouter.ai/api/v1/chat/completions",
+      "authHeader": "Authorization",
+      "authPrefix": "Bearer ",
+      "model": "meta-llama/llama-3.3-70b-instruct:free",
+      "apiKeySlot": "openrouter_api_key",
+      "timeoutMs": 20000,
+      "priority": 3,
+      "supportsVision": true,
+      "enabled": true
+    },
+    {
+      "id": "local_ollama",
+      "name": "Local Ollama Bridge",
+      "tier": "local",
+      "format": "openai_compat",
+      "urlTemplate": "http://127.0.0.1:11434/v1/chat/completions",
+      "authHeader": "Authorization",
+      "authPrefix": "Bearer ",
+      "model": "qwen2.5:3b",
+      "apiKeySlot": "ollama_token",
+      "timeoutMs": 10000,
+      "priority": 4,
+      "supportsVision": false,
+      "enabled": true
+    },
+    {
+      "id": "offline_core",
+      "name": "Offline Tactical Engine",
+      "tier": "local",
+      "format": "local_offline",
+      "urlTemplate": "",
+      "authHeader": "",
+      "authPrefix": "",
+      "model": "local-deterministic-v1",
+      "apiKeySlot": "",
+      "timeoutMs": 2000,
+      "priority": 99,
+      "supportsVision": false,
+      "enabled": true
+    }
+  ],
+  "personas": [
+    {
+      "id": "stark_tactical",
+      "name": "Stark Tactical",
+      "badge": "HUD",
+      "systemPrompt": "Respond concisely like a grounded tactical engineering copilot. Break complex goals into clear numbered Plan, Action, and Verification steps with risk tags."
+    },
+    {
+      "id": "build_debugger",
+      "name": "Build Debugger",
+      "badge": "CI/CD",
+      "systemPrompt": "Focus strictly on Android Kotlin, Jetpack Compose, Gradle, Lint, and GitHub Actions root-cause debugging. Give minimal surgical patches with exact file paths."
+    },
+    {
+      "id": "strict_analyst",
+      "name": "Strict Analyst",
+      "badge": "AUDIT",
+      "systemPrompt": "Audit designs for failure modes, security boundaries, resource limits, and missing fallbacks. Avoid filler."
+    }
+  ],
+  "telemetry": {
+    "pollIntervalMs": 2500,
+    "sparklineWindow": 28,
+    "autoPoll": true,
+    "showRam": true,
+    "showBattery": true,
+    "showStorage": true,
+    "showNetwork": true,
+    "showUptime": true,
+    "showLatency": true
+  },
+  "mcp": [
+    {
+      "id": "mcp_local_termux",
+      "name": "Termux Local Bridge",
+      "protocol": "jsonrpc",
+      "endpoint": "http://127.0.0.1:8787/mcp",
+      "method": "POST",
+      "toolName": "shell.status",
+      "authKeySlot": "termux_bridge_token",
+      "authHeader": "Authorization",
+      "authPrefix": "Bearer ",
+      "riskLevel": "HIGH",
+      "description": "Calls a local Termux MCP server when running on localhost.",
+      "params": [
+        {
+          "key": "command",
+          "label": "Command Tag",
+          "defaultValue": "git status -sb"
+        },
+        {
+          "key": "repo",
+          "label": "Workspace",
+          "defaultValue": "YAMRAJ-REAL"
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "mcp_github_runs",
+      "name": "GitHub Actions Inspector",
+      "protocol": "rest",
+      "endpoint": "https://api.github.com/repos/{owner}/{repo}/actions/runs?per_page=3",
+      "method": "GET",
+      "toolName": "github.actions.list",
+      "authKeySlot": "github_pat",
+      "authHeader": "Authorization",
+      "authPrefix": "Bearer ",
+      "riskLevel": "LOW",
+      "description": "Fetches latest workflow runs for build verification.",
+      "params": [
+        {
+          "key": "owner",
+          "label": "GitHub Owner",
+          "defaultValue": ""
+        },
+        {
+          "key": "repo",
+          "label": "Repository",
+          "defaultValue": "YAMRAJ-REAL"
+        }
+      ],
+      "enabled": true
+    }
+  ],
+  "webhooks": [
+    {
+      "id": "hook_health_ping",
+      "name": "Render Health Ping",
+      "method": "GET",
+      "url": "https://httpbin.org/get",
+      "bodyTemplate": "",
+      "authKeySlot": "webhook_token",
+      "authHeader": "Authorization",
+      "authPrefix": "Bearer ",
+      "riskLevel": "LOW",
+      "description": "Checks endpoint availability and measures round-trip latency.",
+      "headers": {
+        "Accept": "application/json"
+      },
+      "enabled": true
+    },
+    {
+      "id": "hook_gh_dispatch",
+      "name": "Trigger CI Dispatch",
+      "method": "POST",
+      "url": "https://api.github.com/repos/{owner}/{repo}/dispatches",
+      "bodyTemplate": "{\"event_type\":\"jarvis_rebuild\"}",
+      "authKeySlot": "github_pat",
+      "authHeader": "Authorization",
+      "authPrefix": "Bearer ",
+      "riskLevel": "HIGH",
+      "description": "Sends repository_dispatch event to kick off remote automation.",
+      "headers": {
+        "Accept": "application/vnd.github+json",
+        "Content-Type": "application/json"
+      },
+      "enabled": true
+    }
+  ],
+  "macros": [
+    {
+      "id": "macro_diag_sweep",
+      "name": "Full HUD Diagnostics",
+      "trigger": "status check",
+      "riskLevel": "LOW",
+      "description": "Runs live telemetry sweep, checks Sentinel thresholds, and summarizes readiness.",
+      "steps": [
+        {
+          "type": "TELEMETRY_CHECK",
+          "value": "snapshot"
+        },
+        {
+          "type": "SENTINEL_EVAL",
+          "value": "all"
+        },
+        {
+          "type": "MEMORY_SEARCH",
+          "value": "build error"
+        },
+        {
+          "type": "SPEAK",
+          "value": "Diagnostics sweep completed."
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "macro_build_check",
+      "name": "CI Build Guard",
+      "trigger": "check build",
+      "riskLevel": "LOW",
+      "description": "Pulls GitHub Actions memory context and invokes GitHub inspector MCP slot.",
+      "steps": [
+        {
+          "type": "MEMORY_SEARCH",
+          "value": "github actions compile"
+        },
+        {
+          "type": "MCP_TOOL",
+          "value": "mcp_github_runs"
+        },
+        {
+          "type": "LOG",
+          "value": "Build guard check finished."
+        }
+      ],
+      "enabled": true
+    }
+  ],
+  "memory": [
+    {
+      "id": "mem_compile_rule",
+      "title": "Compose Icon Rule",
+      "content": "Project has no androidx.compose.material.icons dependency. Always use text glyphs instead of Icons.*.",
+      "tags": [
+        "android",
+        "compose",
+        "compile",
+        "error"
+      ],
+      "pinned": true
+    },
+    {
+      "id": "mem_design_theme",
+      "title": "UI Design Preference",
+      "content": "Pitch-dark #0D1117 edge-to-edge canvas, zero hardcode JSON-driven config, visible back arrow on every sub-screen.",
+      "tags": [
+        "ui",
+        "theme",
+        "design",
+        "json"
+      ],
+      "pinned": true
+    },
+    {
+      "id": "mem_build_flow",
+      "title": "Build Pipeline",
+      "content": "Development happens via Termux on Android; APKs are compiled via GitHub Actions running lintDebug assembleDebug assembleRelease.",
+      "tags": [
+        "termux",
+        "github",
+        "actions",
+        "build"
+      ],
+      "pinned": false
+    }
+  ],
+  "sentinel": {
+    "autoCheckOnTelemetry": true,
+    "rules": [
+      {
+        "id": "rule_low_bat",
+        "name": "Low Battery Alert",
+        "metric": "batteryPct",
+        "op": "<",
+        "threshold": 20.0,
+        "severity": "HIGH",
+        "speak": true,
+        "enabled": true
+      },
+      {
+        "id": "rule_hot_bat",
+        "name": "Thermal Spike",
+        "metric": "batteryTempC",
+        "op": ">",
+        "threshold": 41.0,
+        "severity": "HIGH",
+        "speak": true,
+        "enabled": true
+      },
+      {
+        "id": "rule_high_ram",
+        "name": "High RAM Load",
+        "metric": "ramUsedPct",
+        "op": ">",
+        "threshold": 85.0,
+        "severity": "MEDIUM",
+        "speak": false,
+        "enabled": true
+      },
+      {
+        "id": "rule_low_disk",
+        "name": "Low Storage Space",
+        "metric": "storageFreeGb",
+        "op": "<",
+        "threshold": 4.0,
+        "severity": "HIGH",
+        "speak": false,
+        "enabled": true
+      },
+      {
+        "id": "rule_offline",
+        "name": "Network Offline",
+        "metric": "networkOnline",
+        "op": "==",
+        "threshold": 0.0,
+        "severity": "MEDIUM",
+        "speak": false,
+        "enabled": true
+      }
+    ],
+    "githubWatch": {
+      "enabled": false,
+      "owner": "",
+      "repo": "YAMRAJ-REAL",
+      "apiKeySlot": "github_pat"
+    }
+  },
+  "phase2Slots": [
+    {
+      "id": "multi_agent_swarm",
+      "name": "Multi-Agent Swarm Mode",
+      "badge": "PHASE 2",
+      "description": "Runs Planner, Debugger/Auditor, and Verifier passes sequentially using active AI providers before presenting final output.",
+      "riskLevel": "MEDIUM",
+      "enabled": false,
+      "params": {
+        "roles": "Planner,Auditor,Verifier",
+        "maxPasses": "3"
+      }
+    },
+    {
+      "id": "self_healing_autopilot",
+      "name": "Self-Healing Repo Autopilot",
+      "badge": "PHASE 2",
+      "description": "Watches GitHub Actions runs, pulls failure summary, and drafts a root-cause patch proposal for user approval.",
+      "riskLevel": "HIGH",
+      "enabled": false,
+      "params": {
+        "owner": "",
+        "repo": "YAMRAJ-REAL",
+        "autoDraftPatch": "true"
+      }
+    },
+    {
+      "id": "shadow_sandbox",
+      "name": "Shadow Sandbox (Dry-Run Engine)",
+      "badge": "ACTIVE SLOT",
+      "description": "Previews exact JSON payloads, redacted headers, and target URLs before firing MCP tools or webhooks.",
+      "riskLevel": "LOW",
+      "enabled": true,
+      "params": {
+        "redactSecrets": "true",
+        "blockHighRiskLive": "true"
+      }
+    },
+    {
+      "id": "auto_skill_synthesizer",
+      "name": "Auto-Skill Synthesizer",
+      "badge": "ACTIVE SLOT",
+      "description": "Counts repeated command intents in session and promotes them into reusable JSON macro templates.",
+      "riskLevel": "LOW",
+      "enabled": true,
+      "params": {
+        "repeatThreshold": "2"
+      }
+    },
+    {
+      "id": "zero_trust_gate",
+      "name": "Zero-Trust Action Gate & Ledger",
+      "badge": "ACTIVE SLOT",
+      "description": "Enforces approval dialog (and optional SHA-256 PIN check) for Medium/High risk actions and records a hash-chained audit ledger.",
+      "riskLevel": "LOW",
+      "enabled": true,
+      "params": {
+        "requireApprovalAt": "HIGH",
+        "pinHash": ""
+      }
+    }
+  ]
+}
