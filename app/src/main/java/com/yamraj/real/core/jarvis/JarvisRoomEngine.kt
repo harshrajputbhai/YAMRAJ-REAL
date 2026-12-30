@@ -406,6 +406,99 @@ object JarvisRouterEngine {
         }.trim()
     }
 
+    suspend fun discoverTopModel(
+        provider: JarvisProviderSpec,
+        apiKey: String
+    ): String? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val rawUrl = provider.urlTemplate.trim()
+        if (rawUrl.isBlank()) return@withContext null
+        val isGemini = provider.format == "gemini_rest"
+        val modelsUrl = when {
+            isGemini -> {
+                val base = rawUrl.substringBefore("/models/")
+                "$base/models"
+            }
+            rawUrl.contains("/chat/completions") -> rawUrl.substringBefore("/chat/completions") + "/models"
+            rawUrl.contains("/completions") -> rawUrl.substringBefore("/completions") + "/models"
+            else -> rawUrl.trimEnd('/') + "/models"
+        }
+        val finalUrl = if (isGemini && provider.authHeader.isBlank() && apiKey.isNotBlank()) {
+            val sep = if (modelsUrl.contains("?")) "&" else "?"
+            "${modelsUrl}${sep}key=${apiKey.trim()}"
+        } else {
+            modelsUrl
+        }
+        runCatching {
+            val conn = (java.net.URL(finalUrl).openConnection() as java.net.HttpURLConnection)
+            try {
+                conn.requestMethod = "GET"
+                conn.connectTimeout = provider.timeoutMs.coerceIn(4000, 15000)
+                conn.readTimeout = provider.timeoutMs.coerceIn(4000, 15000)
+                conn.setRequestProperty("Accept", "application/json")
+                if (provider.authHeader.isNotBlank() && apiKey.isNotBlank()) {
+                    conn.setRequestProperty(provider.authHeader, provider.authPrefix + apiKey.trim())
+                }
+                val code = conn.responseCode
+                if (code !in 200..299) return@withContext null
+                val raw = conn.inputStream?.bufferedReader(Charsets.UTF_8)?.readText().orEmpty()
+                val json = org.json.JSONObject(raw)
+                val candidates = mutableListOf<String>()
+                if (isGemini) {
+                    val arr = json.optJSONArray("models")
+                    if (arr != null) {
+                        for (i in 0 until arr.length()) {
+                            val m = arr.optJSONObject(i) ?: continue
+                            val methods = m.optJSONArray("supportedGenerationMethods")
+                            var supportsGen = false
+                            if (methods != null) {
+                                for (j in 0 until methods.length()) {
+                                    if (methods.optString(j) == "generateContent") {
+                                        supportsGen = true
+                                        break
+                                    }
+                                }
+                            }
+                            if (supportsGen) {
+                                val name = m.optString("name").removePrefix("models/").trim()
+                                if (name.isNotEmpty()) candidates.add(name)
+                            }
+                        }
+                    }
+                } else {
+                    val arr = json.optJSONArray("data")
+                    if (arr != null) {
+                        for (i in 0 until arr.length()) {
+                            val m = arr.optJSONObject(i) ?: continue
+                            val id = m.optString("id").trim()
+                            if (id.isNotEmpty()) candidates.add(id)
+                        }
+                    }
+                }
+                val skip = listOf("embed", "whisper", "tts", "dall-e", "imagen", "moderation", "audio", "veo")
+                val filtered = candidates.filter { c ->
+                    val lc = c.lowercase()
+                    skip.none { lc.contains(it) }
+                }
+                filtered.maxByOrNull { name ->
+                    val n = name.lowercase()
+                    var s = 0
+                    if (n.contains("gemini")) {
+                        if (n.contains("pro")) s += 30
+                        if (n.contains("flash")) s += 20
+                        if (n.contains("lite")) s -= 5
+                    }
+                    if (n.contains(":free")) s += 25
+                    if (n.contains("70b") || n.contains("405b") || n.contains("72b")) s += 20
+                    else if (n.contains("32b") || n.contains("27b")) s += 10
+                    if (n.contains("instruct") || n.contains("versatile") || n.contains("chat")) s += 5
+                    s
+                }
+            } finally {
+                conn.disconnect()
+            }
+        }.getOrNull()
+    }
+
     fun applyTemplate(template: String, params: Map<String, String>): String {
         var out = template
         params.forEach { (k, v) -> out = out.replace("{$k}", v) }

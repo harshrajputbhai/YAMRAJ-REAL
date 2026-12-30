@@ -1228,10 +1228,35 @@ fun JarvisRoomScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         JarvisActionBtn(config.label("closeLabel", "Close"), theme.textSecondary, theme, Modifier.weight(1f)) { showVaultModal = false }
                         JarvisActionBtn(config.label("saveLabel", "Save"), theme.accentSuccess, theme, Modifier.weight(1f)) {
-                            drafts.forEach { (slot, value) -> JarvisKeyVault.putSecret(context, slot, value.trim()) }
-                            ledger = JarvisConfigStore.appendLedger(context, ledger, "VAULT_KEYS", "MEDIUM", "OK", "Updated ${drafts.size} slot(s)")
+                            val savedDrafts = drafts.mapValues { it.value.trim() }
+                            savedDrafts.forEach { (slot, value) -> JarvisKeyVault.putSecret(context, slot, value) }
+                            ledger = JarvisConfigStore.appendLedger(context, ledger, "VAULT_KEYS", "MEDIUM", "OK", "Updated ${savedDrafts.size} slot(s)")
                             showVaultModal = false
-                            toast("Keys sealed in Keystore")
+                            toast("Keys sealed — checking top models...")
+                            scope.launch {
+                                val updates = mutableMapOf<String, String>()
+                                config.providers.forEach { p ->
+                                    val key = savedDrafts[p.apiKeySlot].orEmpty()
+                                    if (key.isNotBlank() && p.format != "offline") {
+                                        val top = JarvisRouterEngine.discoverTopModel(p, key)
+                                        if (!top.isNullOrBlank()) {
+                                            updates[p.id] = top
+                                        }
+                                    }
+                                }
+                                if (updates.isNotEmpty()) {
+                                    commitConfig { root ->
+                                        val arr = root.optJSONArray("providers") ?: return@commitConfig
+                                        for (i in 0 until arr.length()) {
+                                            val obj = arr.optJSONObject(i) ?: continue
+                                            val pid = obj.optString("id")
+                                            val best = updates[pid]
+                                            if (best != null) obj.put("model", best)
+                                        }
+                                    }
+                                    toast("Auto-selected ${updates.size} top model(s)")
+                                }
+                            }
                         }
                     }
                 }
