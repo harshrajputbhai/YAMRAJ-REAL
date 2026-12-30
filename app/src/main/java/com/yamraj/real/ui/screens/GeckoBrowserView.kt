@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -17,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -25,6 +28,7 @@ import org.mozilla.geckoview.GeckoRuntimeSettings
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
+import java.net.URLEncoder
 
 private object SharedGeckoRuntime {
     @Volatile
@@ -45,13 +49,22 @@ private object SharedGeckoRuntime {
     }
 }
 
+private fun normalizeBrowserUrl(raw: String): String {
+    val input = raw.trim()
+    if (input.isEmpty()) return "https://www.google.com/"
+    if (input.startsWith("http://") || input.startsWith("https://")) return input
+    if (input.contains(".") && !input.contains(" ")) return "https://$input"
+    val q = URLEncoder.encode(input, "UTF-8")
+    return "https://www.google.com/search?q=$q"
+}
+
 @Composable
 fun GeckoBrowserScreen(
-    initialUrl: String = "https://intelx.io/",
+    initialUrl: String = "https://www.google.com/",
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    var urlInput by remember(initialUrl) { mutableStateOf(initialUrl) }
+    var urlInput by remember(initialUrl) { mutableStateOf(normalizeBrowserUrl(initialUrl)) }
     var desktopMode by remember { mutableStateOf(false) }
 
     val session = remember {
@@ -61,21 +74,18 @@ fun GeckoBrowserScreen(
             .build()
         GeckoSession(ss).apply {
             open(SharedGeckoRuntime.get(context))
-            loadUri(initialUrl)
+            loadUri(normalizeBrowserUrl(initialUrl))
         }
     }
 
     LaunchedEffect(initialUrl) {
-        if (initialUrl.isNotBlank()) {
-            urlInput = initialUrl
-            session.loadUri(initialUrl)
-        }
+        val target = normalizeBrowserUrl(initialUrl)
+        urlInput = target
+        session.loadUri(target)
     }
 
     DisposableEffect(Unit) {
-        onDispose {
-            session.close()
-        }
+        onDispose { session.close() }
     }
 
     Column(
@@ -84,7 +94,7 @@ fun GeckoBrowserScreen(
             .background(Color(0xFF0D1117))
             .navigationBarsPadding()
     ) {
-        // Top HUD bar
+        // Top Firefox GeckoView Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -108,6 +118,12 @@ fun GeckoBrowserScreen(
                 value = urlInput,
                 onValueChange = { urlInput = it },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = {
+                    val target = normalizeBrowserUrl(urlInput)
+                    urlInput = target
+                    session.loadUri(target)
+                }),
                 textStyle = TextStyle(color = Color(0xFFE6EDF3), fontSize = 13.sp),
                 cursorBrush = SolidColor(Color(0xFF00E5FF)),
                 modifier = Modifier
@@ -124,9 +140,8 @@ fun GeckoBrowserScreen(
                     .background(Color(0xFF00E5FF).copy(alpha = 0.16f))
                     .border(1.dp, Color(0xFF00E5FF), RoundedCornerShape(10.dp))
                     .clickable {
-                        val target = urlInput.trim().let {
-                            if (it.startsWith("http://") || it.startsWith("https://")) it else "https://$it"
-                        }
+                        val target = normalizeBrowserUrl(urlInput)
+                        urlInput = target
                         session.loadUri(target)
                     }
                     .padding(horizontal = 10.dp, vertical = 6.dp)
@@ -154,9 +169,11 @@ fun GeckoBrowserScreen(
             }
         }
 
-        // GeckoView Hardware-Accelerated Surface
+        // Hardware-Accelerated Firefox Engine Surface
         AndroidView(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
             factory = { ctx ->
                 GeckoView(ctx).apply {
                     setSession(session)
@@ -164,18 +181,19 @@ fun GeckoBrowserScreen(
             }
         )
 
-        // Bottom quick controls
+        // Bottom Controls
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color(0xFF161B22))
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 18.dp, vertical = 9.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("◀ Back", color = Color(0xFFE6EDF3), modifier = Modifier.clickable { session.goBack() })
-            Text("⟳ Reload", color = Color(0xFF00E5FF), modifier = Modifier.clickable { session.reload() })
-            Text("Next ▶", color = Color(0xFFE6EDF3), modifier = Modifier.clickable { session.goForward() })
+            Text("◀ Back", color = Color(0xFFE6EDF3), fontSize = 13.sp, modifier = Modifier.clickable { session.goBack() })
+            Text("FIREFOX GECKO", color = Color(0xFF00E5FF), fontSize = 10.sp)
+            Text("⟳ Reload", color = Color(0xFFE6EDF3), fontSize = 13.sp, modifier = Modifier.clickable { session.reload() })
+            Text("Next ▶", color = Color(0xFFE6EDF3), fontSize = 13.sp, modifier = Modifier.clickable { session.goForward() })
         }
     }
 }

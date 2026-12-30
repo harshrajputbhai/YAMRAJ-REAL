@@ -17,3 +17,5 @@
 # Fix R8 missing class error from snakeyaml
 -dontwarn java.beans.**
 -dontwarn org.yaml.snakeyaml.**
+
+-dontwarn org.mozilla.geckoview.**

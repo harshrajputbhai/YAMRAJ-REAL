@@ -57,14 +57,14 @@ fun HackingRoomScreen(
     val textMuted = Color(0xFF8B949E)
 
     var activeTab by remember { mutableStateOf(RoomTab.BROWSER) }
-    var currentUrl by remember { mutableStateOf("https://duckduckgo.com") }
+    var currentUrl by remember { mutableStateOf("https://www.google.com") }
     var urlInput by remember { mutableStateOf(currentUrl) }
     var customUserAgent by remember { mutableStateOf("") }
     var privateMode by remember { mutableStateOf(true) }
     var bookmarks by remember {
         mutableStateOf(
             listOf(
-                RoomBookmark("DuckDuckGo", "https://duckduckgo.com"),
+                RoomBookmark("DuckDuckGo", "https://www.google.com"),
                 RoomBookmark("OWASP Top 10", "https://owasp.org/www-project-top-ten/"),
                 RoomBookmark("MDN Docs", "https://developer.mozilla.org")
             )

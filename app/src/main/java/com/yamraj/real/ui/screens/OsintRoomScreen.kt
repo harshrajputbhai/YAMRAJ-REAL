@@ -1,5 +1,6 @@
 package com.yamraj.real.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -9,6 +10,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,6 +24,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -36,20 +41,37 @@ fun OsintRoomScreen(
     val scope = rememberCoroutineScope()
 
     var config by remember { mutableStateOf(OsintRoomEngine.loadConfig(context)) }
-    var activeTab by remember { mutableStateOf("intel") } // intel | graph | web | config | vault | cases
+    var activeTab by remember { mutableStateOf("intel") } // intel | web | vault | config | cases
     var query by remember { mutableStateOf("") }
     var isRunning by remember { mutableStateOf(false) }
-    var detectedType by remember { mutableStateOf("idle") }
+    var detectedType by remember { mutableStateOf("IDLE") }
     var results by remember { mutableStateOf<List<ConnectorResult>>(emptyList()) }
     var summary by remember { mutableStateOf("") }
     var configDraft by remember(config) { mutableStateOf(config.toJson()) }
-    var statusMsg by remember { mutableStateOf("") }
+    var lastCaseId by remember { mutableStateOf("READY") }
     var caseList by remember { mutableStateOf(OsintRoomEngine.listCaseSummaries(context)) }
 
     val accent = Color(0xFF00E5FF)
     val bg = Color(0xFF0D1117)
     val card = Color(0xFF161B22)
     val border = Color(0xFF30363D)
+    val okGreen = Color(0xFF3FB950)
+    val errRed = Color(0xFFF85149)
+
+    val triggerScan: () -> Unit = {
+        val q = query.trim()
+        if (q.isNotEmpty() && !isRunning) {
+            isRunning = true
+            detectedType = OsintRoomEngine.detectSelectorType(q, config).uppercase()
+            scope.launch {
+                val (t, res) = OsintRoomEngine.runQuery(context, q, config)
+                detectedType = t.uppercase()
+                results = res
+                summary = OsintRoomEngine.synthesizeSummary(q, t, res)
+                isRunning = false
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -63,7 +85,7 @@ fun OsintRoomScreen(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Box(
                 modifier = Modifier
@@ -73,25 +95,22 @@ fun OsintRoomScreen(
                     .clickable { onBack() }
                     .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
-                Text("←", color = Color(0xFFE6EDF3), fontSize = 16.sp)
+                Text("‹", color = Color(0xFFE6EDF3), fontSize = 18.sp)
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(config.title, color = Color(0xFFE6EDF3), style = MaterialTheme.typography.titleMedium)
-                Text("Zero-hardcode JSON • GeckoView Fallback", color = Color(0xFF8B949E), fontSize = 11.sp)
-            }
+            Text(config.title, color = Color(0xFFE6EDF3), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(10.dp))
                     .background(accent.copy(alpha = 0.14f))
                     .border(1.dp, accent, RoundedCornerShape(10.dp))
-                    .clickable { onOpenBrowser("https://intelx.io/") }
+                    .clickable { activeTab = if (activeTab == "vault") "intel" else "vault" }
                     .padding(horizontal = 10.dp, vertical = 6.dp)
             ) {
-                Text("BROWSER", color = accent, fontSize = 11.sp)
+                Text(if (activeTab == "vault") "INTEL" else "VAULT", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
 
-        // Universal Query Input
+        // Google-Style Single Search Bar + SCAN TARGET Button
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -99,12 +118,17 @@ fun OsintRoomScreen(
         ) {
             BasicTextField(
                 value = query,
-                onValueChange = { query = it },
+                onValueChange = {
+                    query = it
+                    detectedType = if (it.isBlank()) "IDLE" else OsintRoomEngine.detectSelectorType(it, config).uppercase()
+                },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { triggerScan() }),
                 textStyle = TextStyle(color = Color(0xFFE6EDF3), fontSize = 14.sp),
                 cursorBrush = SolidColor(accent),
                 decorationBox = { inner ->
-                    if (query.isEmpty()) Text("domain / IP / email / username / URL", color = Color(0xFF6E7681), fontSize = 13.sp)
+                    if (query.isEmpty()) Text("target domain, IP, email, username...", color = Color(0xFF6E7681), fontSize = 13.sp)
                     inner()
                 },
                 modifier = Modifier
@@ -112,65 +136,58 @@ fun OsintRoomScreen(
                     .clip(RoundedCornerShape(12.dp))
                     .background(card)
                     .border(1.dp, border, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .padding(horizontal = 12.dp, vertical = 11.dp)
             )
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(12.dp))
-                    .background(accent.copy(alpha = 0.18f))
-                    .border(1.dp, accent, RoundedCornerShape(12.dp))
-                    .clickable(enabled = !isRunning && query.isNotBlank()) {
-                        isRunning = true
-                        statusMsg = "Running matching connectors…"
-                        scope.launch {
-                            val (t, res) = OsintRoomEngine.runQuery(context, query, config)
-                            detectedType = t
-                            results = res
-                            summary = OsintRoomEngine.synthesizeSummary(query, t, res)
-                            isRunning = false
-                            statusMsg = "Done • ${res.size} connector(s) queried"
-                        }
-                    }
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .background(accent)
+                    .clickable(enabled = !isRunning && query.isNotBlank()) { triggerScan() }
+                    .padding(horizontal = 14.dp, vertical = 11.dp)
             ) {
-                Text(if (isRunning) "..." else "RUN", color = accent, style = MaterialTheme.typography.labelMedium)
+                Text(
+                    if (isRunning) "SCAN..." else "SCAN TARGET",
+                    color = bg,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
 
-        // Tabs
+        // Auto-Detect Pill + Mode Tabs
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            listOf(
-                "intel" to "Intel",
-                "graph" to "Graph",
-                "web" to "Web Deck",
-                "vault" to "API Keys",
-                "config" to "JSON Config",
-                "cases" to "Cases"
-            ).forEach { (id, label) ->
-                val selected = activeTab == id
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(accent.copy(alpha = 0.14f))
+                    .border(1.dp, accent.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            ) {
+                Text("AUTO-DETECT: $detectedType", color = accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+
+            listOf("intel" to "HUD", "web" to "Web Fallback", "config" to "JSON", "cases" to "Cases").forEach { (id, label) ->
+                val sel = activeTab == id
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (selected) accent.copy(alpha = 0.2f) else card)
-                        .border(1.dp, if (selected) accent else border, RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (sel) accent.copy(alpha = 0.2f) else card)
+                        .border(1.dp, if (sel) accent else border, RoundedCornerShape(8.dp))
                         .clickable { activeTab = id }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
-                    Text(label, color = if (selected) accent else Color(0xFFE6EDF3), fontSize = 12.sp)
+                    Text(label, color = if (sel) accent else Color(0xFFE6EDF3), fontSize = 11.sp)
                 }
             }
         }
 
-        if (statusMsg.isNotBlank()) {
-            Text(statusMsg, color = accent, fontSize = 11.sp)
-        }
-
-        // Tab Body
+        // Main Body
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -180,127 +197,193 @@ fun OsintRoomScreen(
         ) {
             when (activeTab) {
                 "intel" -> {
-                    if (summary.isNotBlank()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(card)
-                                .border(1.dp, accent, RoundedCornerShape(14.dp))
-                                .padding(14.dp)
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("AI / Fused Answer", color = accent, style = MaterialTheme.typography.labelLarge)
-                                Text(summary, color = Color(0xFFE6EDF3), fontSize = 13.sp)
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(accent.copy(alpha = 0.14f))
-                                        .border(1.dp, accent, RoundedCornerShape(8.dp))
-                                        .clickable {
-                                            OsintRoomEngine.saveCase(context, query, detectedType, summary, results)
-                                            caseList = OsintRoomEngine.listCaseSummaries(context)
-                                            statusMsg = "Case sealed with SHA-256 hash."
-                                        }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                                ) {
-                                    Text("SAVE TO CASE LOCKER", color = accent, fontSize = 11.sp)
+                    // AI Summary Card
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(card)
+                            .border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                            .padding(14.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("AI Summary", color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                if (summary.isNotBlank()) summary
+                                else "Type any domain, IP, email, URL, or username above and tap SCAN TARGET. All matching free JSON connectors run in parallel.",
+                                color = Color(0xFFE6EDF3),
+                                fontSize = 12.sp,
+                                lineHeight = 18.sp
+                            )
+                        }
+                    }
+
+                    // Entity Graph Card
+                    val (nodes, edges) = remember(query, results) {
+                        OsintRoomEngine.buildGraph(query.ifBlank { "target" }, results)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(260.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(card)
+                            .border(1.dp, border, RoundedCornerShape(14.dp))
+                            .padding(12.dp)
+                    ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Text("ENTITY GRAPH", color = Color(0xFFE6EDF3), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val cx = size.width / 2f
+                                val cy = size.height / 2f
+                                val pos = mutableMapOf<String, Offset>()
+                                val seed = nodes.firstOrNull()
+                                if (seed != null) pos[seed.id] = Offset(cx, cy)
+
+                                val outer = nodes.drop(1)
+                                val radius = minOf(size.width, size.height) * 0.37f
+                                outer.forEachIndexed { i, n ->
+                                    val angle = (2.0 * Math.PI * i) / maxOf(1, outer.size)
+                                    pos[n.id] = Offset(
+                                        (cx + radius * cos(angle)).toFloat(),
+                                        (cy + radius * sin(angle)).toFloat()
+                                    )
+                                }
+
+                                edges.forEach { e ->
+                                    val p1 = pos[e.fromId]
+                                    val p2 = pos[e.toId]
+                                    if (p1 != null && p2 != null) {
+                                        drawLine(accent.copy(alpha = 0.35f), p1, p2, strokeWidth = 2.5f)
+                                    }
+                                }
+                                nodes.forEach { n ->
+                                    val p = pos[n.id] ?: return@forEach
+                                    val col = when (n.kind) {
+                                        "seed" -> accent
+                                        "connector" -> Color(0xFF58A6FF)
+                                        else -> okGreen
+                                    }
+                                    drawCircle(col.copy(alpha = 0.25f), radius = if (n.kind == "seed") 24f else 14f, center = p)
+                                    drawCircle(col, radius = if (n.kind == "seed") 12f else 7f, center = p)
                                 }
                             }
                         }
                     }
 
+                    // Connector Status Pills
+                    if (results.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            results.forEach { r ->
+                                val isOk = r.error == null
+                                val dotColor = if (isOk) okGreen else errRed
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(card)
+                                        .border(1.dp, dotColor.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                ) {
+                                    Text(
+                                        "● ${r.connectorName}: ${if (isOk) "${r.extractedValues.size} FOUND" else "ERR"}",
+                                        color = dotColor,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Bottom Action Bar: Web Fallback (Firefox) + Export Case
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(card)
+                                .border(1.dp, border, RoundedCornerShape(10.dp))
+                                .clickable { activeTab = "web" }
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("Web Fallback", color = Color(0xFFE6EDF3), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(card)
+                                .border(1.dp, accent.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
+                                .clickable {
+                                    if (query.isNotBlank()) {
+                                        val saved = OsintRoomEngine.saveCase(context, query, detectedType, summary, results)
+                                        lastCaseId = saved.id
+                                        caseList = OsintRoomEngine.listCaseSummaries(context)
+                                        Toast.makeText(context, "Case saved: osint_case_${saved.id}.json", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("Export Case (.json)", color = accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+
+                    Text(
+                        "CASE ID: OSINT-$lastCaseId",
+                        color = Color(0xFF6E7681),
+                        fontSize = 10.sp,
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    )
+
+                    // Detailed Results
                     results.forEach { r ->
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(card)
-                                .border(1.dp, if (r.error == null) border else Color(0xFFF85149), RoundedCornerShape(12.dp))
+                                .border(1.dp, border, RoundedCornerShape(12.dp))
                                 .padding(12.dp)
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("${r.connectorName}  (HTTP ${r.statusCode})", color = Color(0xFFE6EDF3), fontSize = 13.sp)
-                                if (r.error != null) {
-                                    Text("Error: ${r.error}", color = Color(0xFFF85149), fontSize = 12.sp)
-                                } else {
-                                    Text(
-                                        r.extractedValues.joinToString("\n").ifBlank { r.rawSnippet.take(300) },
-                                        color = Color(0xFF8B949E),
-                                        fontSize = 12.sp
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                "graph" -> {
-                    val (nodes, edges) = remember(query, results) { OsintRoomEngine.buildGraph(query.ifBlank { "seed" }, results) }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(340.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(card)
-                            .border(1.dp, border, RoundedCornerShape(14.dp))
-                    ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val cx = size.width / 2f
-                            val cy = size.height / 2f
-                            val pos = mutableMapOf<String, Offset>()
-                            val seed = nodes.firstOrNull()
-                            if (seed != null) pos[seed.id] = Offset(cx, cy)
-
-                            val outer = nodes.drop(1)
-                            val radius = minOf(size.width, size.height) * 0.36f
-                            outer.forEachIndexed { i, n ->
-                                val angle = (2.0 * Math.PI * i) / maxOf(1, outer.size)
-                                pos[n.id] = Offset(
-                                    (cx + radius * cos(angle)).toFloat(),
-                                    (cy + radius * sin(angle)).toFloat()
+                                Text("${r.connectorName} (HTTP ${r.statusCode})", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(
+                                    r.error ?: r.extractedValues.joinToString("\n").ifBlank { r.rawSnippet.take(300) },
+                                    color = if (r.error != null) errRed else Color(0xFF8B949E),
+                                    fontSize = 11.sp
                                 )
                             }
-
-                            edges.forEach { e ->
-                                val p1 = pos[e.fromId]
-                                val p2 = pos[e.toId]
-                                if (p1 != null && p2 != null) {
-                                    drawLine(Color(0xFF30363D), p1, p2, strokeWidth = 2f)
-                                }
-                            }
-                            nodes.forEach { n ->
-                                val p = pos[n.id] ?: return@forEach
-                                val col = when (n.kind) {
-                                    "seed" -> accent
-                                    "connector" -> Color(0xFF58A6FF)
-                                    else -> Color(0xFF3FB950)
-                                }
-                                drawCircle(col, radius = if (n.kind == "seed") 14f else 8f, center = p)
-                            }
                         }
-                    }
-                    nodes.forEach { n ->
-                        Text("• [${n.kind.uppercase()}] ${n.label}", color = Color(0xFF8B949E), fontSize = 11.sp)
                     }
                 }
 
                 "web" -> {
-                    Text("Tap any site to open pre-filled in GeckoView:", color = Color(0xFF8B949E), fontSize = 12.sp)
+                    Text("Opens pre-filled inside Firefox GeckoView engine:", color = Color(0xFF8B949E), fontSize = 12.sp)
                     config.webFallbacks.forEach { wf ->
-                        val targetUrl = OsintRoomEngine.buildUrl(wf.urlTemplate, query.ifBlank { "example.com" })
+                        val url = OsintRoomEngine.buildUrl(wf.urlTemplate, query.ifBlank { "example.com" })
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(card)
                                 .border(1.dp, border, RoundedCornerShape(12.dp))
-                                .clickable { onOpenBrowser(targetUrl) }
+                                .clickable { onOpenBrowser(url) }
                                 .padding(14.dp)
                         ) {
                             Column {
-                                Text(wf.name, color = Color(0xFFE6EDF3), fontSize = 14.sp)
-                                Text(targetUrl, color = accent, fontSize = 11.sp)
+                                Text(wf.name, color = Color(0xFFE6EDF3), fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                                Text(url, color = accent, fontSize = 11.sp)
                             }
                         }
                     }
@@ -319,7 +402,7 @@ fun OsintRoomScreen(
                                 .padding(12.dp)
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(slot, color = accent, fontSize = 12.sp)
+                                Text(slot, color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 BasicTextField(
                                     value = valInput,
                                     onValueChange = { valInput = it },
@@ -336,15 +419,15 @@ fun OsintRoomScreen(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(accent.copy(alpha = 0.14f))
+                                        .background(accent.copy(alpha = 0.16f))
                                         .border(1.dp, accent, RoundedCornerShape(8.dp))
                                         .clickable {
                                             OsintRoomEngine.saveApiKey(context, slot, valInput)
-                                            statusMsg = "Saved $slot locally."
+                                            Toast.makeText(context, "Saved $slot", Toast.LENGTH_SHORT).show()
                                         }
-                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
                                 ) {
-                                    Text("SAVE KEY", color = accent, fontSize = 11.sp)
+                                    Text("SAVE KEY", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -352,7 +435,7 @@ fun OsintRoomScreen(
                 }
 
                 "config" -> {
-                    Text("Edit JSON directly (add any API/tool with zero rebuild):", color = Color(0xFF8B949E), fontSize = 12.sp)
+                    Text("Hot-reload JSON config (add unlimited sites/APIs):", color = Color(0xFF8B949E), fontSize = 12.sp)
                     BasicTextField(
                         value = configDraft,
                         onValueChange = { configDraft = it },
@@ -369,21 +452,21 @@ fun OsintRoomScreen(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
-                            .background(accent.copy(alpha = 0.16f))
+                            .background(accent.copy(alpha = 0.18f))
                             .border(1.dp, accent, RoundedCornerShape(10.dp))
                             .clickable {
                                 OsintRoomEngine.saveConfig(context, configDraft)
                                     .onSuccess {
                                         config = it
-                                        statusMsg = "JSON Config saved & hot-reloaded!"
+                                        Toast.makeText(context, "JSON applied!", Toast.LENGTH_SHORT).show()
                                     }
                                     .onFailure {
-                                        statusMsg = "JSON Error: ${it.message}"
+                                        Toast.makeText(context, "Invalid JSON: ${it.message}", Toast.LENGTH_LONG).show()
                                     }
                             }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
+                            .padding(horizontal = 14.dp, vertical = 9.dp)
                     ) {
-                        Text("APPLY JSON CONFIG", color = accent, fontSize = 12.sp)
+                        Text("APPLY JSON CONFIG", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 

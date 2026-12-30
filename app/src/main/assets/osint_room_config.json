@@ -1,7 +1,8 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "title": "OSINT Intel Room",
   "themeAccent": "#00E5FF",
+  "defaultBrowserHome": "https://www.google.com/",
   "selectors": [
     { "type": "ip", "regex": "^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$" },
     { "type": "email", "regex": "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$" },
@@ -13,7 +14,7 @@
   "connectors": [
     {
       "id": "dns_a",
-      "name": "DNS-over-HTTPS (A)",
+      "name": "DNS",
       "matchTypes": ["domain"],
       "method": "GET",
       "urlTemplate": "https://dns.google/resolve?name={query}&type=A",
@@ -23,8 +24,8 @@
       "enabled": true
     },
     {
-      "id": "dns_mx",
-      "name": "DNS-over-HTTPS (MX/TXT)",
+      "id": "dns_txt",
+      "name": "DNS-TXT",
       "matchTypes": ["domain"],
       "method": "GET",
       "urlTemplate": "https://dns.google/resolve?name={query}&type=TXT",
@@ -35,7 +36,7 @@
     },
     {
       "id": "rdap_domain",
-      "name": "RDAP / WHOIS",
+      "name": "RDAP",
       "matchTypes": ["domain"],
       "method": "GET",
       "urlTemplate": "https://rdap.org/domain/{query}",
@@ -46,7 +47,7 @@
     },
     {
       "id": "crt_sh",
-      "name": "crt.sh CT Subdomains",
+      "name": "crt.sh",
       "matchTypes": ["domain"],
       "method": "GET",
       "urlTemplate": "https://crt.sh/?q=%25.{query}&output=json",
@@ -57,7 +58,7 @@
     },
     {
       "id": "shodan_internetdb",
-      "name": "Shodan InternetDB",
+      "name": "Shodan",
       "matchTypes": ["ip"],
       "method": "GET",
       "urlTemplate": "https://internetdb.shodan.io/{query}",
@@ -68,7 +69,7 @@
     },
     {
       "id": "github_user",
-      "name": "GitHub Public Profile",
+      "name": "GitHub",
       "matchTypes": ["username"],
       "method": "GET",
       "urlTemplate": "https://api.github.com/users/{query}",
@@ -79,18 +80,18 @@
     },
     {
       "id": "wayback_cdx",
-      "name": "Wayback Archive Snapshots",
+      "name": "Wayback",
       "matchTypes": ["domain", "url"],
       "method": "GET",
       "urlTemplate": "https://web.archive.org/cdx/search/cdx?url={query}&output=json&limit=10",
       "authKeySlot": "",
       "authHeader": "",
-      "extractPaths": ["[1:][1]", "[1:][2]"],
+      "extractPaths": ["[1][1]", "[1][2]", "[2][1]"],
       "enabled": true
     },
     {
       "id": "intelx_api",
-      "name": "Intelligence X (API Slot)",
+      "name": "IntelX",
       "matchTypes": ["domain", "ip", "email", "url", "phone"],
       "method": "GET",
       "urlTemplate": "https://2.intelx.io/intelligent/search?term={query}",
@@ -101,7 +102,7 @@
     },
     {
       "id": "virustotal_domain",
-      "name": "VirusTotal (API Slot)",
+      "name": "VirusTotal",
       "matchTypes": ["domain", "ip"],
       "method": "GET",
       "urlTemplate": "https://www.virustotal.com/api/v3/domains/{query}",
@@ -112,41 +113,12 @@
     }
   ],
   "webFallbacks": [
-    {
-      "id": "intelx_web",
-      "name": "Intelligence X Web",
-      "matchTypes": ["domain", "ip", "email", "url", "phone", "username"],
-      "urlTemplate": "https://intelx.io/?s={query}"
-    },
-    {
-      "id": "shodan_web",
-      "name": "Shodan Web",
-      "matchTypes": ["domain", "ip"],
-      "urlTemplate": "https://www.shodan.io/search?query={query}"
-    },
-    {
-      "id": "urlscan_web",
-      "name": "URLScan.io Web",
-      "matchTypes": ["domain", "url"],
-      "urlTemplate": "https://urlscan.io/search/#{query}"
-    },
-    {
-      "id": "wayback_web",
-      "name": "Wayback Machine Web",
-      "matchTypes": ["domain", "url"],
-      "urlTemplate": "https://web.archive.org/web/*/{query}"
-    },
-    {
-      "id": "virustotal_web",
-      "name": "VirusTotal Web",
-      "matchTypes": ["domain", "ip", "url"],
-      "urlTemplate": "https://www.virustotal.com/gui/search/{query}"
-    },
-    {
-      "id": "github_search_web",
-      "name": "GitHub Search",
-      "matchTypes": ["username", "domain", "email"],
-      "urlTemplate": "https://github.com/search?q={query}"
-    }
+    { "id": "intelx_web", "name": "Intelligence X (Web)", "matchTypes": ["domain", "ip", "email", "url", "phone", "username"], "urlTemplate": "https://intelx.io/?s={query}" },
+    { "id": "shodan_web", "name": "Shodan (Web)", "matchTypes": ["domain", "ip"], "urlTemplate": "https://www.shodan.io/search?query={query}" },
+    { "id": "urlscan_web", "name": "URLScan.io (Web)", "matchTypes": ["domain", "url"], "urlTemplate": "https://urlscan.io/search/#{query}" },
+    { "id": "wayback_web", "name": "Wayback Machine (Web)", "matchTypes": ["domain", "url"], "urlTemplate": "https://web.archive.org/web/*/{query}" },
+    { "id": "virustotal_web", "name": "VirusTotal (Web)", "matchTypes": ["domain", "ip", "url"], "urlTemplate": "https://www.virustotal.com/gui/search/{query}" },
+    { "id": "github_search_web", "name": "GitHub Search (Web)", "matchTypes": ["username", "domain", "email"], "urlTemplate": "https://github.com/search?q={query}" },
+    { "id": "google_dork", "name": "Google Search (Web)", "matchTypes": ["*"], "urlTemplate": "https://www.google.com/search?q={query}" }
   ]
 }
