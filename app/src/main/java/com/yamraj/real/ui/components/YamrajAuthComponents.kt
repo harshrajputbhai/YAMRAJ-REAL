@@ -1,5 +1,6 @@
 package com.yamraj.real.ui.components
 
+import com.yamraj.real.core.design.YamrajIcons
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -545,7 +546,7 @@ fun YamrajAuthModal(
             } else {
                 val nw = VaultCrypto.remainingLockoutSeconds(context)
                 msg = if (nw > 0) "Too many attempts. Locked for ${nw}s" else "Incorrect ${activeMode.label}"
-                ctrl.haptic(HapticKind.ERROR)
+                ctrl.haptic(HapticKind.WARNING)
                 pin = ""
                 patternError = true
                 errorTrigger++

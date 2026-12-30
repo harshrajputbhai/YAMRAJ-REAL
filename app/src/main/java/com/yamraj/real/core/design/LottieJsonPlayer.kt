@@ -59,7 +59,6 @@ data class LottieProp(
         val ks = keys ?: return fallback
         if (ks.isEmpty()) return fallback
         if (ks.size == 1) return ks[0].start
-        if (ks.isEmpty()) return null
         if (frame <= ks.first().t) return ks.first().start
         if (frame >= ks.last().t) {
             val last = ks.last()
