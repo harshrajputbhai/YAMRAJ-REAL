@@ -191,12 +191,12 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null, back
             }
             Spacer(Modifier.height(24.dp))
             if (bioStatus.canPrompt) {
-                YamrajPrimaryButton("Unlock with Biometrics / Lock", { triggerBiometric() }, icon = YamrajIcons.Fingerprint, modifier = Modifier.fillMaxWidth())
+                YamrajPrimaryButton("Unlock with Fingerprint", { triggerBiometric() }, icon = YamrajIcons.Fingerprint, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(10.dp))
             }
             val hasPin = remember(showPinDialog) { VaultCrypto.hasVaultPin(context) }
             YamrajPrimaryButton(
-                text = if (hasPin) "Unlock with PIN" else "Set Security PIN",
+                text = if (hasPin) "Unlock with ${VaultCrypto.getLockMode(context).label}" else "Set Dedicated App Lock",
                 onClick = { isSettingPin = !hasPin; showPinDialog = true },
                 icon = YamrajIcons.Key,
                 outlined = bioStatus.canPrompt,

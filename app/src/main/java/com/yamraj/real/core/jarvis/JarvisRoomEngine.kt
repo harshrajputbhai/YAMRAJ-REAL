@@ -503,7 +503,7 @@ object JarvisRouterEngine {
 
     fun verifyPin(config: JarvisRoomConfig, enteredPin: String): Boolean {
         val expected = config.slotParam("zero_trust_gate", "pinHash", "")
-        return expected.isBlank() || sha256Hex(enteredPin.trim()) == expected
+        return expected.isNotBlank() && sha256Hex(enteredPin.trim()) == expected
     }
 }
 

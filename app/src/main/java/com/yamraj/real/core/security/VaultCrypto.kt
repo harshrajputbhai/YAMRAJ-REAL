@@ -47,10 +47,21 @@ sealed class CryptoResult<out T> {
 }
 
 enum class BiometricStatus(val label: String, val canPrompt: Boolean) {
-    AVAILABLE("Biometric / Device Lock ready", true),
-    DEVICE_CREDENTIAL_ONLY("Device PIN / Pattern ready", true),
-    API_LEGACY("Use in-app Vault PIN (Android 8)", false),
-    NOT_SET_UP("No screen lock configured", false)
+    AVAILABLE("Fingerprint ready (app-only fallback)", true),
+    DEVICE_CREDENTIAL_ONLY("Use dedicated App Lock", false),
+    API_LEGACY("Use dedicated App Lock (Android 8)", false),
+    NOT_SET_UP("Fingerprint not enrolled — use App Lock", false)
+}
+
+enum class AppLockMode(val id: String, val label: String) {
+    PIN("PIN", "PIN"),
+    PATTERN("PATTERN", "Pattern"),
+    PASSWORD("PASSWORD", "Password");
+
+    companion object {
+        fun fromId(raw: String?): AppLockMode =
+            entries.firstOrNull { it.id.equals(raw, ignoreCase = true) } ?: PIN
+    }
 }
 
 object PasswordGenerator {
@@ -98,6 +109,7 @@ object VaultCrypto {
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
     private const val LEGACY_KEY_ALIAS_V1 = "yamraj_real_vault_aes256_v1"
     private const val HW_KEK_ALIAS_V2 = "yamraj_vault_kek_hw_v2"
+    private const val HW_KEK_ALIAS_V3 = "yamraj_vault_kek_hw_v3"
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val GCM_TAG_BITS = 128
     private const val V2_PREFIX = "v2:"
@@ -120,6 +132,10 @@ object VaultCrypto {
     private const val LEGACY_PBKDF2_ITERATIONS = 120_000
     private const val MAX_ATTEMPTS = 5
     private const val KEY_PIN_ITERS = "pin_iters"
+    private const val KEY_LOCK_MODE = "app_lock_mode"
+    private const val KEY_APP_LOCK_ENABLED = "app_lock_enabled"
+    private const val KEY_APP_LOCK_TIMEOUT_MS = "app_lock_timeout_ms"
+    private const val KEY_HW_KEK_VERSION = "hw_kek_version"
 
     private val dekLock = Any()
     @Volatile
@@ -155,12 +171,12 @@ object VaultCrypto {
 
     private fun getOrCreateHwKekV2(context: Context): SecretKey {
         val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        val existing = ks.getKey(HW_KEK_ALIAS_V2, null) as? SecretKey
+        val existing = ks.getKey(HW_KEK_ALIAS_V3, null) as? SecretKey
         if (existing != null) return existing
 
         val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
         val builder = KeyGenParameterSpec.Builder(
-            HW_KEK_ALIAS_V2,
+            HW_KEK_ALIAS_V3,
             KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
         )
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
@@ -174,7 +190,7 @@ object VaultCrypto {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 builder.setUserAuthenticationParameters(
                     60,
-                    KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL
+                    KeyProperties.AUTH_BIOMETRIC_STRONG
                 )
             } else {
                 @Suppress("DEPRECATION")
@@ -311,6 +327,7 @@ object VaultCrypto {
         lockSession()
         runCatching {
             val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+            if (ks.containsAlias(HW_KEK_ALIAS_V3)) ks.deleteEntry(HW_KEK_ALIAS_V3)
             if (ks.containsAlias(HW_KEK_ALIAS_V2)) ks.deleteEntry(HW_KEK_ALIAS_V2)
             if (ks.containsAlias(LEGACY_KEY_ALIAS_V1)) ks.deleteEntry(LEGACY_KEY_ALIAS_V1)
         }
@@ -535,17 +552,16 @@ object VaultCrypto {
             .generateSecret(PBEKeySpec(chars, salt, iterations, 256)).encoded
 
     fun checkBiometricStatus(context: Context): BiometricStatus {
-        val secure = isDeviceSecure(context)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return BiometricStatus.API_LEGACY
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val bm = context.getSystemService(BiometricManager::class.java)
             if (bm != null) {
-                val res = bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                val res = bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
                 return if (res == BiometricManager.BIOMETRIC_SUCCESS) BiometricStatus.AVAILABLE
-                else if (secure) BiometricStatus.DEVICE_CREDENTIAL_ONLY else BiometricStatus.NOT_SET_UP
+                else BiometricStatus.NOT_SET_UP
             }
         }
-        return if (secure) BiometricStatus.DEVICE_CREDENTIAL_ONLY else BiometricStatus.NOT_SET_UP
+        return if (isDeviceSecure(context)) BiometricStatus.AVAILABLE else BiometricStatus.NOT_SET_UP
     }
 
     @Suppress("DEPRECATION")
@@ -561,17 +577,15 @@ object VaultCrypto {
         return runCatching {
             val cancelSignal = CancellationSignal()
             val builder = BiometricPrompt.Builder(context).setTitle(title).setSubtitle(subtitle)
-            when {
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> builder.setAllowedAuthenticators(
-                    BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL
-                )
-                Build.VERSION.SDK_INT == Build.VERSION_CODES.Q -> builder.setDeviceCredentialAllowed(true)
-                else -> builder.setNegativeButton("Use Vault PIN", context.mainExecutor) { _, _ -> onFallbackPin() }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                builder.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
             }
+            builder.setNegativeButton("Use App Lock", context.mainExecutor) { _, _ -> onFallbackPin() }
             val cb = object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) = onSuccess()
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
                     if (errorCode == BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS ||
+                        errorCode == BiometricPrompt.BIOMETRIC_ERROR_SECURITY_UPDATE_REQUIRED ||
                         errorCode == BiometricPrompt.BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL ||
                         errorCode == BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT
                     ) onFallbackPin()
@@ -585,4 +599,76 @@ object VaultCrypto {
             cancelSignal
         }.getOrElse { onError(it.localizedMessage ?: "Biometric prompt unavailable"); null }
     }
+
+    // ---------------------------------------------------------
+    // Dedicated App-Only Lock (Pattern / PIN / Password) & App Lock Gate
+    // ---------------------------------------------------------
+    fun getLockMode(context: Context): AppLockMode {
+        val prefs = context.getSharedPreferences(PREFS_PIN, Context.MODE_PRIVATE)
+        return AppLockMode.fromId(prefs.getString(KEY_LOCK_MODE, AppLockMode.PIN.id))
+    }
+
+    fun isAppLockEnabled(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_PIN, Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_APP_LOCK_ENABLED, false) && hasVaultPin(context)
+    }
+
+    fun setAppLockEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS_PIN, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_APP_LOCK_ENABLED, enabled)
+            .apply()
+    }
+
+    fun getAppLockTimeoutMs(context: Context): Long {
+        val prefs = context.getSharedPreferences(PREFS_PIN, Context.MODE_PRIVATE)
+        return prefs.getLong(KEY_APP_LOCK_TIMEOUT_MS, 0L)
+    }
+
+    fun setAppLockTimeoutMs(context: Context, timeoutMs: Long) {
+        context.getSharedPreferences(PREFS_PIN, Context.MODE_PRIVATE).edit()
+            .putLong(KEY_APP_LOCK_TIMEOUT_MS, timeoutMs.coerceAtLeast(0L))
+            .apply()
+    }
+
+    fun isValidCredential(mode: AppLockMode, raw: String): Boolean = when (mode) {
+        AppLockMode.PIN -> raw.length in 4..8 && raw.all(Char::isDigit)
+        AppLockMode.PATTERN -> {
+            val nodes = raw.split("-").mapNotNull { it.toIntOrNull() }
+            nodes.size >= 4 && nodes.all { it in 0..8 } && nodes.distinct().size == nodes.size
+        }
+        AppLockMode.PASSWORD -> raw.length in 4..64
+    }
+
+    fun setAppCredential(context: Context, mode: AppLockMode, secret: String): Boolean {
+        if (!isValidCredential(mode, secret)) return false
+        val chars = secret.toCharArray()
+        return try {
+            val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+            val hash = pbkdf2(chars, salt, PBKDF2_ITERATIONS)
+            context.getSharedPreferences(PREFS_PIN, Context.MODE_PRIVATE).edit()
+                .putString(KEY_LOCK_MODE, mode.id)
+                .putString(KEY_PIN_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
+                .putString(KEY_PIN_HASH, Base64.encodeToString(hash, Base64.NO_WRAP))
+                .putInt(KEY_PIN_ITERS, PBKDF2_ITERATIONS)
+                .putInt(KEY_FAIL_COUNT, 0)
+                .putInt(KEY_LOCKOUT_TIER, 0)
+                .putLong(KEY_LOCKOUT_ELAPSED, 0L)
+                .apply()
+
+            val dek = synchronized(dekLock) { activeDek?.copyOf() }
+                ?: ByteArray(32).also { SecureRandom().nextBytes(it) }
+            try {
+                wrapAndStoreDekWithPin(context, dek, chars)
+                setActiveDek(dek)
+            } finally {
+                Arrays.fill(dek, 0.toByte())
+            }
+            true
+        } finally {
+            Arrays.fill(chars, '\u0000')
+        }
+    }
+
+    fun verifyAndUnlockWithCredential(context: Context, secret: String): Boolean =
+        verifyAndUnlockWithPin(context, secret)
 }

@@ -64,6 +64,10 @@ import com.yamraj.real.core.hardware.NetworkSnapshot
 import com.yamraj.real.core.hardware.TorchController
 import com.yamraj.real.core.hardware.findLifecycleOwner
 import com.yamraj.real.core.security.SafeBootGuard
+import com.yamraj.real.core.security.VaultCrypto
+import com.yamraj.real.ui.components.YamrajAppLockOverlay
+import android.view.WindowManager
+import com.yamraj.real.core.hardware.findActivity
 import com.yamraj.real.ui.components.ElasticDock
 import com.yamraj.real.ui.screens.BatteryScreen
 import com.yamraj.real.ui.screens.HomeScreen
@@ -286,6 +290,8 @@ private fun YamrajAppRoot(
             }
 
     var notesCount by remember { mutableIntStateOf(0) }
+    var appLocked by remember { mutableStateOf(VaultCrypto.isAppLockEnabled(context)) }
+    var lastStoppedAtMs by remember { mutableStateOf(0L) }
     var vaultCount by remember { mutableIntStateOf(0) }
     var battery by remember { mutableStateOf(BatterySnapshot()) }
     var network by remember { mutableStateOf(NetworkSnapshot()) }
@@ -365,8 +371,18 @@ private fun YamrajAppRoot(
         val lc = context.findLifecycleOwner()?.lifecycle
         val obs = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> startListeners()
+                Lifecycle.Event.ON_START -> {
+                    startListeners()
+                    if (VaultCrypto.isAppLockEnabled(context) && lastStoppedAtMs > 0L) {
+                        val elapsed = android.os.SystemClock.elapsedRealtime() - lastStoppedAtMs
+                        if (elapsed >= VaultCrypto.getAppLockTimeoutMs(context)) {
+                            appLocked = true
+                            VaultCrypto.lockSession()
+                        }
+                    }
+                }
                 Lifecycle.Event.ON_STOP -> {
+                    lastStoppedAtMs = android.os.SystemClock.elapsedRealtime()
                     stopListeners()
                     val snapshot = latestConfig
                     ioScope.launch(Dispatchers.IO) { ThemeStore.saveActive(context, snapshot) }
@@ -403,12 +419,18 @@ private fun YamrajAppRoot(
 
     YamrajRealTheme(config = config, controller = controller) {
         YamrajRootBackground(config = config) {
+            DisposableEffect(appLocked) {
+                val w = context.findActivity()?.window
+                if (appLocked) w?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                onDispose { if (appLocked) w?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+            }
             val rootMod = Modifier
                 .fillMaxSize()
                 .displayCutoutPadding()
                 .let { mod -> if (shouldHideStatusBar) mod else mod.statusBarsPadding() }
 
             Box(modifier = rootMod) {
+
                 AnimatedContent(
                     targetState = route,
                     transitionSpec = {

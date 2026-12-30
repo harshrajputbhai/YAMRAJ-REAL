@@ -75,6 +75,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import com.yamraj.real.ui.components.YamrajEyeIcon
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -1565,15 +1566,28 @@ private fun JarvisTextField(
         if (value.isEmpty()) {
             Text(placeholder, color = theme.textMuted, fontSize = theme.monoSp.sp, fontFamily = FontFamily.Monospace)
         }
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = singleLine,
-            visualTransformation = if (isSecret) PasswordVisualTransformation() else VisualTransformation.None,
-            textStyle = TextStyle(color = theme.textPrimary, fontSize = theme.monoSp.sp, fontFamily = FontFamily.Monospace),
-            cursorBrush = SolidColor(theme.accentPrimary),
-            modifier = Modifier.fillMaxWidth()
-        )
+        var secretVisible by remember { mutableStateOf(false) }
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(modifier = Modifier.weight(1f)) {
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = singleLine,
+                    visualTransformation = if (isSecret && !secretVisible) PasswordVisualTransformation() else VisualTransformation.None,
+                    textStyle = TextStyle(color = theme.textPrimary, fontSize = theme.monoSp.sp, fontFamily = FontFamily.Monospace),
+                    cursorBrush = SolidColor(theme.accentPrimary),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (isSecret) {
+                Box(
+                    modifier = Modifier.size(26.dp).clickable { secretVisible = !secretVisible },
+                    contentAlignment = Alignment.Center
+                ) {
+                    YamrajEyeIcon(isVisible = secretVisible, tint = if (secretVisible) theme.accentPrimary else theme.textMuted, modifier = Modifier.size(16.dp))
+                }
+            }
+        }
     }
 }
 

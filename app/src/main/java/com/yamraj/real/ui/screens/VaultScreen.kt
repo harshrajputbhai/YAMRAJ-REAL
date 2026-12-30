@@ -85,6 +85,7 @@ import com.yamraj.real.core.security.PasswordGenerator
 import com.yamraj.real.core.security.VaultBackupManager
 import com.yamraj.real.core.security.VaultCrypto
 import com.yamraj.real.ui.components.VaultPinDialog
+import com.yamraj.real.ui.components.YamrajSecretField
 import com.yamraj.real.ui.components.YamrajChip
 import com.yamraj.real.ui.components.YamrajPrimaryButton
 import com.yamraj.real.ui.components.YamrajSectionCard
@@ -383,11 +384,11 @@ fun VaultScreen(
             }
             Spacer(Modifier.height(24.dp))
             if (bioStatus.canPrompt) {
-                YamrajPrimaryButton("Unlock with Biometrics / Lock", { triggerBiometric() }, icon = YamrajIcons.Fingerprint, modifier = Modifier.fillMaxWidth())
+                YamrajPrimaryButton("Unlock with Fingerprint", { triggerBiometric() }, icon = YamrajIcons.Fingerprint, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(10.dp))
             }
             val hasPin = remember(showPinDialog) { VaultCrypto.hasVaultPin(context) }
-            YamrajPrimaryButton(if (hasPin) "Unlock with Vault PIN" else "Set Backup Vault PIN", { isSettingPin = !hasPin; showPinDialog = true }, icon = YamrajIcons.Key, outlined = bioStatus.canPrompt, modifier = Modifier.fillMaxWidth())
+            YamrajPrimaryButton(if (hasPin) "Unlock with ${VaultCrypto.getLockMode(context).label}" else "Set Dedicated App Lock", { isSettingPin = !hasPin; showPinDialog = true }, icon = YamrajIcons.Key, outlined = bioStatus.canPrompt, modifier = Modifier.fillMaxWidth())
             }
         }
     } else {
@@ -759,10 +760,10 @@ private fun PassphraseBackupDialog(
             Spacer(Modifier.height(4.dp))
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(value = pass, onValueChange = { pass = it }, label = { Text("Passphrase (min 8 chars)") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(config.accentColor), unfocusedBorderColor = Color(config.borderColor), focusedTextColor = Color(config.textPrimary), unfocusedTextColor = Color(config.textPrimary)))
+            YamrajSecretField(value = pass, onValueChange = { pass = it }, placeholder = "Passphrase (min 8 chars)", showStrength = confirmMode)
             if (confirmMode) {
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = confirm, onValueChange = { confirm = it }, label = { Text("Confirm Passphrase") }, visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth(), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(config.accentColor), unfocusedBorderColor = Color(config.borderColor), focusedTextColor = Color(config.textPrimary), unfocusedTextColor = Color(config.textPrimary)))
+                YamrajSecretField(value = confirm, onValueChange = { confirm = it }, placeholder = "Confirm Passphrase")
             }
             if (showMergeChoice) {
                 Spacer(Modifier.height(10.dp))
