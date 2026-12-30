@@ -51,6 +51,7 @@ import com.yamraj.real.core.security.CryptoResult
 import com.yamraj.real.core.security.VaultCrypto
 import com.yamraj.real.ui.components.VaultPinDialog
 import com.yamraj.real.ui.components.YamrajPrimaryButton
+import com.yamraj.real.ui.components.YamrajGlassBackButton
 
 /**
  * Locked blank Labs tab (v1.2):
@@ -143,6 +144,11 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            if (onBack != null) {
+                Row(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.Start) {
+                    YamrajGlassBackButton(label = "Home", onClick = onBack)
+                }
+            }
             Box(
                 modifier = Modifier
                     .size(84.dp)
@@ -152,22 +158,7 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
                 Icon(YamrajIcons.Lock, "$tabLabel Locked", tint = Color(config.accentColor), modifier = Modifier.size(38.dp))
             }
             Spacer(Modifier.height(18.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (onBack != null) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(Color(config.textPrimary).copy(alpha = 0.08f))
-                                .clickable { onBack() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(YamrajIcons.Back, "Back", tint = Color(config.textPrimary), modifier = Modifier.size(20.dp))
-                        }
-                        Spacer(Modifier.width(12.dp))
-                    }
-                    Text(tabLabel, style = MaterialTheme.typography.headlineMedium, color = Color(config.textPrimary))
-                }
+            Text(tabLabel, style = MaterialTheme.typography.headlineMedium, color = Color(config.textPrimary))
             Spacer(Modifier.height(6.dp))
             Text(
                 text = "Authenticate to unlock.",
@@ -205,7 +196,6 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
         }
     } else {
         when (activeRoom) {
-            "osint" -> OsintRoomScreen(onBack = { activeRoom = "hub" }, onOpenBrowser = { u -> runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u))) } })
             "jarvis" -> JarvisRoomScreen(onBack = { activeRoom = "hub" })
             else -> Column(
                 modifier = modifier
@@ -218,16 +208,7 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                         if (onBack != null) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(Color(config.textPrimary).copy(alpha = 0.08f))
-                                .clickable { onBack() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(YamrajIcons.Back, "Back", tint = Color(config.textPrimary), modifier = Modifier.size(20.dp))
-                        }
+                        YamrajGlassBackButton(label = "Home", onClick = onBack)
                         Spacer(Modifier.width(12.dp))
                     }
                         Column {
@@ -266,29 +247,7 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
                         )
                     }
                 }
-                                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color(config.surfaceElevated))
-                        .border(BorderStroke(1.dp, Color(0xFF00E5FF)), RoundedCornerShape(16.dp))
-                        .clickable { activeRoom = "osint" }
-                        .padding(16.dp)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = "OSINT Intel Room",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color(0xFF00E5FF)
-                        )
-                        Text(
-                            text = "Auto-detect scan, AI summary, entity graph, vault & case export",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color(config.textSecondary)
-                        )
-                    }
-                }
-            }
+                                            }
         }
     }
 

@@ -354,10 +354,50 @@ fun YamrajPrimaryButton(
 }
 
 @Composable
+
+@Composable
+fun YamrajGlassBackButton(
+    label: String = "Home",
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val config = LocalYamrajConfig.current
+    val ctrl = LocalYamrajController.current
+    Row(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(Color(config.textPrimary).copy(alpha = 0.08f))
+            .border(1.dp, Color(config.textPrimary).copy(alpha = 0.14f), CircleShape)
+            .clickable {
+                ctrl.haptic(HapticKind.TICK)
+                ctrl.sound(SoundEvent.TICK)
+                onClick()
+            }
+            .padding(start = 10.dp, end = 14.dp, top = 7.dp, bottom = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            YamrajIcons.Back,
+            contentDescription = label,
+            tint = Color(config.textPrimary),
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = Color(config.textPrimary),
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
 fun YamrajTopBar(
     title: String,
     subtitle: String? = null,
     onBack: (() -> Unit)? = null,
+    backLabel: String = "Home",
     trailing: (@Composable () -> Unit)? = null
 ) {
     val config = LocalYamrajConfig.current
@@ -369,19 +409,7 @@ fun YamrajTopBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (onBack != null) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .yamrajSurface(config, shape = CircleShape, elevated = true)
-                    .clickable {
-                        ctrl.haptic(HapticKind.TICK)
-                        ctrl.sound(SoundEvent.TICK)
-                        onBack()
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(YamrajIcons.Back, "Back", tint = Color(config.textPrimary), modifier = Modifier.size(20.dp))
-            }
+            YamrajGlassBackButton(label = backLabel, onClick = onBack)
             Spacer(Modifier.width(12.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
