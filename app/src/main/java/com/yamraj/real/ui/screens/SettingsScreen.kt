@@ -1013,6 +1013,12 @@ YamrajSectionCard(accentHighlight = config.glass.gpuTier == GpuTier.ULTRA) {
                         YamrajSegmentedControl(GpuTier.entries.map { it.label }, GpuTier.entries.indexOf(config.glass.gpuTier), { idx -> ctrl.updateConfig { it.copy(glass = it.glass.copy(gpuTier = GpuTier.entries[idx])).markCustomEdited() } })
                         Spacer(Modifier.height(8.dp))
                         Text("Blur: ${if (LiquidGlassEngine.supportsBackdropBlur) "API 31+ Active" else "Fallback"}  •  AGSL: ${if (LiquidGlassEngine.supportsAgslShaders) "API 33+ Active" else "Fallback"}", style = MaterialTheme.typography.labelSmall, color = Color(config.textMuted))
+                        Spacer(Modifier.height(8.dp))
+                        YamrajSlider(config.glass.backdropBlurDp, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(backdropBlurDp = v).markCustomEdited()) } }, valueRange = 0f..42f, label = "Blur Radius", valueLabel = "${config.glass.backdropBlurDp.toInt()} dp")
+                        YamrajSlider(config.glass.shaderIntensity, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(shaderIntensity = v).markCustomEdited()) } }, valueRange = 0f..0.85f, label = "Shader Intensity", valueLabel = "${(config.glass.shaderIntensity * 100).toInt()}%")
+                        YamrajSlider(config.glass.shaderSpeed, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(shaderSpeed = v).markCustomEdited()) } }, valueRange = 0.1f..2.2f, label = "Shader Speed", valueLabel = String.format(Locale.US, "%.2fx", config.glass.shaderSpeed))
+                        YamrajSlider(config.glass.iridescence, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(iridescence = v).markCustomEdited()) } }, valueRange = 0f..1f, label = "Iridescence", valueLabel = "${(config.glass.iridescence * 100).toInt()}%")
+                        YamrajSlider(config.glass.grainOpacity, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(grainOpacity = v).markCustomEdited()) } }, valueRange = 0f..0.14f, label = "Grain", valueLabel = "${(config.glass.grainOpacity * 100).toInt()}%")
             }
 
                     YamrajSectionCard {
