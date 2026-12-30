@@ -446,18 +446,7 @@ fun SettingsScreen(
         YamrajTopBar(
             title = config.brand.labelFor(DockTabId.SETTINGS),
                 onBack = onBack,
-            subtitle = "",
-            trailing = {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .yamrajSurface(config, shape = CircleShape, elevated = true)
-                        .clickable { ctrl.haptic(HapticKind.CLICK); ctrl.sound(SoundEvent.CLICK); showSaveThemeDialog = true },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(YamrajIcons.Save, "Save Theme", tint = Color(config.accentColor), modifier = Modifier.size(18.dp))
-                }
-            }
+            subtitle = ""
         )
         }
 
