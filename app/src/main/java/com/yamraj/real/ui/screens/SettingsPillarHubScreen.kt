@@ -1,5 +1,6 @@
 package com.yamraj.real.ui.screens
 
+import androidx.compose.runtime.LaunchedEffect
 import com.yamraj.real.ui.components.YamrajGlassBackButton
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -76,6 +77,7 @@ data class PillarStyleToken(
 
 @Composable
 fun SettingsPillarHubScreen(
+    onActivePillarChange: (SettingsPillar?) -> Unit = {},
     primaryColor: Color,
     surfaceColor: Color,
     borderColor: Color,
@@ -92,6 +94,7 @@ fun SettingsPillarHubScreen(
     modifier: Modifier = Modifier
 ) {
     var activePillar by remember { mutableStateOf<SettingsPillar?>(null) }
+    LaunchedEffect(activePillar) { onActivePillarChange(activePillar) }
 
     AnimatedContent(
         targetState = activePillar,

@@ -437,6 +437,8 @@ fun SettingsScreen(
             .navigationBarsPadding()
             .padding(bottom = dockClearance)
     ) {
+        var activeSettingsPillar by remember { mutableStateOf<SettingsPillar?>(null) }
+        if (activeSettingsPillar == null) {
         YamrajTopBar(
             title = config.brand.labelFor(DockTabId.SETTINGS),
                 onBack = onBack,
@@ -453,8 +455,10 @@ fun SettingsScreen(
                 }
             }
         )
+        }
 
         SettingsPillarHubScreen(
+            onActivePillarChange = { activeSettingsPillar = it },
                 primaryColor = MaterialTheme.colorScheme.primary,
                 surfaceColor = Color(0xFF111827).copy(alpha = 0.85f),
                 borderColor = Color.White.copy(alpha = 0.14f),
