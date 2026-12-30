@@ -344,7 +344,19 @@ fun VaultScreen(
                 .navigationBarsPadding()
                 .padding(bottom = dockClearance)
         ) {
-            YamrajTopBar("Vault", "", onBack = onBack, backLabel = "Settings")
+            YamrajTopBar(
+                title = "Vault",
+                subtitle = "",
+                onBack = onBack,
+                backLabel = "Settings",
+                trailing = {
+                    Box(
+                        modifier = Modifier.size(38.dp).yamrajSurface(config, shape = CircleShape, elevated = true)
+                            .clickable { ctrl.haptic(HapticKind.CLICK); ctrl.sound(SoundEvent.CLICK); triggerBiometric() },
+                        contentAlignment = Alignment.Center
+                    ) { Icon(YamrajIcons.Unlock, "Unlock Vault", tint = Color(config.accentColor), modifier = Modifier.size(18.dp)) }
+                }
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
