@@ -1345,10 +1345,6 @@ private fun ArcReactorOrbHeader(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("CORE: $stateLabel", color = coreColor, fontSize = theme.bodySp.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
-                Text("RAM: ${String.format(Locale.US, "%.0f", telemetry.ramUsedPct)}% (${telemetry.ramUsedMb}MB)", color = theme.textPrimary, fontSize = theme.monoSp.sp, fontFamily = FontFamily.Monospace)
-                Text("BAT: ${String.format(Locale.US, "%.0f", telemetry.batteryPct)}% • ${String.format(Locale.US, "%.1f", telemetry.batteryTempC)}°C", color = theme.textSecondary, fontSize = theme.monoSp.sp, fontFamily = FontFamily.Monospace)
-                Text("NET: ${telemetry.networkLabel}", color = if (telemetry.networkOnline) theme.accentSuccess else theme.accentDanger, fontSize = theme.monoSp.sp, fontFamily = FontFamily.Monospace)
-                Text("DISK: ${String.format(Locale.US, "%.1f", telemetry.storageFreeGb)} GB free", color = theme.textSecondary, fontSize = theme.monoSp.sp, fontFamily = FontFamily.Monospace)
             }
         }
     }

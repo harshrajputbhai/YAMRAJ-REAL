@@ -263,7 +263,7 @@ fun LabsScreen(
                             color = Color(config.textPrimary)
                         )
                         Text(
-                            text = "Multi-brain AI router, telemetry HUD, MCP, RAG memory & Sentinel",
+                            text = "",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(config.textSecondary)
                         )
