@@ -390,6 +390,124 @@ fun OsintRoomScreen(
                 }
 
                 "vault" -> {
+                    var showAddApi by remember { mutableStateOf(false) }
+                    var customSlot by remember { mutableStateOf("") }
+                    var customKey by remember { mutableStateOf("") }
+                    var customUrl by remember { mutableStateOf("") }
+                    var customType by remember { mutableStateOf("domain") }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(accent.copy(alpha = 0.14f))
+                            .border(1.dp, accent, RoundedCornerShape(10.dp))
+                            .clickable { showAddApi = !showAddApi }
+                            .padding(12.dp)
+                    ) {
+                        Text(
+                            if (showAddApi) "Close Custom API Form" else "+ Add Custom API Box",
+                            color = accent,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    if (showAddApi) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(card)
+                                .border(1.dp, accent, RoundedCornerShape(12.dp))
+                                .padding(12.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Custom API Connector", color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                BasicTextField(
+                                    value = customSlot,
+                                    onValueChange = { customSlot = it.trim() },
+                                    singleLine = true,
+                                    textStyle = TextStyle(color = Color(0xFFE6EDF3), fontSize = 12.sp),
+                                    cursorBrush = SolidColor(accent),
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(bg).border(1.dp, border, RoundedCornerShape(8.dp)).padding(10.dp),
+                                    decorationBox = { innerField -> if (customSlot.isEmpty()) Text("Slot ID (e.g. hunter_io)", color = Color(0xFF8B949E), fontSize = 12.sp); innerField() }
+                                )
+                                BasicTextField(
+                                    value = customKey,
+                                    onValueChange = { customKey = it },
+                                    singleLine = true,
+                                    textStyle = TextStyle(color = Color(0xFFE6EDF3), fontSize = 12.sp),
+                                    cursorBrush = SolidColor(accent),
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(bg).border(1.dp, border, RoundedCornerShape(8.dp)).padding(10.dp),
+                                    decorationBox = { innerField -> if (customKey.isEmpty()) Text("Paste API Key", color = Color(0xFF8B949E), fontSize = 12.sp); innerField() }
+                                )
+                                BasicTextField(
+                                    value = customType,
+                                    onValueChange = { customType = it.trim().lowercase() },
+                                    singleLine = true,
+                                    textStyle = TextStyle(color = Color(0xFFE6EDF3), fontSize = 12.sp),
+                                    cursorBrush = SolidColor(accent),
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(bg).border(1.dp, border, RoundedCornerShape(8.dp)).padding(10.dp),
+                                    decorationBox = { innerField -> if (customType.isEmpty()) Text("Target type: domain, email, username, phone, upi", color = Color(0xFF8B949E), fontSize = 12.sp); innerField() }
+                                )
+                                BasicTextField(
+                                    value = customUrl,
+                                    onValueChange = { customUrl = it.trim() },
+                                    singleLine = true,
+                                    textStyle = TextStyle(color = Color(0xFFE6EDF3), fontSize = 12.sp),
+                                    cursorBrush = SolidColor(accent),
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(bg).border(1.dp, border, RoundedCornerShape(8.dp)).padding(10.dp),
+                                    decorationBox = { innerField -> if (customUrl.isEmpty()) Text("Optional URL: https://api.site.com?q={query}&key={apiKey}", color = Color(0xFF8B949E), fontSize = 11.sp); innerField() }
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(accent.copy(alpha = 0.2f))
+                                        .border(1.dp, accent, RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            val sId = customSlot.trim()
+                                            if (sId.isEmpty()) {
+                                                Toast.makeText(context, "Enter Slot ID", Toast.LENGTH_SHORT).show()
+                                            } else {
+                                                OsintRoomEngine.saveApiKey(context, sId, customKey)
+                                                if (customUrl.isNotBlank()) {
+                                                    try {
+                                                        val root = org.json.JSONObject(configDraft)
+                                                        val arr = root.optJSONArray("connectors") ?: org.json.JSONArray()
+                                                        val nc = org.json.JSONObject().apply {
+                                                            put("id", "custom_" + sId.lowercase().replace(Regex("[^a-z0-9_]"), "_"))
+                                                            put("name", "$sId (Custom API)")
+                                                            put("matchTypes", org.json.JSONArray().put(if (customType.isBlank()) "domain" else customType))
+                                                            put("urlTemplate", customUrl)
+                                                            put("method", "GET")
+                                                            put("authKeySlot", sId)
+                                                            put("extractPaths", org.json.JSONArray())
+                                                        }
+                                                        arr.put(nc)
+                                                        root.put("connectors", arr)
+                                                        val updated = root.toString(2)
+                                                        configDraft = updated
+                                                        OsintRoomEngine.saveConfig(context, updated)
+                                                    } catch (e: Exception) {
+                                                        Toast.makeText(context, "Key saved, JSON update failed", Toast.LENGTH_SHORT).show()
+                                                    }
+                                                }
+                                                Toast.makeText(context, "Saved $sId! Re-open room to refresh.", Toast.LENGTH_SHORT).show()
+                                                showAddApi = false
+                                                customSlot = ""
+                                                customKey = ""
+                                                customUrl = ""
+                                            }
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                                ) {
+                                    Text("SAVE CUSTOM API", color = accent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+
                     val slots = remember(config) { config.connectors.map { it.authKeySlot }.filter { it.isNotBlank() }.distinct() }
                     slots.forEach { slot ->
                         var valInput by remember(slot) { mutableStateOf(OsintRoomEngine.getApiKey(context, slot)) }
