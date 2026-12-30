@@ -192,7 +192,8 @@ fun OsintRoomScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+            .padding(bottom = 116.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             when (activeTab) {

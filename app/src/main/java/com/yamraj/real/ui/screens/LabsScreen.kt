@@ -154,7 +154,7 @@ fun LabsScreen(modifier: Modifier = Modifier) {
             Text(tabLabel, style = MaterialTheme.typography.headlineMedium, color = Color(config.textPrimary))
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Protected by Vault-grade lock (FLAG_SECURE active).\nAuthenticate to enter.",
+                text = "Authenticate to unlock.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color(config.textSecondary),
                 textAlign = TextAlign.Center

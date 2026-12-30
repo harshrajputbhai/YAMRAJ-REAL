@@ -163,7 +163,7 @@ fun NotesScreen(db: YamrajDb, onBack: () -> Unit, onCountChanged: (Int) -> Unit)
                 }
             }
         } else {
-            LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 116.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(notes, key = { it.id }) { note ->
                     val tagColor = Color(note.colorArgb)
                     val words = note.body.trim().split(Regex("\\s+")).count { it.isNotEmpty() }
