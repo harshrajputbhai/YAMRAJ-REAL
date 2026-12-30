@@ -61,7 +61,7 @@ import com.yamraj.real.ui.components.YamrajGlassBackButton
  * - Once unlocked, renders a 100% BLANK empty canvas (all old Labs tools moved into Settings).
  */
 @Composable
-fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
+fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null, backLabel: String = "Home") {
     val context = LocalContext.current
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
@@ -146,7 +146,7 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
         ) {
             if (onBack != null) {
                 YamrajGlassBackButton(
-                    label = "Home",
+                    label = backLabel,
                     onClick = onBack,
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -219,7 +219,7 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                         if (onBack != null) {
-                        YamrajGlassBackButton(label = "Home", onClick = onBack)
+                        YamrajGlassBackButton(label = backLabel, onClick = onBack)
                         Spacer(Modifier.width(12.dp))
                     }
                         Column {

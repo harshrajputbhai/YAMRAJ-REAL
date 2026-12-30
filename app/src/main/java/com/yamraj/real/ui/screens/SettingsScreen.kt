@@ -153,6 +153,7 @@ fun SettingsScreen(
     onOpenDestination: (SettingsDestination) -> Unit,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    backLabel: String = "Home",
     initialSection: String = "HUB",
     onSectionChanged: (String) -> Unit = {}
 ) {

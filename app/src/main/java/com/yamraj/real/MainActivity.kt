@@ -422,9 +422,10 @@ private fun YamrajAppRoot(
                     when (current) {
                         is AppRoute.Tab -> when (current.tab) {
                             DockTabId.HOME -> HomeScreen()
-                            DockTabId.LABS -> LabsScreen(onBack = { navigateBack(AppRoute.Tab(DockTabId.HOME)) })
+                            DockTabId.LABS -> LabsScreen(onBack = { navigateBack(AppRoute.Tab(DockTabId.HOME)) }, backLabel = backLabelFor(config.brand.labelFor(DockTabId.HOME)))
                             DockTabId.SETTINGS -> SettingsScreen(
                     onBack = { navigateBack(AppRoute.Tab(DockTabId.HOME)) },
+                    backLabel = backLabelFor(config.brand.labelFor(DockTabId.HOME)),
                     initialSection = lastSettingsSection,
                     onSectionChanged = { lastSettingsSection = it },
                                 db = db,

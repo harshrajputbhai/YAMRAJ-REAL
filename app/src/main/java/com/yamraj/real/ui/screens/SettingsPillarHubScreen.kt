@@ -1,5 +1,7 @@
 package com.yamraj.real.ui.screens
 
+import com.yamraj.real.core.design.DockTabId
+import com.yamraj.real.core.design.LocalYamrajConfig
 import androidx.compose.runtime.LaunchedEffect
 import com.yamraj.real.ui.components.YamrajGlassBackButton
 import androidx.compose.animation.AnimatedContent
@@ -149,7 +151,7 @@ fun SettingsPillarHubScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
-                    YamrajGlassBackButton(label = "Settings", onClick = { activePillar = null })
+                    YamrajGlassBackButton(label = LocalYamrajConfig.current.brand.labelFor(DockTabId.SETTINGS), onClick = { activePillar = null })
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text(
