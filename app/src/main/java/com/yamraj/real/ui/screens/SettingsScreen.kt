@@ -971,8 +971,8 @@ YamrajSectionCard {
                         YamrajSlider(config.motion.pressScale, { v -> ctrl.updateConfig { it.copy(motion = it.motion.copy(pressScale = v)) } }, valueRange = 0.88f..0.99f, label = "Press Feedback Scale", valueLabel = String.format(Locale.US, "%.2fx", config.motion.pressScale))
                 Spacer(Modifier.height(8.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    YamrajPrimaryButton(text = "Export Motion Preset", onClick = { motionExportLauncher.launch("yamraj_motion.json") }, outlined = true, modifier = Modifier.weight(1f))
-                    YamrajPrimaryButton(text = "Import Motion Preset", onClick = { motionImportLauncher.launch(arrayOf("application/json", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+                    YamrajPrimaryButton(text = "Export", onClick = { motionExportLauncher.launch("yamraj_motion.json") }, outlined = true, modifier = Modifier.weight(1f))
+                    YamrajPrimaryButton(text = "Import", onClick = { motionImportLauncher.launch(arrayOf("application/json", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
                 }
                     }
 
@@ -998,8 +998,8 @@ YamrajSectionCard {
                             YamrajPrimaryButton(if (config.sound.customClickName.isBlank()) "Import Sound" else "SFX: ${config.sound.customClickName}", { sfxPicker.launch(arrayOf("audio/*", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
                 Spacer(Modifier.height(8.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    YamrajPrimaryButton(text = "Export Sound Preset", onClick = { sfxExportLauncher.launch("yamraj_sfx.json") }, outlined = true, modifier = Modifier.weight(1f))
-                    YamrajPrimaryButton(text = "Import Sound Preset", onClick = { sfxImportLauncher.launch(arrayOf("application/json", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+                    YamrajPrimaryButton(text = "Export", onClick = { sfxExportLauncher.launch("yamraj_sfx.json") }, outlined = true, modifier = Modifier.weight(1f))
+                    YamrajPrimaryButton(text = "Import", onClick = { sfxImportLauncher.launch(arrayOf("application/json", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
                 }
                             if (config.sound.customClickPath.isNotBlank()) YamrajPrimaryButton("Clear", { ctrl.soundEngine.invalidateCustomCache(); ctrl.updateConfig { it.copy(sound = it.sound.copy(customClickPath = "", customClickName = "")) } }, outlined = true)
                         }
@@ -1013,12 +1013,6 @@ YamrajSectionCard(accentHighlight = config.glass.gpuTier == GpuTier.ULTRA) {
                         YamrajSegmentedControl(GpuTier.entries.map { it.label }, GpuTier.entries.indexOf(config.glass.gpuTier), { idx -> ctrl.updateConfig { it.copy(glass = it.glass.copy(gpuTier = GpuTier.entries[idx])).markCustomEdited() } })
                         Spacer(Modifier.height(8.dp))
                         Text("Blur: ${if (LiquidGlassEngine.supportsBackdropBlur) "API 31+ Active" else "Fallback"}  •  AGSL: ${if (LiquidGlassEngine.supportsAgslShaders) "API 33+ Active" else "Fallback"}", style = MaterialTheme.typography.labelSmall, color = Color(config.textMuted))
-                    
-                Spacer(Modifier.height(8.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    YamrajPrimaryButton(text = "Export Haptics Preset", onClick = { hapticsExportLauncher.launch("yamraj_haptics.json") }, outlined = true, modifier = Modifier.weight(1f))
-                    YamrajPrimaryButton(text = "Import Haptics Preset", onClick = { hapticsImportLauncher.launch(arrayOf("application/json", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
-                }
             }
 
                     YamrajSectionCard {
@@ -1033,6 +1027,11 @@ YamrajSectionCard(accentHighlight = config.glass.gpuTier == GpuTier.ULTRA) {
                         })
                         Spacer(Modifier.height(8.dp))
                         YamrajToggleRow("Slider Haptics", config.motion.hapticOnScrollTicks, { t -> ctrl.updateConfig { it.copy(motion = it.motion.copy(hapticOnScrollTicks = t)) } })
+                Spacer(Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    YamrajPrimaryButton(text = "Export", onClick = { hapticsExportLauncher.launch("yamraj_haptics.json") }, outlined = true, modifier = Modifier.weight(1f))
+                    YamrajPrimaryButton(text = "Import", onClick = { hapticsImportLauncher.launch(arrayOf("application/json", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+                }
                     }
                 },
                 securityContent = {
