@@ -474,24 +474,6 @@ fun SettingsScreen(
                 identityContent = {
 YamrajSectionCard(padding = 6.dp) {
                         SettingsNavRow(
-                            icon = YamrajIcons.Shield,
-                            tint = Color(0xFF38BDF8),
-                            title = "Encrypted Vault",
-                            subtitle = "Encrypted backup",
-                            badge = "$vaultCount",
-                            onClick = { onOpenDestination(SettingsDestination.VAULT) }
-                        )
-                        RowDivider()
-                        SettingsNavRow(
-                            icon = YamrajIcons.Labs,
-                            tint = Color(config.accentColor),
-                            title = "Motion & Shader Lab",
-                            subtitle = "Animations & effects",
-                            badge = config.anim.heroPreset.label,
-                            onClick = { onOpenDestination(SettingsDestination.LABS_TOOLS) }
-                        )
-                        RowDivider()
-                        SettingsNavRow(
                             icon = YamrajIcons.Notes,
                             tint = Color(config.accentSecondary),
                             title = "Notes",
@@ -559,12 +541,6 @@ YamrajSectionCard(padding = 6.dp) {
                             subtitle = "Immersive mode on Labs & Settings too",
                             checked = config.brand.hideStatusBarEverywhere,
                             onCheckedChange = { hide -> ctrl.updateConfig { it.copy(brand = it.brand.copy(hideStatusBarEverywhere = hide)) } }
-                        )
-                        YamrajToggleRow(
-                            title = "Lock ${config.brand.labelFor(DockTabId.LABS)} Tab",
-                            subtitle = "Biometric / PIN gate (empty blank screen inside)",
-                            checked = config.brand.labsLockEnabled,
-                            onCheckedChange = { lock -> ctrl.updateConfig { it.copy(brand = it.brand.copy(labsLockEnabled = lock)) } }
                         )
                     }
 
@@ -963,6 +939,16 @@ YamrajSectionCard {
                     }
                 },
                 motionContent = {
+            YamrajSectionCard(padding = 6.dp) {
+                SettingsNavRow(
+                            icon = YamrajIcons.Labs,
+                            tint = Color(config.accentColor),
+                            title = "Motion & Shader Lab",
+                            subtitle = "Animations & effects",
+                            badge = config.anim.heroPreset.label,
+                            onClick = { onOpenDestination(SettingsDestination.LABS_TOOLS) }
+                        )
+            }
 YamrajSectionCard {
                         Text("Motion Physics", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                         Spacer(Modifier.height(10.dp))
@@ -1045,6 +1031,16 @@ YamrajSectionCard(accentHighlight = config.glass.gpuTier == GpuTier.ULTRA) {
                     }
                 },
                 securityContent = {
+            YamrajSectionCard(padding = 6.dp) {
+                SettingsNavRow(
+                            icon = YamrajIcons.Shield,
+                            tint = Color(0xFF38BDF8),
+                            title = "Encrypted Vault",
+                            subtitle = "Encrypted backup",
+                            badge = "$vaultCount",
+                            onClick = { onOpenDestination(SettingsDestination.VAULT) }
+                        )
+            }
 YamrajSectionCard {
                         Row(verticalAlignment = Alignment.CenterVertically) { Icon(YamrajIcons.Shield, null, tint = Color(config.successColor), modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("Security & Release Status", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary)) }
                         Spacer(Modifier.height(10.dp))
