@@ -4,6 +4,7 @@ import com.yamraj.real.core.design.DockTabId
 import com.yamraj.real.core.design.LocalYamrajConfig
 import androidx.compose.runtime.LaunchedEffect
 import com.yamraj.real.ui.components.YamrajGlassBackButton
+import com.yamraj.real.ui.components.YamrajProtectedGate
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -177,13 +178,20 @@ fun SettingsPillarHubScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            when (pillar) {
+                            YamrajProtectedGate(
+                    id = "settings_${pillar.name.lowercase()}",
+                    title = pillar.name.lowercase().replaceFirstChar { it.uppercase() },
+                    subtitle = "Settings section",
+                    defaultLocked = false
+                ) {
+                    when (pillar) {
                                 SettingsPillar.IDENTITY -> identityContent()
                                 SettingsPillar.APPEARANCE -> appearanceContent()
                                 SettingsPillar.TYPOGRAPHY -> typographyContent()
                                 SettingsPillar.MOTION -> motionContent()
                                 SettingsPillar.SECURITY -> securityContent()
                             }
+                }
                         }
                     }
                 }

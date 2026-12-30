@@ -516,6 +516,8 @@ object VaultCrypto {
                     .putInt(KEY_LOCKOUT_TIER, 0)
                     .putLong(KEY_LOCKOUT_ELAPSED, 0L)
                     .apply()
+                // Skip redundant 2nd PBKDF2 if DEK is already active in memory
+                if (!isSessionUnlocked()) {
                 // Unwrap existing PIN-wrapped DEK, or mint/migrate seamlessly from v1 PIN
                 val unwrapped = unwrapDekWithPin(context, chars)
                 if (unwrapped != null) {
@@ -529,6 +531,7 @@ object VaultCrypto {
                     } finally {
                         Arrays.fill(fresh, 0.toByte())
                     }
+                }
                 }
             } else {
                 val fails = prefs.getInt(KEY_FAIL_COUNT, 0) + 1

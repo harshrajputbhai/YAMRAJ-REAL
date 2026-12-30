@@ -53,6 +53,7 @@ import com.yamraj.real.core.security.VaultCrypto
 import com.yamraj.real.ui.components.VaultPinDialog
 import com.yamraj.real.ui.components.YamrajPrimaryButton
 import com.yamraj.real.ui.components.YamrajGlassBackButton
+import com.yamraj.real.ui.components.YamrajProtectedGate
 
 /**
  * Locked blank Labs tab (v1.2):
@@ -207,7 +208,14 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null, back
 
     } else {
         when (activeRoom) {
-            "jarvis" -> JarvisRoomScreen(onBack = { activeRoom = "hub" })
+            "jarvis" -> YamrajProtectedGate(
+                id = "jarvis_room",
+                title = "Jarvis Room",
+                subtitle = "API keystore & secure workspace",
+                defaultLocked = false
+            ) {
+                JarvisRoomScreen(onBack = { activeRoom = "hub" })
+            }
             else -> Column(
                 modifier = modifier
                     .fillMaxSize()
