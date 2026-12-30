@@ -269,7 +269,7 @@ fun VaultScreen(
         activeCancelSignal = VaultCrypto.authenticateWithBiometrics(
             context = context,
             title = "Unlock YAMRAJ Vault",
-            subtitle = "Auth-bound AES-256-GCM DEK",
+            subtitle = "",
             onSuccess = {
                 activeCancelSignal = null
                 when (val hw = VaultCrypto.unlockOrInitWithHardwareAuth(context)) {
@@ -344,7 +344,7 @@ fun VaultScreen(
                 .navigationBarsPadding()
                 .padding(bottom = dockClearance)
         ) {
-            YamrajTopBar("Vault", "Encrypted secrets inside Settings", onBack = onBack, backLabel = "Settings")
+            YamrajTopBar("Vault", "", onBack = onBack, backLabel = "Settings")
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -387,7 +387,7 @@ fun VaultScreen(
         ) {
             YamrajTopBar(
                 title = "Vault",
-                subtitle = "${entries.size} saved",
+                subtitle = "",
                 onBack = onBack,
             backLabel = "Settings",
                 trailing = {

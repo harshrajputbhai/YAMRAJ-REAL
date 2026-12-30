@@ -123,7 +123,7 @@ fun TorchScreen(torch: TorchState, onToggle: () -> Unit, onSetLevel: (Int) -> Un
             .navigationBarsPadding()
             .padding(bottom = dockClearance)
     ) {
-        YamrajTopBar("Torch", if (torch.hasFlash) "Flashlight" else "No rear flash detected", onBack, backLabel = "Settings")
+        YamrajTopBar("Torch", "", onBack, backLabel = "Settings")
         Spacer(Modifier.height(22.dp))
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Box(modifier = Modifier.size(190.dp).clip(CircleShape).background(Brush.radialGradient(if (torch.isOn) listOf(activeColor.copy(alpha = 0.42f), Color.Transparent) else listOf(Color(config.borderColor).copy(alpha = 0.25f), Color.Transparent)), CircleShape), contentAlignment = Alignment.Center) {
@@ -237,7 +237,7 @@ fun NetworkScreen(network: NetworkSnapshot, onBack: () -> Unit) {
             .navigationBarsPadding()
             .padding(bottom = dockClearance)
     ) {
-        YamrajTopBar("Network", "Connection status", onBack, backLabel = "Settings")
+        YamrajTopBar("Network", "", onBack, backLabel = "Settings")
         Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             YamrajSectionCard(accentHighlight = network.hasValidatedInternet) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -308,7 +308,7 @@ fun ToolsScreen(onBack: () -> Unit) {
             .navigationBarsPadding()
             .padding(bottom = dockClearance)
     ) {
-        YamrajTopBar("Tools & Inspector", specs.manufacturerModel, onBack, backLabel = "Settings", trailing = {
+        YamrajTopBar("Tools & Inspector", "", onBack, backLabel = "Settings", trailing = {
             Box(
                 modifier = Modifier.size(38.dp).clip(CircleShape).background(Color(config.surfaceElevated), CircleShape)
                     .border(BorderStroke(1.dp, Color(config.borderColor)), CircleShape)

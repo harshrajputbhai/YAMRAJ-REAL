@@ -228,11 +228,6 @@ fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = Color(config.textPrimary)
                             )
-                            Text(
-                                text = "Select a modular room",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(config.textSecondary)
-                            )
                         }
                     }
                 Spacer(Modifier.height(6.dp))
