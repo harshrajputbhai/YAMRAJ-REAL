@@ -396,8 +396,9 @@ private fun YamrajAppRoot(
                     when (current) {
                         is AppRoute.Tab -> when (current.tab) {
                             DockTabId.HOME -> HomeScreen()
-                            DockTabId.LABS -> LabsScreen()
+                            DockTabId.LABS -> LabsScreen(onBack = { route = AppRoute.Tab(DockTabId.HOME) })
                             DockTabId.SETTINGS -> SettingsScreen(
+                    onBack = { route = AppRoute.Tab(DockTabId.HOME) },
                                 db = db,
                                 notesCount = notesCount,
                                 vaultCount = vaultCount,

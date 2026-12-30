@@ -151,7 +151,8 @@ fun SettingsScreen(
     network: NetworkSnapshot,
     torch: TorchState,
     onOpenDestination: (SettingsDestination) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
 
@@ -438,6 +439,7 @@ fun SettingsScreen(
     ) {
         YamrajTopBar(
             title = config.brand.labelFor(DockTabId.SETTINGS),
+                onBack = onBack,
             subtitle = "",
             trailing = {
                 Box(

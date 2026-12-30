@@ -57,7 +57,7 @@ import com.yamraj.real.ui.components.YamrajPrimaryButton
  * - Once unlocked, renders a 100% BLANK empty canvas (all old Labs tools moved into Settings).
  */
 @Composable
-fun LabsScreen(modifier: Modifier = Modifier) {
+fun LabsScreen(modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
     val context = LocalContext.current
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
@@ -151,7 +151,22 @@ fun LabsScreen(modifier: Modifier = Modifier) {
                 Icon(YamrajIcons.Lock, "$tabLabel Locked", tint = Color(config.accentColor), modifier = Modifier.size(38.dp))
             }
             Spacer(Modifier.height(18.dp))
-            Text(tabLabel, style = MaterialTheme.typography.headlineMedium, color = Color(config.textPrimary))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (onBack != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(Color(config.cardColor))
+                                .clickable { onBack() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(YamrajIcons.Back, "Back", tint = Color(config.textPrimary), modifier = Modifier.size(20.dp))
+                        }
+                        Spacer(Modifier.width(12.dp))
+                    }
+                    Text(tabLabel, style = MaterialTheme.typography.headlineMedium, color = Color(config.textPrimary))
+                }
             Spacer(Modifier.height(6.dp))
             Text(
                 text = "Authenticate to unlock.",
@@ -202,16 +217,33 @@ fun LabsScreen(modifier: Modifier = Modifier) {
                     .padding(bottom = dockClearance),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = tabLabel,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = Color(config.textPrimary)
-                )
-                Text(
-                    text = "Select a modular room",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(config.textSecondary)
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (onBack != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(Color(config.cardColor))
+                                .clickable { onBack() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(YamrajIcons.Back, "Back", tint = Color(config.textPrimary), modifier = Modifier.size(20.dp))
+                        }
+                        Spacer(Modifier.width(12.dp))
+                    }
+                        Column {
+                            Text(
+                                text = tabLabel,
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = Color(config.textPrimary)
+                            )
+                            Text(
+                                text = "Select a modular room",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(config.textSecondary)
+                            )
+                        }
+                    }
                 Spacer(Modifier.height(6.dp))
                 Box(
                     modifier = Modifier
