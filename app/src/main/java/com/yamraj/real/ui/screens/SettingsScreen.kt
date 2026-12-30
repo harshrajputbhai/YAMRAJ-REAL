@@ -699,22 +699,6 @@ YamrajSectionCard(padding = 6.dp) {
                         }
                     }
 
-                    YamrajSectionCard {
-                        Text("Full-Bleed Status Bar", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
-                        Spacer(Modifier.height(6.dp))
-                        YamrajToggleRow(
-                            title = "Hide Status Bar on Home",
-                            subtitle = "Keeps punch-hole cutout padding safe",
-                            checked = config.brand.hideHomeStatusBar,
-                            onCheckedChange = { hide -> ctrl.updateConfig { it.copy(brand = it.brand.copy(hideHomeStatusBar = hide)) } }
-                        )
-                        YamrajToggleRow(
-                            title = "Hide Status Bar Everywhere",
-                            subtitle = "Also hides bar inside Labs & Settings",
-                            checked = config.brand.hideStatusBarEverywhere,
-                            onCheckedChange = { hide -> ctrl.updateConfig { it.copy(brand = it.brand.copy(hideStatusBarEverywhere = hide)) } }
-                        )
-                    }
 
 YamrajSectionCard {
                         Text("Built-in Style Packs", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
@@ -834,6 +818,17 @@ YamrajSectionCard {
                         YamrajToggleRow("Dark Mode Palette", config.isDark, { dark -> ctrl.updateConfig { it.copy(isDark = dark).markCustomEdited() } }, subtitle = "Switches dark/light surface styling, rim lighting & Material scheme")
                     }
 
+                YamrajSectionCard {
+                    Text("All-in-One .ymtheme Bundle (ZIP)", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                    Spacer(Modifier.height(4.dp))
+                    Text("Packs JSON config + custom fonts + SFX in one file.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
+                    Spacer(Modifier.height(8.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        YamrajPrimaryButton(text = "Export .ymtheme", onClick = { ymBundleExportLauncher.launch("yamraj_full_theme.ymtheme.zip") }, outlined = true, modifier = Modifier.weight(1f))
+                        YamrajPrimaryButton(text = "Import .ymtheme", onClick = { ymBundleImportLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+                    }
+                }
+
                     val colorTokens = listOf(
                         ColorTokenSpec("bgColor", "Background", "Alpha locked 100% (prevents haze)", config.bgColor, lockOpaque = true, contrastRef = config.textPrimary),
                         ColorTokenSpec("bgGradientEnd", "Gradient End", "Secondary backdrop tone (locked 100%)", config.bgGradientEnd, lockOpaque = true),
@@ -871,21 +866,6 @@ YamrajSectionCard {
                         }
                     }
 
-YamrajSectionCard(accentHighlight = config.glass.gpuTier == GpuTier.ULTRA) {
-                        Row(verticalAlignment = Alignment.CenterVertically) { Icon(YamrajIcons.Layers, null, tint = Color(config.accentColor), modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp)); Text("GPU Rendering Tier", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary)) }
-                        Spacer(Modifier.height(4.dp))
-                        Text("", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
-                        Spacer(Modifier.height(10.dp))
-                        YamrajSegmentedControl(GpuTier.entries.map { it.label }, GpuTier.entries.indexOf(config.glass.gpuTier), { idx -> ctrl.updateConfig { it.copy(glass = it.glass.copy(gpuTier = GpuTier.entries[idx])).markCustomEdited() } })
-                        Spacer(Modifier.height(8.dp))
-                        Text("Blur: ${if (LiquidGlassEngine.supportsBackdropBlur) "API 31+ Active" else "Fallback"}  •  AGSL: ${if (LiquidGlassEngine.supportsAgslShaders) "API 33+ Active" else "Fallback"}", style = MaterialTheme.typography.labelSmall, color = Color(config.textMuted))
-                    
-                Spacer(Modifier.height(8.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    YamrajPrimaryButton(text = "Export Haptics JSON", onClick = { hapticsExportLauncher.launch("yamraj_haptics.json") }, outlined = true, modifier = Modifier.weight(1f))
-                    YamrajPrimaryButton(text = "Import Haptics JSON", onClick = { hapticsImportLauncher.launch(arrayOf("application/json", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
-                }
-            }
 
                     YamrajSectionCard {
                         Text("Liquid Glass, Dock & Shaders", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
@@ -1030,6 +1010,22 @@ YamrajSectionCard {
                         }
                     }
 
+YamrajSectionCard(accentHighlight = config.glass.gpuTier == GpuTier.ULTRA) {
+                        Row(verticalAlignment = Alignment.CenterVertically) { Icon(YamrajIcons.Layers, null, tint = Color(config.accentColor), modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp)); Text("GPU Rendering Tier", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary)) }
+                        Spacer(Modifier.height(4.dp))
+                        Text("", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
+                        Spacer(Modifier.height(10.dp))
+                        YamrajSegmentedControl(GpuTier.entries.map { it.label }, GpuTier.entries.indexOf(config.glass.gpuTier), { idx -> ctrl.updateConfig { it.copy(glass = it.glass.copy(gpuTier = GpuTier.entries[idx])).markCustomEdited() } })
+                        Spacer(Modifier.height(8.dp))
+                        Text("Blur: ${if (LiquidGlassEngine.supportsBackdropBlur) "API 31+ Active" else "Fallback"}  •  AGSL: ${if (LiquidGlassEngine.supportsAgslShaders) "API 33+ Active" else "Fallback"}", style = MaterialTheme.typography.labelSmall, color = Color(config.textMuted))
+                    
+                Spacer(Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    YamrajPrimaryButton(text = "Export Haptics JSON", onClick = { hapticsExportLauncher.launch("yamraj_haptics.json") }, outlined = true, modifier = Modifier.weight(1f))
+                    YamrajPrimaryButton(text = "Import Haptics JSON", onClick = { hapticsImportLauncher.launch(arrayOf("application/json", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+                }
+            }
+
                     YamrajSectionCard {
                         Text("Apple Taptic-Style Haptics", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                         Spacer(Modifier.height(4.dp))
@@ -1086,16 +1082,6 @@ YamrajSectionCard {
 
                 
                 Spacer(Modifier.height(8.dp))
-                YamrajSectionCard {
-                    Text("All-in-One .ymtheme Bundle (ZIP)", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
-                    Spacer(Modifier.height(4.dp))
-                    Text("Packs JSON config + custom fonts + SFX in one file.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
-                    Spacer(Modifier.height(8.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        YamrajPrimaryButton(text = "Export .ymtheme", onClick = { ymBundleExportLauncher.launch("yamraj_full_theme.ymtheme.zip") }, outlined = true, modifier = Modifier.weight(1f))
-                        YamrajPrimaryButton(text = "Import .ymtheme", onClick = { ymBundleImportLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
-                    }
-                }
                 },
                 backIcon = YamrajIcons.Archive,
                 modifier = Modifier
