@@ -67,31 +67,31 @@ object SecurityRegistry {
                 }
             }
             val rawCat = prefs.getString(KEY_CATALOG_JSON, null)
-                if (!rawCat.isNullOrBlank()) {
-                    val parsedCat = runCatching {
-                        val arr = JSONArray(rawCat)
-                        buildList {
-                            for (i in 0 until arr.length()) {
-                                val o = arr.optJSONObject(i) ?: continue
-                                val id = o.optString("id").trim()
-                                if (id.isEmpty()) continue
-                                add(
-                                    ProtectedArea(
-                                        id = id,
-                                        title = o.optString("title", id),
-                                        subtitle = o.optString("subtitle", "Protected area"),
-                                        locked = false,
-                                        isManual = false
-                                    )
+            if (!rawCat.isNullOrBlank()) {
+                val parsedCat = runCatching {
+                    val arr = JSONArray(rawCat)
+                    buildList {
+                        for (i in 0 until arr.length()) {
+                            val o = arr.optJSONObject(i) ?: continue
+                            val id = o.optString("id").trim()
+                            if (id.isEmpty()) continue
+                            add(
+                                ProtectedArea(
+                                    id = id,
+                                    title = o.optString("title", id),
+                                    subtitle = o.optString("subtitle", "Protected area"),
+                                    locked = false,
+                                    isManual = false
                                 )
-                            }
+                            )
                         }
-                    }.getOrNull()
-                    if (parsedCat != null) {
-                        _catalog.value = parsedCat.sortedBy { it.title.lowercase() }
                     }
+                }.getOrNull()
+                if (parsedCat != null) {
+                    _catalog.value = parsedCat.sortedBy { it.title.lowercase() }
                 }
-                initialized = true
+            }
+            initialized = true
         }
     }
 
