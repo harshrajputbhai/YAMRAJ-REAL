@@ -77,15 +77,36 @@ fun YamrajSectionCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val config = LocalYamrajConfig.current
-    val shape = RoundedCornerShape(config.cardRadiusDp.dp)
     val pad = padding ?: config.layout.cardPaddingDp.dp
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .yamrajSurface(config, shape = shape, elevated = elevated, accentHighlight = accentHighlight, enableAnimatedShimmer = accentHighlight)
-            .padding(pad),
-        content = content
-    )
+    val isSolid = config.surfaceMode.name == "OLED_SOLID"
+    val baseTint = when {
+        accentHighlight -> Color(config.accentColor).copy(alpha = 0.45f)
+        elevated -> if (config.isDark) Color(0xFF1E293B) else Color.White
+        else -> if (config.isDark) Color(0xFF0F172A) else Color.White
+    }
+    // Keep glass frosted and readable even if Card Opacity slider is dragged very low (e.g. 5%)
+    val alpha = if (config.isDark) {
+        config.glass.cardOpacity.coerceIn(0.14f, 0.48f)
+    } else {
+        config.glass.cardOpacity.coerceIn(0.28f, 0.62f)
+    }
+    RealBackdropGlassSurface(
+        modifier = modifier.fillMaxWidth(),
+        tint = baseTint,
+        cornerRadius = config.cardRadiusDp.dp,
+        blurRadius = if (isSolid) 0.dp else 22.dp,
+        tintAlpha = if (isSolid) 0.90f else alpha,
+        refractionDp = if (isSolid) 0.dp else 9.dp,
+        dispersion = 0.14f,
+        shadowElevation = if (isSolid) 0.dp else 10.dp,
+        sampleContentLayer = false,
+        contentPadding = PaddingValues(pad)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            content = content
+        )
+    }
 }
 
 @Composable
@@ -262,13 +283,22 @@ fun YamrajSegmentedControl(
         return
     }
 
+    val accent = Color(config.accentColor)
+    val trackFill = if (config.isDark) Color.White.copy(alpha = 0.08f) else Color(0xFF0F172A).copy(alpha = 0.06f)
+    val trackRim = Brush.verticalGradient(
+        listOf(
+            Color.White.copy(alpha = if (config.isDark) 0.28f else 0.70f),
+            Color.White.copy(alpha = 0.08f)
+        )
+    )
+    val pillShape = RoundedCornerShape((config.buttonRadiusDp - 3f).coerceAtLeast(8f).dp)
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .height(42.dp)
             .clip(shape)
-            .background(Color(config.surfaceElevated), shape)
-            .border(BorderStroke(1.dp, Color(config.borderColor)), shape)
+            .background(trackFill, shape)
+            .border(BorderStroke(1.dp, trackRim), shape)
             .padding(3.dp)
     ) {
         val segWidth = maxWidth / count
@@ -278,9 +308,28 @@ fun YamrajSegmentedControl(
                 .offset(x = offset)
                 .width(segWidth)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape((config.buttonRadiusDp - 3f).coerceAtLeast(6f).dp))
-                .background(Color(config.accentColor).copy(alpha = 0.22f))
-                .border(BorderStroke(1.dp, Color(config.accentColor).copy(alpha = 0.72f)), RoundedCornerShape((config.buttonRadiusDp - 3f).coerceAtLeast(6f).dp))
+                .clip(pillShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            accent.copy(alpha = 0.36f),
+                            accent.copy(alpha = 0.16f)
+                        )
+                    ),
+                    pillShape
+                )
+                .border(
+                    BorderStroke(
+                        1.dp,
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.62f),
+                                accent.copy(alpha = 0.52f)
+                            )
+                        )
+                    ),
+                    pillShape
+                )
         )
         Row(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
             options.forEachIndexed { idx, label ->
@@ -323,8 +372,8 @@ fun YamrajChip(
     val pressed by interaction.collectIsPressedAsState()
     val accent = accentOverride ?: Color(config.accentColor)
     val shape = CircleShape
-    val bg = if (selected) accent.copy(alpha = 0.22f) else Color(config.surfaceElevated).copy(alpha = 0.85f)
-    val border = if (selected) accent.copy(alpha = 0.88f) else Color(config.borderColor)
+    val bg = if (selected) accent.copy(alpha = 0.28f) else Color.White.copy(alpha = if (config.isDark) 0.10f else 0.42f)
+    val border = if (selected) accent.copy(alpha = 0.82f) else Color.White.copy(alpha = if (config.isDark) 0.22f else 0.55f)
     val fg = if (selected) Color(config.textPrimary) else Color(config.textSecondary)
     val shineBrush = if (pressed && config.glass.touchRippleShine) {
         Brush.verticalGradient(listOf(accent.copy(alpha = 0.28f), Color.Transparent))
@@ -370,14 +419,14 @@ fun YamrajPrimaryButton(
     val accent = containerColor ?: Color(config.accentColor)
     val shape = RoundedCornerShape(config.buttonRadiusDp.dp)
     val bg = when {
-        !enabled -> Color(config.surfaceElevated).copy(alpha = 0.5f)
-        outlined -> accent.copy(alpha = 0.14f)
-        else -> accent
+        !enabled -> Color.White.copy(alpha = if (config.isDark) 0.06f else 0.24f)
+        outlined -> Color.White.copy(alpha = if (config.isDark) 0.10f else 0.42f)
+        else -> accent.copy(alpha = 0.90f)
     }
     val border = when {
         !enabled -> Color(config.borderColor)
-        outlined -> accent.copy(alpha = 0.72f)
-        else -> accent
+        outlined -> Color.White.copy(alpha = if (config.isDark) 0.26f else 0.65f)
+        else -> Color.White.copy(alpha = 0.45f)
     }
     // WCAG 2.1 optimal foreground (CyberKernel #22C55E gets ~8.5:1 dark text instead of 2.28:1 white!)
     val fg = when {
@@ -502,12 +551,18 @@ fun YamrajStatPill(
     val config = LocalYamrajConfig.current
     val mono = LocalYamrajMonoFamily.current
     val tint = accent ?: Color(config.accentColor)
-    val shape = RoundedCornerShape(14.dp)
-    Column(
-        modifier = modifier
-            .yamrajSurface(config, shape = shape, elevated = true)
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+    RealBackdropGlassSurface(
+        modifier = modifier,
+        tint = if (config.isDark) Color(0xFF1E293B) else Color.White,
+        cornerRadius = 16.dp,
+        blurRadius = if (config.surfaceMode.name == "OLED_SOLID") 0.dp else 18.dp,
+        tintAlpha = if (config.isDark) 0.18f else 0.34f,
+        refractionDp = 6.dp,
+        shadowElevation = 6.dp,
+        sampleContentLayer = false,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
     ) {
+    Column {
         Text(label, style = MaterialTheme.typography.labelSmall, color = Color(config.textSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(3.dp))
         Text(
@@ -517,5 +572,6 @@ fun YamrajStatPill(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+    }
     }
 }
