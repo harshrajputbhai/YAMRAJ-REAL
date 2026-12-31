@@ -270,8 +270,8 @@ fun VaultScreen(
         activeCancelSignal?.cancel()
         activeCancelSignal = VaultCrypto.authenticateWithBiometrics(
             context = context,
-            title = "Unlock YAMRAJ Vault",
-            subtitle = "",
+            title = "Unlock Vault",
+            subtitle = "Authenticate to access saved secrets",
             onSuccess = {
                 activeCancelSignal = null
                 when (val hw = VaultCrypto.unlockOrInitWithHardwareAuth(context)) {
@@ -348,7 +348,7 @@ fun VaultScreen(
         ) {
             YamrajTopBar(
                 title = "Vault",
-                subtitle = "",
+                subtitle = "Encrypted local secrets",
                 onBack = onBack,
                 backLabel = backLabel,
                 trailing = {
@@ -401,7 +401,7 @@ fun VaultScreen(
         ) {
             YamrajTopBar(
                 title = "Vault",
-                subtitle = "",
+                subtitle = "Encrypted local secrets",
                 onBack = onBack,
             backLabel = backLabel,
                 trailing = {

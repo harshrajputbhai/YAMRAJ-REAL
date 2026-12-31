@@ -546,7 +546,7 @@ private fun YamrajAppRoot(
                         is AppRoute.Tab -> current.tab.name.lowercase() to config.brand.labelFor(current.tab)
                         AppRoute.Vault -> "vault" to "Vault"
                         AppRoute.Notes -> "notes" to "Notes"
-                        AppRoute.LabsTools -> "labs_tools" to "Motion & Lab"
+                        AppRoute.LabsTools -> "labs_tools" to "Motion Stage"
                         AppRoute.Torch -> "torch" to "Torch"
                         AppRoute.Battery -> "battery" to "Battery"
                         AppRoute.Network -> "network" to "Network"

@@ -596,7 +596,54 @@ object JarvisRouterEngine {
 
     fun verifyPin(config: JarvisRoomConfig, enteredPin: String): Boolean {
         val expected = config.slotParam("zero_trust_gate", "pinHash", "")
-        return expected.isNotBlank() && sha256Hex(enteredPin.trim()) == expected
+        return expected.isNotBlank() && verifyJarvisPin(enteredPin.trim(), expected)
     }
 }
 
+private const val JARVIS_PIN_PREFIX = "pbkdf2$"
+private const val JARVIS_PIN_ITERS = 210_000
+private const val JARVIS_PIN_SALT_BYTES = 16
+private const val JARVIS_PIN_KEY_BITS = 256
+
+fun hashJarvisPin(rawPin: String): String {
+    val chars = rawPin.trim().toCharArray()
+    val salt = ByteArray(JARVIS_PIN_SALT_BYTES)
+    java.security.SecureRandom().nextBytes(salt)
+    return try {
+        val spec = javax.crypto.spec.PBEKeySpec(chars, salt, JARVIS_PIN_ITERS, JARVIS_PIN_KEY_BITS)
+        val key = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        spec.clearPassword()
+        val saltB64 = android.util.Base64.encodeToString(salt, android.util.Base64.NO_WRAP)
+        val keyB64 = android.util.Base64.encodeToString(key, android.util.Base64.NO_WRAP)
+        "$JARVIS_PIN_PREFIX$JARVIS_PIN_ITERS\$$saltB64\$$keyB64"
+    } finally {
+        chars.fill('\u0000')
+    }
+}
+
+fun verifyJarvisPin(enteredPin: String, stored: String): Boolean {
+    val cleanStored = stored.trim()
+    val cleanEntered = enteredPin.trim()
+    if (cleanStored.isEmpty() || cleanEntered.isEmpty()) return false
+    if (cleanStored.startsWith(JARVIS_PIN_PREFIX)) {
+        val parts = cleanStored.split('$')
+        if (parts.size != 4) return false
+        val iters = parts[1].toIntOrNull()?.coerceIn(10_000, 500_000) ?: return false
+        val salt = runCatching { android.util.Base64.decode(parts[2], android.util.Base64.NO_WRAP) }.getOrNull() ?: return false
+        val expected = runCatching { android.util.Base64.decode(parts[3], android.util.Base64.NO_WRAP) }.getOrNull() ?: return false
+        val chars = cleanEntered.toCharArray()
+        return try {
+            val spec = javax.crypto.spec.PBEKeySpec(chars, salt, iters, expected.size * 8)
+            val actual = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+            spec.clearPassword()
+            java.security.MessageDigest.isEqual(actual, expected)
+        } catch (_: Exception) {
+            false
+        } finally {
+            chars.fill('\u0000')
+        }
+    }
+    val legacyActual = sha256Hex(cleanEntered).toByteArray(Charsets.UTF_8)
+    val legacyExpected = cleanStored.toByteArray(Charsets.UTF_8)
+    return java.security.MessageDigest.isEqual(legacyActual, legacyExpected)
+}

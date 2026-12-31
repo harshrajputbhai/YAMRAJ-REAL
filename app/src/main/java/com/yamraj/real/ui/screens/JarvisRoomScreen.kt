@@ -600,8 +600,8 @@ fun JarvisRoomScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Column(Modifier.weight(1f)) {
-                                            Text("${p.priority}. ${p.name} [${p.tier.uppercase(Locale.US)}]", color = theme.textPrimary, fontSize = theme.bodySp.sp, fontWeight = FontWeight.SemiBold)
-                                            if (p.apiKeySlot.isNotBlank() && hasKey && p.model.isNotBlank()) {
+                                            Text("${p.name} • ${if (p.tier.equals("local", ignoreCase = true)) "Local" else "Cloud"}", color = theme.textPrimary, fontSize = theme.bodySp.sp, fontWeight = FontWeight.SemiBold)
+                                            if (p.format != "local_offline" && p.model.isNotBlank() && (p.id == "local_ollama" || (p.apiKeySlot.isNotBlank() && hasKey))) {
                                     Text(
                                         p.model,
                                         color = theme.accentSuccess,
@@ -931,8 +931,17 @@ fun JarvisRoomScreen(
                         items(ranked) { (mem, score) ->
                             JarvisCard(theme, borderColor = if (mem.pinned) theme.accentPrimary.copy(alpha = 0.6f) else theme.borderSubtle) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("${if (mem.pinned) "★ " else ""}${mem.title}", color = theme.textPrimary, fontSize = theme.bodySp.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                    Text(String.format(Locale.US, "score %.2f", score), color = theme.accentSecondary, fontSize = theme.chipSp.sp, fontFamily = FontFamily.Monospace)
+                                    if (mem.pinned) {
+                                        androidx.compose.material3.Icon(
+                                            imageVector = com.yamraj.real.core.design.YamrajIcons.Pin,
+                                            contentDescription = "Pinned",
+                                            tint = theme.accentWarning,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(Modifier.width(5.dp))
+                                    }
+                                    Text(mem.title, color = theme.textPrimary, fontSize = theme.bodySp.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    Text(String.format(Locale.US, "Match %.2f", score), color = theme.accentSecondary, fontSize = theme.chipSp.sp, fontFamily = FontFamily.Monospace)
                                 }
                                 Spacer(Modifier.height(4.dp))
                                 Text(mem.content, color = theme.textSecondary, fontSize = theme.bodySp.sp)
@@ -986,10 +995,10 @@ fun JarvisRoomScreen(
                                 )
                                 Spacer(Modifier.height(6.dp))
                                 if (sentinelAlerts.isEmpty()) {
-                                    Text("All thresholds nominal.", color = theme.accentSuccess, fontSize = theme.bodySp.sp)
+                                    Text("All monitors normal.", color = theme.accentSuccess, fontSize = theme.bodySp.sp)
                                 } else {
                                     sentinelAlerts.forEach { al ->
-                                        Text("△ [${al.severity}] ${al.name}: ${al.detail}", color = theme.accentDanger, fontSize = theme.bodySp.sp)
+                                        Text("[${al.severity}] ${al.name}: ${al.detail}", color = theme.accentDanger, fontSize = theme.bodySp.sp)
                                     }
                                 }
                                 Spacer(Modifier.height(8.dp))
@@ -1067,12 +1076,12 @@ fun JarvisRoomScreen(
                                                 val o = arr.optJSONObject(i)
                                                 if (o?.optString("id") == "zero_trust_gate") {
                                                     val p = o.optJSONObject("params") ?: JSONObject().also { o.put("params", it) }
-                                                    p.put("pinHash", if (newPinDraft.isBlank()) "" else sha256Hex(newPinDraft.trim()))
+                                                    p.put("pinHash", if (newPinDraft.isBlank()) "" else com.yamraj.real.core.jarvis.hashJarvisPin(newPinDraft.trim()))
                                                 }
                                             }
                                         }, "PIN_UPDATED")
                                         newPinDraft = ""
-                                        toast("Zero-Trust PIN updated")
+                                        toast("Approval PIN updated")
                                     }
                                 }
                             }

@@ -512,8 +512,8 @@ fun YamrajAuthModal(
         msg = null
         VaultCrypto.authenticateWithBiometrics(
             context = context,
-            title = "Unlock YAMRAJ",
-            subtitle = "Use fingerprint (or tap Use App Lock)",
+            title = "Unlock YAMRAJ REAL",
+            subtitle = "Use fingerprint or App Lock",
             onSuccess = {
                 when (val res = VaultCrypto.unlockOrInitWithHardwareAuth(context)) {
                     is com.yamraj.real.core.security.CryptoResult.Ok -> {
@@ -757,7 +757,7 @@ fun YamrajAppLockOverlay(onUnlocked: () -> Unit) {
     ) {
         YamrajAuthModal(
             isSetup = false,
-            titleOverride = "YAMRAJ Locked",
+            titleOverride = "YAMRAJ REAL Locked",
             showCancel = false,
             onAuthenticated = onUnlocked
         )

@@ -147,7 +147,7 @@ fun SecurityPrivacyScreen(
         }
 
         // GROUP 1: DEVICE & APP LOCK
-        SecurityGroupCard(title = "DEVICE & APP LOCK") {
+        SecurityGroupCard(title = "Device & App Lock") {
             SecurityNavRow(
                 title = "App Lock",
                 subtitle = if (appLockEnabled) "${lockMode.label} • $timeoutLabel" else if (hasCredential) "Off • ${lockMode.label} configured" else "Not set up",
@@ -225,7 +225,7 @@ fun SecurityPrivacyScreen(
         }
 
         // GROUP 2: PROTECTED AREAS (Hybrid Search + Manual Target)
-        SecurityGroupCard(title = "PROTECTED AREAS") {
+        SecurityGroupCard(title = "Protected Areas") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -306,7 +306,7 @@ fun SecurityPrivacyScreen(
 
             SecurityDivider()
             SecurityNavRow(
-                title = "+ Add Manual Target",
+                title = "Add Manual Target",
                 subtitle = "Protect any screen or feature by name",
                 titleColor = accent,
                 trailing = { ChevronIcon(accent.copy(alpha = 0.8f)) },
@@ -315,7 +315,7 @@ fun SecurityPrivacyScreen(
         }
 
         // GROUP 3: ENCRYPTION & CREDENTIALS
-        SecurityGroupCard(title = "ENCRYPTION & CREDENTIALS") {
+        SecurityGroupCard(title = "Encryption & Credentials") {
             SecurityNavRow(
                 title = "Encryption Status",
                 subtitle = "PBKDF2-HMAC-SHA256 • 210k rounds",
