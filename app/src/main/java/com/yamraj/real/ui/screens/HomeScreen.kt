@@ -74,10 +74,10 @@ fun HomeScreen(modifier: Modifier = Modifier) {
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xFF0F172A).copy(alpha = 0.42f))
+                .background(if (config.isDark) Color(0xFF0F172A).copy(alpha = 0.42f) else Color.White.copy(alpha = 0.72f))
                 .border(
                     width = 1.dp,
-                    color = Color.White.copy(alpha = 0.16f),
+                    color = if (config.isDark) Color.White.copy(alpha = 0.16f) else Color(0xFF0F172A).copy(alpha = 0.16f),
                     shape = RoundedCornerShape(24.dp)
                 )
                 .padding(horizontal = 22.dp, vertical = 12.dp)

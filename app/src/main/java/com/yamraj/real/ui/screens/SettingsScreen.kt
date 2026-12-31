@@ -606,7 +606,7 @@ fun SettingsScreen(
             },
                 primaryColor = MaterialTheme.colorScheme.primary,
                 surfaceColor = Color(config.surfaceColor).copy(alpha = config.glass.cardOpacity.coerceIn(0.05f, 1f)),
-                borderColor = Color.White.copy(alpha = 0.14f),
+                borderColor = if (config.isDark) Color.White.copy(alpha = 0.14f) else Color(0xFF0F172A).copy(alpha = 0.16f),
                 textPrimary = Color(config.textPrimary),
                 textSecondary = Color(config.textSecondary),
                 pillarIcons = mapOf(
