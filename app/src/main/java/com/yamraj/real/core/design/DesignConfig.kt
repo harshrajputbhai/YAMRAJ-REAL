@@ -675,6 +675,8 @@ data class ThemeConfig(
     val wallpaperFit: String = "crop",
     val wallpaperTint: Float = 0f,
     val screenWallpapers: Map<String, String> = emptyMap(),
+    val screenWallpaperDims: Map<String, Float> = emptyMap(),
+    val screenWallpaperBlurs: Map<String, Float> = emptyMap(),
     val surfaceColor: Int = 0xEA0D1410.toInt(),
     val surfaceElevated: Int = 0xF5141E18.toInt(),
     val accentColor: Int = 0xFF22C55E.toInt(),
@@ -747,6 +749,8 @@ data class ThemeConfig(
             wallpaperFit = wallpaperFit,
             wallpaperTint = wallpaperTint,
             screenWallpapers = screenWallpapers,
+            screenWallpaperDims = screenWallpaperDims,
+            screenWallpaperBlurs = screenWallpaperBlurs,
             glass = preset.glass.copy(
                 customAgslEnabled = false,
                 customAgslCode = glass.customAgslCode,
@@ -815,6 +819,19 @@ data class ThemeConfig(
         return dedicated.ifBlank { wallpaperPath }
     }
 
+    fun resolveWallpaperDim(screenKey: String): Float {
+        val k = screenKey.lowercase()
+        return (if (k != "all") screenWallpaperDims[k] else null)?.coerceIn(0f, 0.94f)
+            ?: wallpaperDim.coerceIn(0f, 0.94f)
+    }
+
+    fun resolveWallpaperBlur(screenKey: String): Float {
+        val k = screenKey.lowercase()
+        return (if (k != "all") screenWallpaperBlurs[k] else null)?.coerceIn(0f, 40f)
+            ?: wallpaperBlurDp.coerceIn(0f, 40f)
+    }
+
+
     fun toJson(
         includeLocalPaths: Boolean = true,
         overrideAssetFileName: String? = null
@@ -840,6 +857,12 @@ data class ThemeConfig(
             put("screenWallpapers", JSONObject().apply {
                 screenWallpapers.forEach { (k, v) -> if (v.isNotBlank()) put(k, v) }
             })
+        put("screenWallpaperDims", JSONObject().apply {
+            screenWallpaperDims.forEach { (k, v) -> put(k, v.toDouble()) }
+        })
+        put("screenWallpaperBlurs", JSONObject().apply {
+            screenWallpaperBlurs.forEach { (k, v) -> put(k, v.toDouble()) }
+        })
         }
         put("surfaceColor", surfaceColor)
         put("surfaceElevated", surfaceElevated)
@@ -948,6 +971,26 @@ data class ThemeConfig(
                             val k = keys.next()
                             val v = sw.optString(k, "")
                             if (v.isNotBlank()) put(k.lowercase(), v)
+                        }
+                    }
+                },
+                screenWallpaperDims = buildMap {
+                    val sd = obj.optJSONObject("screenWallpaperDims")
+                    if (sd != null) {
+                        val ks = sd.keys()
+                        while (ks.hasNext()) {
+                            val k = ks.next().lowercase()
+                            put(k, sd.optDouble(k, wallpaperDim.toDouble()).toFloat().coerceIn(0f, 0.94f))
+                        }
+                    }
+                },
+                screenWallpaperBlurs = buildMap {
+                    val sb = obj.optJSONObject("screenWallpaperBlurs")
+                    if (sb != null) {
+                        val ks = sb.keys()
+                        while (ks.hasNext()) {
+                            val k = ks.next().lowercase()
+                            put(k, sb.optDouble(k, wallpaperBlurDp.toDouble()).toFloat().coerceIn(0f, 40f))
                         }
                     }
                 },

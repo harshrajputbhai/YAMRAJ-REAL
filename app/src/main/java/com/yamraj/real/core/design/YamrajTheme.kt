@@ -335,8 +335,9 @@ fun YamrajRootBackground(
                 val isLiveVideo = wpFile != null && wpFile.exists() && wpExt in listOf("mp4", "webm", "mkv", "mov")
                 val isAnimatedImg = wpFile != null && wpFile.exists() && wpExt in listOf("gif", "webp") && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
                 val hasAnyWallpaper = config.bgMode == BgMode.WALLPAPER && (isLiveVideo || isAnimatedImg || wp != null)
-                val wpMod = if (config.wallpaperBlurDp > 0.5f && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                    Modifier.fillMaxSize().blur(config.wallpaperBlurDp.dp)
+                val activeWpBlurDp = config.resolveWallpaperBlur(screenKey)
+    val wpMod = if (activeWpBlurDp > 0.5f && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    Modifier.fillMaxSize().blur(activeWpBlurDp.dp)
                 } else {
                     Modifier.fillMaxSize()
                 }
@@ -461,7 +462,7 @@ fun YamrajRootBackground(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(bgOpaque.copy(alpha = config.wallpaperDim.coerceIn(0f, 0.94f)))
+                        .background(bgOpaque.copy(alpha = config.resolveWallpaperDim(screenKey)))
                 )
             }
 
