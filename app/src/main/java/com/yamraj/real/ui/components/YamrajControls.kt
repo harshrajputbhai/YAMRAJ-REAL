@@ -109,16 +109,36 @@ fun YamrajSectionCard(
     }
 }
 
+private fun resolveToggleIcons(title: String): Pair<ImageVector, ImageVector> {
+    val t = title.lowercase()
+    return when {
+        "dark" in t || "night" in t || "theme" in t -> YamrajIcons.Moon to YamrajIcons.Sun
+        "sound" in t || "audio" in t || "mute" in t || "sfx" in t -> YamrajIcons.Volume to YamrajIcons.Close
+        "haptic" in t || "vibrat" in t -> YamrajIcons.Sparkle to YamrajIcons.Close
+        "lock" in t || "vault" in t || "secur" in t || "biometric" in t || "pin" in t -> YamrajIcons.Lock to YamrajIcons.Unlock
+        "screenshot" in t || "screen" in t || "capture" in t -> YamrajIcons.Image to YamrajIcons.EyeOff
+        "hide" in t || "privacy" in t || "status" in t || "show" in t -> YamrajIcons.Eye to YamrajIcons.EyeOff
+        "torch" in t || "flash" in t || "light" in t -> YamrajIcons.Torch to YamrajIcons.Close
+        "motion" in t || "anim" in t || "reduce" in t || "blur" in t || "glass" in t -> YamrajIcons.Layers to YamrajIcons.Close
+        else -> YamrajIcons.Check to YamrajIcons.Close
+    }
+}
+
 @Composable
 fun YamrajToggleRow(
     title: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    subtitle: String? = null
+    subtitle: String? = null,
+    checkedIcon: ImageVector? = null,
+    uncheckedIcon: ImageVector? = null
 ) {
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
+    val (autoOn, autoOff) = remember(title) { resolveToggleIcons(title) }
+    val onIcon = checkedIcon ?: autoOn
+    val offIcon = uncheckedIcon ?: autoOff
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -139,11 +159,16 @@ fun YamrajToggleRow(
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        YamrajSwitch(checked = checked, onCheckedChange = {
-            ctrl.haptic(HapticKind.CLICK)
-            ctrl.sound(SoundEvent.CLICK)
-            onCheckedChange(it)
-        })
+        YamrajSwitch(
+            checked = checked,
+            onCheckedChange = {
+                ctrl.haptic(HapticKind.CLICK)
+                ctrl.sound(SoundEvent.CLICK)
+                onCheckedChange(it)
+            },
+            checkedIcon = onIcon,
+            uncheckedIcon = offIcon
+        )
     }
 }
 
@@ -151,7 +176,9 @@ fun YamrajToggleRow(
 fun YamrajSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    checkedIcon: ImageVector? = YamrajIcons.Check,
+    uncheckedIcon: ImageVector? = YamrajIcons.Close
 ) {
     val config = LocalYamrajConfig.current
     val accent = Color(config.accentColor)
@@ -172,42 +199,52 @@ fun YamrajSwitch(
     }
 
     val density = LocalDensity.current
-    val travelPx = with(density) { 21.dp.toPx() }.coerceAtLeast(1f)
+    val travelPx = with(density) { 24.dp.toPx() }.coerceAtLeast(1f)
     var isDragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(if (checked) 1f else 0f) }
     val updatedOnChange by rememberUpdatedState(onCheckedChange)
     val updatedChecked by rememberUpdatedState(checked)
 
+    val visualOn = if (isDragging) dragFraction >= 0.5f else checked
     val trackColor by animateColorAsState(
-        if (if (isDragging) dragFraction >= 0.5f else checked) accent else Color(config.surfaceElevated),
+        if (visualOn) accent.copy(alpha = 0.72f) else if (config.isDark) Color.White.copy(alpha = 0.14f) else Color(0xFF0F172A).copy(alpha = 0.12f),
         tween(config.motion.effectiveDuration(180)),
         label = "ios_sw_track"
     )
     val thumbFrac by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (isDragging) dragFraction else if (checked) 1f else 0f,
-        animationSpec = if (config.motion.reduceMotion) tween(60) else spring(0.76f, 520f),
+        animationSpec = if (config.motion.reduceMotion) tween(60) else spring(0.72f, 520f),
         label = "ios_sw_thumb_frac"
     )
     val stretchX by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (isDragging && !config.motion.reduceMotion) 1.16f else 1f,
-        animationSpec = if (config.motion.reduceMotion) tween(60) else spring(0.70f, 600f),
+        targetValue = if (isDragging && !config.motion.reduceMotion) 1.24f else 1f,
+        animationSpec = if (config.motion.reduceMotion) tween(60) else spring(0.68f, 620f),
         label = "ios_sw_stretch_x"
     )
+    val iconRotate by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (visualOn) 0f else -28f,
+        animationSpec = if (config.motion.reduceMotion) tween(60) else spring(0.70f, 480f),
+        label = "ios_sw_icon_rot"
+    )
     val borderCol = if (thumbFrac > 0.5f) {
-        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), accent.copy(alpha = 0.85f)))
+        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.72f), accent.copy(alpha = 0.85f)))
     } else {
-        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color(config.borderColor)))
+        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.14f)))
     }
-    val knobBrush = remember {
-        Brush.verticalGradient(listOf(Color.White, Color(0xFFE5EAF2)))
+    val knobBrush = remember(isDragging) {
+        if (isDragging) {
+            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.68f), Color.White.copy(alpha = 0.34f)))
+        } else {
+            Brush.verticalGradient(listOf(Color.White, Color(0xFFE5EAF2)))
+        }
     }
     val knobRim = remember {
-        Brush.verticalGradient(listOf(Color.White, Color(0xFFCBD5E1).copy(alpha = 0.65f)))
+        Brush.verticalGradient(listOf(Color.White, Color(0xFFCBD5E1).copy(alpha = 0.75f)))
     }
 
     Box(
         modifier = modifier
-            .size(width = 52.dp, height = 31.dp)
+            .size(width = 56.dp, height = 32.dp)
             .clip(CircleShape)
             .background(trackColor, CircleShape)
             .border(BorderStroke(1.dp, borderCol), CircleShape)
@@ -239,12 +276,28 @@ fun YamrajSwitch(
                 .graphicsLayer {
                     translationX = thumbFrac * travelPx
                     scaleX = stretchX
-                    scaleY = if (isDragging && !config.motion.reduceMotion) 0.94f else 1f
+                    scaleY = if (isDragging && !config.motion.reduceMotion) 0.96f else 1f
                 }
-                .size(25.dp)
+                .size(26.dp)
                 .background(knobBrush, CircleShape)
-                .border(0.9.dp, knobRim, CircleShape)
-        )
+                .border(1.dp, knobRim, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            val activeIcon = if (visualOn) checkedIcon else uncheckedIcon
+            if (activeIcon != null) {
+                Icon(
+                    imageVector = activeIcon,
+                    contentDescription = null,
+                    tint = if (visualOn) accent else Color(0xFF475569),
+                    modifier = Modifier
+                        .size(14.dp)
+                        .graphicsLayer {
+                            scaleX = 1f / stretchX.coerceAtLeast(0.5f)
+                            rotationZ = iconRotate
+                        }
+                )
+            }
+        }
     }
 }
 
@@ -302,18 +355,31 @@ fun YamrajSegmentedControl(
             .padding(3.dp)
     ) {
         val segWidth = maxWidth / count
-        val offset by animateDpAsState(segWidth * safeIndex, if (config.motion.reduceMotion) tween(60) else spring(config.motion.dampingRatio, config.motion.stiffness), label = "seg_pill")
+        val targetStart = segWidth * safeIndex
+        val leadStart by animateDpAsState(
+            targetStart,
+            if (config.motion.reduceMotion) tween(60) else spring(0.76f, 520f),
+            label = "seg_lead"
+        )
+        val trailStart by animateDpAsState(
+            targetStart,
+            if (config.motion.reduceMotion) tween(60) else spring(0.84f, 320f),
+            label = "seg_trail"
+        )
+        val pillLeft = minOf(leadStart, trailStart)
+        val pillRight = maxOf(leadStart, trailStart) + segWidth
+        val pillWidth = (pillRight - pillLeft).coerceAtLeast(segWidth)
         Box(
             modifier = Modifier
-                .offset(x = offset)
-                .width(segWidth)
+                .offset(x = pillLeft)
+                .width(pillWidth)
                 .fillMaxHeight()
                 .clip(pillShape)
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            accent.copy(alpha = 0.36f),
-                            accent.copy(alpha = 0.16f)
+                            accent.copy(alpha = 0.40f),
+                            accent.copy(alpha = 0.18f)
                         )
                     ),
                     pillShape
@@ -321,10 +387,11 @@ fun YamrajSegmentedControl(
                 .border(
                     BorderStroke(
                         1.dp,
-                        Brush.verticalGradient(
+                        Brush.linearGradient(
                             listOf(
-                                Color.White.copy(alpha = 0.62f),
-                                accent.copy(alpha = 0.52f)
+                                Color.White.copy(alpha = 0.78f),
+                                accent.copy(alpha = 0.60f),
+                                Color(0xFF38BDF8).copy(alpha = 0.48f)
                             )
                         )
                     ),

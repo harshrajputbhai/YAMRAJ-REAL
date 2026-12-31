@@ -158,8 +158,17 @@ fun ElasticDock(
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                accent.copy(alpha = 0.34f),
+                                accent.copy(alpha = 0.42f),
                                 accent.copy(alpha = 0.14f)
+                            )
+                        ),
+                        RoundedCornerShape(innerRadius)
+                    )
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.36f),
+                                Color.Transparent
                             )
                         ),
                         RoundedCornerShape(innerRadius)
@@ -212,9 +221,14 @@ fun ElasticDock(
                         label = "dock_tint"
                     )
                     val iconScale by animateFloatAsState(
-                        targetValue = if (isSelected) 1.08f else 0.96f,
-                        animationSpec = spring(dampingRatio = 0.68f, stiffness = 480f),
+                        targetValue = if (isSelected) 1.14f else 0.94f,
+                        animationSpec = spring(dampingRatio = 0.56f, stiffness = 460f),
                         label = "dock_icon_scale"
+                    )
+                    val iconLift by animateDpAsState(
+                        targetValue = if (isSelected) (-2).dp else 0.dp,
+                        animationSpec = spring(dampingRatio = 0.58f, stiffness = 440f),
+                        label = "dock_icon_lift"
                     )
 
                     Column(
@@ -244,6 +258,7 @@ fun ElasticDock(
                             tint = if (isSelected) (customTint ?: accent) else tint,
                             modifier = Modifier
                                 .size(21.dp)
+                                .offset(y = iconLift)
                                 .graphicsLayer {
                                     scaleX = iconScale
                                     scaleY = iconScale

@@ -12,7 +12,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -83,12 +89,18 @@ fun YamrajSlider(
     var lastBucket by remember { mutableIntStateOf(-1) }
     var lastEmitMs by remember { mutableLongStateOf(0L) }
     var lastEmittedValue by remember { mutableFloatStateOf(value) }
+    var dragVelocityPx by remember { mutableFloatStateOf(0f) }
 
     val displayValue = if (dragging) dragValue else value
     val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
     val fraction = ((displayValue - valueRange.start) / span).coerceIn(0f, 1f)
 
     val thumbRadiusDp by animateDpAsState(if (dragging) 11.dp else 9.dp, spring(0.72f, 560f), label = "slider_thumb_r")
+    val tiltDeg by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (dragging && !config.motion.reduceMotion) (dragVelocityPx * 0.45f).coerceIn(-14f, 14f) else 0f,
+        animationSpec = spring(0.65f, 420f),
+        label = "slider_vel_tilt"
+    )
     val trackHeightDp by animateDpAsState(if (dragging) 10.dp else 7.dp, spring(0.78f, 520f), label = "slider_track_h")
     val padPx = with(density) { (9.dp * 0.65f).toPx() }
 
@@ -144,6 +156,28 @@ fun YamrajSlider(
             Spacer(Modifier.height(4.dp))
         }
 
+        Box(modifier = Modifier.fillMaxWidth()) {
+        if (dragging && !valueLabel.isNullOrBlank()) {
+            val pillX = with(density) { (padPx + fraction * (widthPx - padPx * 2f).coerceAtLeast(1f)).toDp() }
+            Box(
+                modifier = Modifier
+                    .offset(x = (pillX - 20.dp).coerceAtLeast(0.dp), y = (-26).dp)
+                    .graphicsLayer { rotationZ = tiltDeg }
+                    .background(
+                        Brush.verticalGradient(listOf(accent.copy(alpha = 0.88f), accent.copy(alpha = 0.65f))),
+                        CircleShape
+                    )
+                    .border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape)
+                    .padding(horizontal = 9.dp, vertical = 3.dp)
+            ) {
+                Text(
+                    text = valueLabel,
+                    style = FontManager.tabular(MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), mono),
+                    color = Color.White,
+                    maxLines = 1
+                )
+            }
+        }
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
@@ -172,14 +206,17 @@ fun YamrajSlider(
                         onDragEnd = {
                             emitLive(dragValue, force = true)
                             dragging = false
+                            dragVelocityPx = 0f
                             currentOnFinished?.invoke()
                         },
                         onDragCancel = {
                             emitLive(dragValue, force = true)
                             dragging = false
+                            dragVelocityPx = 0f
                         },
-                        onHorizontalDrag = { change, _ ->
+                        onHorizontalDrag = { change, dragAmount ->
                             change.consume()
+                            dragVelocityPx = dragAmount
                             val nextVal = mapOffsetToValue(change.position.x)
                             dragValue = nextVal
                             emitLive(nextVal, force = false)
@@ -232,6 +269,7 @@ fun YamrajSlider(
                 style = Stroke(1.dp.toPx())
             )
             drawCircle(accent, tr * 0.38f, Offset(cx, cy))
+        }
         }
     }
 }

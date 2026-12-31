@@ -402,4 +402,24 @@ object YamrajIcons {
             strokePath("M 4.5 20 C 5.2 16.2 8.2 14.5 12 14.5 C 15.8 14.5 18.8 16.2 19.5 20")
         }
     }
+
+    val Moon: ImageVector by lazy {
+        strokeIcon("Moon") {
+            strokePath("M 18.8 14.4 C 17.6 17.4 14.7 19.5 11.4 19.5 C 7 19.5 3.5 16 3.5 11.6 C 3.5 8.1 5.7 5.2 8.9 4.1 C 8.3 5.2 8 6.5 8 7.8 C 8 12.2 11.6 15.8 16 15.8 C 17 15.8 18 15.5 18.8 14.4 Z")
+        }
+    }
+
+    val Sun: ImageVector by lazy {
+        strokeIcon("Sun") {
+            strokePath("M 12 8 C 14.2 8 16 9.8 16 12 C 16 14.2 14.2 16 12 16 C 9.8 16 8 14.2 8 12 C 8 9.8 9.8 8 12 8 Z")
+            strokePath("M 12 3 L 12 5.2")
+            strokePath("M 12 18.8 L 12 21")
+            strokePath("M 3 12 L 5.2 12")
+            strokePath("M 18.8 12 L 21 12")
+            strokePath("M 5.6 5.6 L 7.2 7.2")
+            strokePath("M 16.8 16.8 L 18.4 18.4")
+            strokePath("M 18.4 5.6 L 16.8 7.2")
+            strokePath("M 7.2 16.8 L 5.6 18.4")
+        }
+    }
 }
