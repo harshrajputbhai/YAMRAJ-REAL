@@ -504,17 +504,18 @@ private fun YamrajAppRoot(
                             .fillMaxSize()
                             .graphicsLayer { alpha = config.anim.overlayOpacity }
                     ) {
-                        val sz = config.anim.overlaySizeDp.dp
-                        val xOff = (maxWidth - sz) * config.anim.overlayPosX
-                        val yOff = (maxHeight - sz) * config.anim.overlayPosY
-                        androidx.compose.foundation.layout.Box(
-                            modifier = androidx.compose.ui.Modifier
-                                .offset(x = xOff, y = yOff)
-                                .size(sz)
-                        ) {
-                            com.yamraj.real.ui.components.MotionStageCard(
-                                preset = config.anim.heroPreset,
-                                height = sz,
+                        val w = config.anim.overlaySizeDp.dp
+                    val h = config.anim.overlayHeightDp.dp
+                    val xOff = if (w <= maxWidth) (maxWidth - w) * config.anim.overlayPosX else (maxWidth - w) / 2f
+                    val yOff = if (h <= maxHeight) (maxHeight - h) * config.anim.overlayPosY else (maxHeight - h) / 2f
+                    androidx.compose.foundation.layout.Box(
+                        modifier = androidx.compose.ui.Modifier
+                            .offset(x = xOff, y = yOff)
+                            .size(width = w, height = h)
+                    ) {
+                        com.yamraj.real.ui.components.MotionStageCard(
+                            preset = config.anim.heroPreset,
+                            height = h,
                                 speed = config.anim.speed,
                                 paused = config.anim.paused
                             )

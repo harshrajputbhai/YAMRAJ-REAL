@@ -323,7 +323,8 @@ fun LabsToolsScreen(
                 Spacer(Modifier.height(8.dp))
                 YamrajSlider(config.anim.overlayPosX, { v -> ctrl.updateConfig { it.copy(anim = it.anim.copy(overlayPosX = v)) } }, valueRange = 0f..1f, label = "Position X", valueLabel = "${(config.anim.overlayPosX * 100).toInt()}%")
                 YamrajSlider(config.anim.overlayPosY, { v -> ctrl.updateConfig { it.copy(anim = it.anim.copy(overlayPosY = v)) } }, valueRange = 0f..1f, label = "Position Y", valueLabel = "${(config.anim.overlayPosY * 100).toInt()}%")
-                YamrajSlider(config.anim.overlaySizeDp, { v -> ctrl.updateConfig { it.copy(anim = it.anim.copy(overlaySizeDp = v)) } }, valueRange = 48f..420f, label = "Size", valueLabel = "${config.anim.overlaySizeDp.toInt()} dp")
+                YamrajSlider(config.anim.overlaySizeDp, { v -> ctrl.updateConfig { it.copy(anim = it.anim.copy(overlaySizeDp = v)) } }, valueRange = 24f..800f, label = "Width", valueLabel = "${config.anim.overlaySizeDp.toInt()} dp")
+                    YamrajSlider(config.anim.overlayHeightDp, { v -> ctrl.updateConfig { it.copy(anim = it.anim.copy(overlayHeightDp = v)) } }, valueRange = 24f..1000f, label = "Height", valueLabel = "${config.anim.overlayHeightDp.toInt()} dp")
                 YamrajSlider(config.anim.overlayOpacity, { v -> ctrl.updateConfig { it.copy(anim = it.anim.copy(overlayOpacity = v)) } }, valueRange = 0.05f..1f, label = "Opacity", valueLabel = "${(config.anim.overlayOpacity * 100).toInt()}%")
             }
             }
