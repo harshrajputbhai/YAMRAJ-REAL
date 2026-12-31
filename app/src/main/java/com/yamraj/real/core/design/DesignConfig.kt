@@ -119,11 +119,6 @@ data class ElementFontOverride(
     }
 
     
-    fun resolveWallpaperPath(screenKey: String): String {
-        val k = screenKey.lowercase()
-        val dedicated = if (k != "all") screenWallpapers[k].orEmpty() else ""
-        return dedicated.ifBlank { wallpaperPath }
-    }
 
     fun toJson(includeLocalPaths: Boolean = true): JSONObject = JSONObject().apply {
         val outSrc = if (!includeLocalPaths && fontSource == FontSourceType.IMPORTED) {
@@ -803,6 +798,13 @@ data class ThemeConfig(
     fun withRecentColor(argb: Int): ThemeConfig {
         val next = listOf(argb) + recentColors.filterNot { it == argb }
         return copy(recentColors = next.take(12))
+    }
+
+    
+    fun resolveWallpaperPath(screenKey: String): String {
+        val k = screenKey.lowercase()
+        val dedicated = if (k != "all") screenWallpapers[k].orEmpty() else ""
+        return dedicated.ifBlank { wallpaperPath }
     }
 
     fun toJson(

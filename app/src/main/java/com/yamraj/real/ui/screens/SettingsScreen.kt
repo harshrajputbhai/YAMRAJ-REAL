@@ -941,12 +941,12 @@ YamrajPrimaryButton(text = "Import", onClick = { bgImportLauncher.launch(arrayOf
                         if (config.bgMode == BgMode.WALLPAPER) {
                             Spacer(Modifier.height(10.dp))
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                val wpTargets = listOf("all" to "All") + com.yamraj.real.ui.navigation.DockTabId.entries.map {
+                                val wpTargets = listOf("all" to "All") + com.yamraj.real.core.design.DockTabId.entries.map {
                                     it.name.lowercase() to it.name.lowercase().replaceFirstChar { ch -> ch.uppercase() }
                                 }
                                 wpTargets.forEach { (key, label) ->
                                     val hasCustom = key != "all" && !config.screenWallpapers[key].isNullOrBlank()
-                                    YamrajChip(if (hasCustom) "$label •" else label, wpTargetKey == key) { wpTargetKey = key }
+                                    YamrajChip(label = if (hasCustom) "$label •" else label, selected = wpTargetKey == key, onClick = { wpTargetKey = key })
                                 }
                             }
                             Spacer(Modifier.height(8.dp))

@@ -400,7 +400,7 @@ fun YamrajRootBackground(
                 }
             }
 
-            if (hasAnyWallpaper) {
+            if (config.bgMode == BgMode.WALLPAPER && activeWpPath.isNotBlank() && File(activeWpPath).exists()) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
