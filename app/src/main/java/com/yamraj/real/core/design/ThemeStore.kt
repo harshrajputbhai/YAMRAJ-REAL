@@ -229,6 +229,34 @@ object ThemeStore {
             return ImportResult.Error("Cannot open selected image")
         }
 
+        val mime = context.contentResolver.getType(uri)?.lowercase() ?: ""
+        val liveExt = when {
+            mime == "video/webm" -> "webm"
+            mime == "video/mp4" -> "mp4"
+            mime == "video/x-matroska" -> "mkv"
+            mime == "video/quicktime" -> "mov"
+            mime.startsWith("video/") -> "mp4"
+            mime == "image/gif" -> "gif"
+            mime == "image/webp" && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P -> {
+                val isAnim = runCatching {
+                    val d = android.graphics.ImageDecoder.decodeDrawable(
+                        android.graphics.ImageDecoder.createSource(tmpFile)
+                    )
+                    d is android.graphics.drawable.AnimatedImageDrawable
+                }.getOrDefault(false)
+                if (isAnim) "webp" else null
+            }
+            else -> null
+        }
+        if (liveExt != null) {
+            // Remove previous live wallpaper files to keep storage clean
+            context.filesDir.listFiles()?.filter { it.name.startsWith("wallpaper_live.") }?.forEach { it.delete() }
+            val dest = File(context.filesDir, "wallpaper_live.$liveExt")
+            tmpFile.copyTo(dest, overwrite = true)
+            tmpFile.delete()
+            return ImportResult.Ok(dest.absolutePath)
+        }
+
         val bitmap: android.graphics.Bitmap = try {
             val decodedModern = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
                 runCatching {

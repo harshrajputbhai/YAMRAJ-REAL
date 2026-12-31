@@ -933,7 +933,7 @@ YamrajPrimaryButton(text = "Import", onClick = { bgImportLauncher.launch(arrayOf
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         YamrajPrimaryButton(
                             if (config.wallpaperPath.isBlank()) "Choose Wallpaper" else "Change Wallpaper",
-                            { wallpaperPicker.launch(arrayOf("image/*")) },
+                            { wallpaperPicker.launch(arrayOf("image/*", "video/*")) },
                             icon = YamrajIcons.Image,
                             outlined = true,
                             modifier = Modifier.weight(1f)

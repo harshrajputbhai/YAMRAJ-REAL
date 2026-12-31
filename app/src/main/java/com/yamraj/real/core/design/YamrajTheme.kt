@@ -233,7 +233,9 @@ fun YamrajRootBackground(
         value = withContext(Dispatchers.IO) {
             runCatching {
                 val f = File(config.wallpaperPath)
-                if (!f.exists()) null else BitmapFactory.decodeFile(f.absolutePath)?.asImageBitmap()
+                val ext = f.extension.lowercase()
+                if (!f.exists() || ext in listOf("mp4", "webm", "mkv", "mov")) null
+                else BitmapFactory.decodeFile(f.absolutePath)?.asImageBitmap()
             }.getOrNull()
         }
     }
@@ -315,16 +317,77 @@ fun YamrajRootBackground(
                     }
             ) {
                 val wp = wallpaperBitmap
-                if (config.bgMode == BgMode.WALLPAPER && wp != null) {
+                val wpFile = if (config.bgMode == BgMode.WALLPAPER && config.wallpaperPath.isNotBlank()) File(config.wallpaperPath) else null
+                val wpExt = wpFile?.extension?.lowercase() ?: ""
+                val isLiveVideo = wpFile != null && wpFile.exists() && wpExt in listOf("mp4", "webm", "mkv", "mov")
+                val isAnimatedImg = wpFile != null && wpFile.exists() && wpExt in listOf("gif", "webp") && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
+                val hasAnyWallpaper = config.bgMode == BgMode.WALLPAPER && (isLiveVideo || isAnimatedImg || wp != null)
+                val wpMod = if (config.wallpaperBlurDp > 0.5f && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    Modifier.fillMaxSize().blur(config.wallpaperBlurDp.dp)
+                } else {
+                    Modifier.fillMaxSize()
+                }
+                if (isLiveVideo && wpFile != null) {
+                    androidx.compose.ui.viewinterop.AndroidView(
+                        modifier = wpMod,
+                        factory = { ctx ->
+                            android.view.TextureView(ctx).apply {
+                                var mp: android.media.MediaPlayer? = null
+                                surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
+                                    override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
+                                        runCatching {
+                                            mp = android.media.MediaPlayer().apply {
+                                                setDataSource(wpFile.absolutePath)
+                                                setSurface(android.view.Surface(st))
+                                                isLooping = true
+                                                setVolume(0f, 0f)
+                                                setOnPreparedListener { it.start() }
+                                                prepareAsync()
+                                            }
+                                        }
+                                    }
+                                    override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) = Unit
+                                    override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean {
+                                        runCatching { mp?.stop(); mp?.release() }
+                                        mp = null
+                                        return true
+                                    }
+                                    override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) = Unit
+                                }
+                            }
+                        },
+                        update = { _ -> }
+                    )
+                } else if (isAnimatedImg && wpFile != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                    val ivScale = when (config.wallpaperFit) {
+                        "fit" -> android.widget.ImageView.ScaleType.FIT_CENTER
+                        "stretch" -> android.widget.ImageView.ScaleType.FIT_XY
+                        else -> android.widget.ImageView.ScaleType.CENTER_CROP
+                    }
+                    androidx.compose.ui.viewinterop.AndroidView(
+                        modifier = wpMod,
+                        factory = { ctx ->
+                            android.widget.ImageView(ctx).apply {
+                                scaleType = ivScale
+                                runCatching {
+                                    val d = android.graphics.ImageDecoder.decodeDrawable(
+                                        android.graphics.ImageDecoder.createSource(wpFile)
+                                    )
+                                    setImageDrawable(d)
+                                    if (d is android.graphics.drawable.AnimatedImageDrawable) {
+                                        d.repeatCount = android.graphics.drawable.AnimatedImageDrawable.REPEAT_INFINITE
+                                        d.start()
+                                    }
+                                }
+                            }
+                        },
+                        update = { iv -> iv.scaleType = ivScale }
+                    )
+                } else if (config.bgMode == BgMode.WALLPAPER && wp != null) {
                     val wpScale = when (config.wallpaperFit) {
                         "fit" -> ContentScale.Fit
                         "stretch" -> ContentScale.FillBounds
                         else -> ContentScale.Crop
-                    }
-                    val wpMod = if (config.wallpaperBlurDp > 0.5f && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                        Modifier.fillMaxSize().blur(config.wallpaperBlurDp.dp)
-                    } else {
-                        Modifier.fillMaxSize()
                     }
                     Image(
                         bitmap = wp,
@@ -335,7 +398,7 @@ fun YamrajRootBackground(
                 }
             }
 
-            if (config.bgMode == BgMode.WALLPAPER && wallpaperBitmap != null) {
+            if (hasAnyWallpaper) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
