@@ -21,7 +21,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yamraj.real.core.design.FontManager
 import com.yamraj.real.core.design.HomeTitleAlignment
+import androidx.compose.foundation.layout.PaddingValues
 import com.yamraj.real.core.design.LocalYamrajConfig
+import com.yamraj.real.core.design.glass.RealBackdropGlassSurface
 
 /**
  * Pure read-only Home launch surface (v1.2):
@@ -71,16 +73,16 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             .padding(top = topPad, bottom = bottomPad),
         contentAlignment = boxAlign
     ) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(24.dp))
-                .background(if (config.isDark) Color(0xFF0F172A).copy(alpha = 0.42f) else Color.White.copy(alpha = 0.72f))
-                .border(
-                    width = 1.dp,
-                    color = if (config.isDark) Color.White.copy(alpha = 0.16f) else Color(0xFF0F172A).copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(24.dp)
-                )
-                .padding(horizontal = 22.dp, vertical = 12.dp)
+        RealBackdropGlassSurface(
+            tint = if (config.isDark) Color(0xFF0F172A) else Color.White,
+            cornerRadius = 28.dp,
+            blurRadius = if (config.surfaceMode.name == "OLED_SOLID") 0.dp else 22.dp,
+            tintAlpha = if (config.isDark) 0.14f else 0.28f,
+            refractionDp = 10.dp,
+            dispersion = 0.16f,
+            shadowElevation = 12.dp,
+            sampleContentLayer = false,
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)
         ) {
             Text(
                 text = displayTitle,

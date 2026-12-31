@@ -432,12 +432,12 @@ fun YamrajGlassBackButton(
                 ctrl.sound(SoundEvent.TICK)
                 onClick()
             },
-        tint = Color(config.surfaceElevated),
+        tint = if (config.isDark) Color(0xFF1E293B) else Color.White,
         cornerRadius = 999.dp,
-        blurRadius = 14.dp,
-        tintAlpha = if (config.isDark) 0.24f else 0.36f,
-        refractionDp = 6.dp,
-        shadowElevation = 6.dp,
+        blurRadius = 20.dp,
+        tintAlpha = if (config.isDark) 0.12f else 0.26f,
+        refractionDp = 9.dp,
+        shadowElevation = 8.dp,
         sampleContentLayer = false,
         contentPadding = PaddingValues(start = 10.dp, end = 14.dp, top = 7.dp, bottom = 7.dp)
     ) {

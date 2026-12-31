@@ -114,9 +114,10 @@ internal object RealBackdropAgslEngine {
             float rim = (pow(ndlKey, 2.2) + pow(ndlBack, 3.0) * 0.42) * bevelCurve * rimIntensity;
             float edgeLine = exp(-abs(d + 1.0) * 0.85) * (0.28 + 0.42 * ndlKey) * rimIntensity;
             float sheen = clamp(1.0 - (coord.y / max(size.y, 1.0)), 0.0, 1.0);
-            float innerGloss = sheen * sheen * 0.11;
+            float innerGloss = sheen * sheen * 0.18;
 
-            float3 glassRgb = mix(refracted, tintColor.rgb, clamp(tintAlpha, 0.0, 1.0));
+            float3 lifted = mix(refracted, float3(1.0), 0.08);
+            float3 glassRgb = mix(lifted, tintColor.rgb, clamp(tintAlpha, 0.0, 1.0));
             glassRgb += float3(rim + edgeLine + innerGloss);
             glassRgb = clamp(glassRgb, float3(0.0), float3(1.0));
 
@@ -191,7 +192,7 @@ fun RealBackdropGlassSurface(
     val increaseContrast = tokens.accessibility.increaseContrast
 
     val resolvedTint = tint ?: tokens.glassBaseTint
-    val effectiveTintAlpha = if (reduceTransparency) 0.90f else tintAlpha.coerceIn(0.08f, 0.85f)
+    val effectiveTintAlpha = if (reduceTransparency) 0.90f else tintAlpha.coerceIn(0.04f, 0.72f)
     val radiusPx = with(density) { cornerRadius.toPx() }
     val blurPx = with(density) { blurRadius.toPx() }
     val refractPx = with(density) { refractionDp.toPx() }

@@ -3,6 +3,7 @@ package com.yamraj.real.ui.screens
 import com.yamraj.real.core.design.DockTabId
 import com.yamraj.real.core.design.LocalYamrajConfig
 import androidx.activity.compose.BackHandler
+import com.yamraj.real.core.design.glass.RealBackdropGlassSurface
 import com.yamraj.real.ui.components.YamrajGlassBackButton
 import com.yamraj.real.ui.components.YamrajProtectedGate
 import androidx.compose.animation.AnimatedContent
@@ -208,23 +209,24 @@ private fun SettingsPillarCard(
     style: PillarStyleToken,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(style.cornerRadius)
-    Column(
+    val config = LocalYamrajConfig.current
+    RealBackdropGlassSurface(
         modifier = Modifier
             .fillMaxWidth()
             .height(142.dp)
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        style.containerColor.copy(alpha = (style.containerColor.alpha * 1.15f).coerceIn(0f, 1f)),
-                        style.containerColor
-                    )
-                )
-            )
-            .border(BorderStroke(style.borderWidth, style.borderColor), shape)
-            .clickable(onClick = onClick)
-            .padding(16.dp),
+            .clickable(onClick = onClick),
+        tint = if (config.isDark) Color(0xFF0F172A) else Color.White,
+        cornerRadius = style.cornerRadius,
+        blurRadius = if (config.surfaceMode.name == "OLED_SOLID") 0.dp else 22.dp,
+        tintAlpha = if (config.isDark) 0.16f else 0.30f,
+        refractionDp = 10.dp,
+        dispersion = 0.16f,
+        shadowElevation = 10.dp,
+        sampleContentLayer = false,
+        contentPadding = PaddingValues(16.dp)
+    ) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
@@ -270,5 +272,6 @@ private fun SettingsPillarCard(
                 overflow = TextOverflow.Ellipsis
             )
         }
+    }
     }
 }

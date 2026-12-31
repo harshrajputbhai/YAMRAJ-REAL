@@ -56,6 +56,8 @@ import com.yamraj.real.core.security.VaultCrypto
 import com.yamraj.real.ui.components.VaultPinDialog
 import com.yamraj.real.ui.components.YamrajPrimaryButton
 import com.yamraj.real.ui.components.YamrajGlassBackButton
+import androidx.compose.foundation.layout.PaddingValues
+import com.yamraj.real.core.design.glass.RealBackdropGlassSurface
 import com.yamraj.real.ui.components.YamrajProtectedGate
 
 /**
@@ -271,7 +273,18 @@ fun LabsScreen(
                     color = Color(config.textSecondary),
                     modifier = Modifier.padding(start = 4.dp, top = 4.dp)
                 )
-                com.yamraj.real.ui.components.YamrajSectionCard(padding = 6.dp, accentHighlight = true) {
+                RealBackdropGlassSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    tint = Color(config.accentColor).copy(alpha = 0.45f),
+                    cornerRadius = config.cardRadiusDp.dp,
+                    blurRadius = if (config.surfaceMode.name == "OLED_SOLID") 0.dp else 20.dp,
+                    tintAlpha = if (config.isDark) 0.18f else 0.28f,
+                    refractionDp = 9.dp,
+                    shadowElevation = 10.dp,
+                    sampleContentLayer = false,
+                    contentPadding = PaddingValues(6.dp)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                     LabsHubRow(
                         icon = YamrajIcons.Sparkle,
                         tint = Color(config.accentColor),
@@ -280,6 +293,7 @@ fun LabsScreen(
                         badge = "AI",
                         onClick = { onRoomChange("jarvis") }
                     )
+                    }
                 }
 
                 Text(
@@ -288,7 +302,18 @@ fun LabsScreen(
                     color = Color(config.textSecondary),
                     modifier = Modifier.padding(start = 4.dp, top = 4.dp)
                 )
-                com.yamraj.real.ui.components.YamrajSectionCard(padding = 6.dp) {
+                RealBackdropGlassSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    tint = if (config.isDark) Color(0xFF0F172A) else Color.White,
+                    cornerRadius = config.cardRadiusDp.dp,
+                    blurRadius = if (config.surfaceMode.name == "OLED_SOLID") 0.dp else 22.dp,
+                    tintAlpha = if (config.isDark) 0.16f else 0.30f,
+                    refractionDp = 9.dp,
+                    shadowElevation = 10.dp,
+                    sampleContentLayer = false,
+                    contentPadding = PaddingValues(6.dp)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                     LabsHubRow(
                         icon = YamrajIcons.Notes,
                         tint = Color(config.accentSecondary),
@@ -333,6 +358,7 @@ fun LabsScreen(
                         badge = "API ${android.os.Build.VERSION.SDK_INT}",
                         onClick = onOpenTools
                     )
+                    }
                 }
 
                 Text(
@@ -341,7 +367,18 @@ fun LabsScreen(
                     color = Color(config.textSecondary),
                     modifier = Modifier.padding(start = 4.dp, top = 4.dp)
                 )
-                com.yamraj.real.ui.components.YamrajSectionCard(padding = 6.dp) {
+                RealBackdropGlassSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    tint = if (config.isDark) Color(0xFF0F172A) else Color.White,
+                    cornerRadius = config.cardRadiusDp.dp,
+                    blurRadius = if (config.surfaceMode.name == "OLED_SOLID") 0.dp else 22.dp,
+                    tintAlpha = if (config.isDark) 0.16f else 0.30f,
+                    refractionDp = 9.dp,
+                    shadowElevation = 10.dp,
+                    sampleContentLayer = false,
+                    contentPadding = PaddingValues(6.dp)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                     LabsHubRow(
                         icon = YamrajIcons.Layers,
                         tint = Color(config.accentColor),
@@ -350,6 +387,7 @@ fun LabsScreen(
                         badge = config.anim.heroPreset.label,
                         onClick = onOpenMotionStage
                     )
+                    }
                 }
             }
         }
@@ -417,8 +455,8 @@ private fun LabsHubRow(
         Box(
             modifier = Modifier
                 .clip(CircleShape)
-                .background(Color(config.surfaceElevated))
-                .border(BorderStroke(1.dp, Color(config.borderColor)), CircleShape)
+                .background(Color.White.copy(alpha = if (config.isDark) 0.12f else 0.45f))
+                .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)), CircleShape)
                 .padding(horizontal = 10.dp, vertical = 4.dp)
         ) {
             Text(
