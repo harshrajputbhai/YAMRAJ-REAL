@@ -335,29 +335,71 @@ fun YamrajRootBackground(
                         modifier = wpMod,
                         factory = { ctx ->
                             android.view.TextureView(ctx).apply {
-                                var mp: android.media.MediaPlayer? = null
-                                surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
-                                    override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
-                                        runCatching {
-                                            mp = android.media.MediaPlayer().apply {
-                                                setDataSource(wpFile.absolutePath)
-                                                setSurface(android.view.Surface(st))
-                                                isLooping = true
-                                                setVolume(0f, 0f)
-                                                setOnPreparedListener { it.start() }
-                                                prepareAsync()
-                                            }
-                                        }
-                                    }
-                                    override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) = Unit
-                                    override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean {
-                                        runCatching { mp?.stop(); mp?.release() }
-                                        mp = null
-                                        return true
-                                    }
-                                    override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) = Unit
+                        var mp: android.media.MediaPlayer? = null
+                        var videoW = 0
+                        var videoH = 0
+                        val fitMode = config.wallpaperFit
+                        fun applyScale(vw: Int, vh: Int) {
+                            if (vw <= 0 || vh <= 0 || videoW <= 0 || videoH <= 0) return
+                            if (fitMode == "stretch") {
+                                setTransform(android.graphics.Matrix())
+                                return
+                            }
+                            val viewRatio = vw.toFloat() / vh.toFloat()
+                            val videoRatio = videoW.toFloat() / videoH.toFloat()
+                            val scaleX: Float
+                            val scaleY: Float
+                            if (fitMode == "fit") {
+                                if (videoRatio > viewRatio) {
+                                    scaleX = 1f
+                                    scaleY = viewRatio / videoRatio
+                                } else {
+                                    scaleX = videoRatio / viewRatio
+                                    scaleY = 1f
+                                }
+                            } else {
+                                // Center-crop: sharp, zero stretch
+                                if (videoRatio > viewRatio) {
+                                    scaleX = videoRatio / viewRatio
+                                    scaleY = 1f
+                                } else {
+                                    scaleX = 1f
+                                    scaleY = viewRatio / videoRatio
                                 }
                             }
+                            val m = android.graphics.Matrix()
+                            m.setScale(scaleX, scaleY, vw / 2f, vh / 2f)
+                            setTransform(m)
+                        }
+                        surfaceTextureListener = object : android.view.TextureView.SurfaceTextureListener {
+                            override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
+                                runCatching {
+                                    mp = android.media.MediaPlayer().apply {
+                                        setDataSource(wpFile.absolutePath)
+                                        setSurface(android.view.Surface(st))
+                                        isLooping = true
+                                        setVolume(0f, 0f)
+                                        setOnVideoSizeChangedListener { _, vw, vh ->
+                                            videoW = vw
+                                            videoH = vh
+                                            post { applyScale(width, height) }
+                                        }
+                                        setOnPreparedListener { it.start() }
+                                        prepareAsync()
+                                    }
+                                }
+                            }
+                            override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
+                                applyScale(w, h)
+                            }
+                            override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean {
+                                runCatching { mp?.stop(); mp?.release() }
+                                mp = null
+                                return true
+                            }
+                            override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) = Unit
+                        }
+                    }
                         },
                         update = { _ -> }
                     )
@@ -408,7 +450,7 @@ fun YamrajRootBackground(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(bgOpaque.copy(alpha = config.wallpaperDim.coerceIn(0.15f, 0.94f)))
+                        .background(bgOpaque.copy(alpha = config.wallpaperDim.coerceIn(0f, 0.94f)))
                 )
                 if (config.wallpaperTint > 0.01f) {
                     Box(
