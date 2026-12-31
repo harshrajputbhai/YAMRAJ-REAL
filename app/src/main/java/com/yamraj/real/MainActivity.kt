@@ -470,13 +470,10 @@ private fun YamrajAppRoot(
 
     val activeScreenKey = when (val r = route) {
         is AppRoute.Tab -> r.tab.name.lowercase()
-        AppRoute.Vault -> "vault"
-        AppRoute.LabsTools -> "labs_tools"
-        AppRoute.Notes -> "notes"
-        AppRoute.Torch -> "torch"
-        AppRoute.Battery -> "battery"
-        AppRoute.Network -> "network"
-        AppRoute.Tools -> "tools"
+        else -> r::class.simpleName
+            ?.replace(Regex("(?<!^)(?=[A-Z])"), "_")
+            ?.lowercase()
+            ?: "all"
     }
     val activeDockTab = when (val r = route) {
         is AppRoute.Tab -> r.tab
