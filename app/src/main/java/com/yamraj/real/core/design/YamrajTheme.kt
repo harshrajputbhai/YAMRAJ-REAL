@@ -58,6 +58,12 @@ import com.yamraj.real.core.design.tokens.AccessibilityTokens
 import com.yamraj.real.core.design.tokens.DesignTokens
 import com.yamraj.real.core.design.tokens.LocalDesignTokens
 import com.yamraj.real.core.design.tokens.LocalHaptics
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.IntSize
+import com.yamraj.real.core.design.glass.BackdropState
+import com.yamraj.real.core.design.glass.LocalBackdropState
 import com.yamraj.real.core.design.tokens.rememberHapticDispatcher
 import com.yamraj.real.core.hardware.findLifecycleOwner
 import kotlinx.coroutines.Dispatchers
@@ -299,9 +305,38 @@ fun YamrajRootBackground(
 
     // Pass stable State<Float> — NEVER dereference .value here!
     val shaderClockState = rememberSharedShaderClockState(active = needsClock, speed = config.glass.shaderSpeed)
+    val backdropState = remember { BackdropState() }
+    val bgCaptureLayer = rememberGraphicsLayer()
 
-    CompositionLocalProvider(LocalYamrajShaderClock provides shaderClockState) {
+    CompositionLocalProvider(
+        LocalYamrajShaderClock provides shaderClockState,
+        LocalBackdropState provides backdropState
+    ) {
         Box(modifier = modifier.fillMaxSize().background(bgOpaque)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned { coords ->
+                        backdropState.bgCoords = coords
+                        if (backdropState.bgLayer !== bgCaptureLayer) backdropState.bgLayer = bgCaptureLayer
+                    }
+                    .drawWithContent {
+                        val w = size.width.toInt()
+                        val h = size.height.toInt()
+                        if (w > 0 && h > 0) {
+                            bgCaptureLayer.record(
+                                density = this,
+                                layoutDirection = layoutDirection,
+                                size = IntSize(w, h)
+                            ) {
+                                this@drawWithContent.drawContent()
+                            }
+                            drawLayer(bgCaptureLayer)
+                        } else {
+                            drawContent()
+                        }
+                    }
+            ) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -526,6 +561,7 @@ fun YamrajRootBackground(
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     drawRect(brush = grainBrush, alpha = config.glass.grainOpacity)
                 }
+            }
             }
 
             content()

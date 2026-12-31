@@ -65,8 +65,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
-import com.yamraj.real.core.design.glass.GlassVariant
-import com.yamraj.real.core.design.glass.LiquidGlassSurface
+import com.yamraj.real.core.design.glass.RealBackdropGlassSurface
 import com.yamraj.real.core.design.yamrajSurface
 
 @Composable
@@ -425,7 +424,7 @@ fun YamrajGlassBackButton(
     val ctrl = LocalYamrajController.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    LiquidGlassSurface(
+    RealBackdropGlassSurface(
         modifier = modifier
             .yamrajPressScale(pressed, config.motion)
             .clickable(interactionSource = interaction, indication = null) {
@@ -433,9 +432,13 @@ fun YamrajGlassBackButton(
                 ctrl.sound(SoundEvent.TICK)
                 onClick()
             },
-        variant = GlassVariant.REGULAR,
         tint = Color(config.surfaceElevated),
         cornerRadius = 999.dp,
+        blurRadius = 14.dp,
+        tintAlpha = if (config.isDark) 0.24f else 0.36f,
+        refractionDp = 6.dp,
+        shadowElevation = 6.dp,
+        sampleContentLayer = false,
         contentPadding = PaddingValues(start = 10.dp, end = 14.dp, top = 7.dp, bottom = 7.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

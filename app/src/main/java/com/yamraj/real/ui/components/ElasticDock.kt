@@ -56,8 +56,7 @@ import com.yamraj.real.core.design.LocalYamrajController
 import com.yamraj.real.core.design.SoundEvent
 import com.yamraj.real.core.design.ThemeConfig
 import com.yamraj.real.core.design.YamrajIcons
-import com.yamraj.real.core.design.glass.GlassVariant
-import com.yamraj.real.core.design.glass.LiquidGlassSurface
+import com.yamraj.real.core.design.glass.RealBackdropGlassSurface
 import com.yamraj.real.core.design.yamrajSurface
 
 @Composable
@@ -87,9 +86,8 @@ fun ElasticDock(
             .background(
                 Brush.verticalGradient(
                     0.0f to Color.Transparent,
-                    0.35f to bgOpaque.copy(alpha = 0.78f),
-                    0.75f to bgOpaque.copy(alpha = 0.96f),
-                    1.0f to bgOpaque
+                    0.55f to bgOpaque.copy(alpha = 0.14f),
+                    1.0f to bgOpaque.copy(alpha = 0.30f)
                 )
             )
             .navigationBarsPadding()
@@ -105,24 +103,23 @@ fun ElasticDock(
                 .fillMaxWidth()
                 .height(66.dp)
         ) {
-            LiquidGlassSurface(
+            RealBackdropGlassSurface(
                 modifier = Modifier.matchParentSize(),
-                variant = GlassVariant.REGULAR,
                 tint = Color(config.surfaceElevated),
-                cornerRadius = config.dockRadiusDp.dp
+                cornerRadius = config.dockRadiusDp.dp,
+                blurRadius = if (config.surfaceMode.name == "OLED_SOLID") 0.dp else 18.dp,
+                tintAlpha = if (config.isDark) 0.26f else 0.36f,
+                refractionDp = 10.dp,
+                dispersion = 0.14f,
+                shadowElevation = 14.dp,
+                sampleContentLayer = true
             ) {}
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(66.dp)
+                .clip(dockShape)
                 .onSizeChanged { dockWidthPx = it.width.toFloat().coerceAtLeast(1f) }
-                .yamrajSurface(
-                    config = config,
-                    shape = dockShape,
-                    elevated = true,
-                    alphaFloor = (config.glass.dockOpacity * 0.42f).coerceIn(0.18f, 0.55f),
-                    enableAnimatedShimmer = true
-                )
                 .pointerInput(tabs.size) {
                     detectHorizontalDragGestures(
                         onDragStart = { lastScrubIdx = -1 },

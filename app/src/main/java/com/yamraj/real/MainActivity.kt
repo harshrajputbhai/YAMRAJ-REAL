@@ -7,7 +7,13 @@ import android.os.Bundle
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.IntSize
+import com.yamraj.real.core.design.glass.LocalBackdropState
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -516,6 +522,34 @@ private fun YamrajAppRoot(
         }
 
             Box(modifier = rootMod) {
+                val backdropState = LocalBackdropState.current
+                val contentCaptureLayer = rememberGraphicsLayer()
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onGloballyPositioned { coords ->
+                            backdropState.contentCoords = coords
+                            if (backdropState.contentLayer !== contentCaptureLayer) {
+                                backdropState.contentLayer = contentCaptureLayer
+                            }
+                        }
+                        .drawWithContent {
+                            val w = size.width.toInt()
+                            val h = size.height.toInt()
+                            if (w > 0 && h > 0) {
+                                contentCaptureLayer.record(
+                                    density = this,
+                                    layoutDirection = layoutDirection,
+                                    size = IntSize(w, h)
+                                ) {
+                                    this@drawWithContent.drawContent()
+                                }
+                                drawLayer(contentCaptureLayer)
+                            } else {
+                                drawContent()
+                            }
+                        }
+                ) {
                 val showMotionOverlay = config.anim.heroPreset.name !in setOf("OFF", "NONE") && (
                     config.anim.overlayTarget == "ALL" ||
                     (config.anim.overlayTarget == "HOME" && route == AppRoute.Tab(DockTabId.HOME))
@@ -666,6 +700,8 @@ private fun YamrajAppRoot(
                     }
                 
                     }
+                }
+
                 }
 
                 ElasticDock(
