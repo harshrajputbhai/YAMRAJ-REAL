@@ -943,9 +943,9 @@ YamrajPrimaryButton(text = "Import", onClick = { bgImportLauncher.launch(arrayOf
                         }
                     }
                             Spacer(Modifier.height(8.dp))
-                            YamrajSlider(config.wallpaperDim, { d -> ctrl.updateConfig { it.copy(wallpaperDim = d) } }, valueRange = 0f..0.94f, label = "Wallpaper Dimming", valueLabel = "${(config.wallpaperDim * 100).toInt()}%")
+                            YamrajSlider(config.resolveWallpaperDim(wpTargetKey), { d -> ctrl.updateConfig { cur -> val k = wpTargetKey.lowercase(); if (k == "all") cur.copy(wallpaperDim = d) else cur.copy(screenWallpaperDims = cur.screenWallpaperDims + (k to d)) } }, valueRange = 0f..0.94f, label = "Wallpaper Dimming", valueLabel = "${(config.resolveWallpaperDim(wpTargetKey) * 100).toInt()}%")
                     Spacer(Modifier.height(8.dp))
-                    YamrajSlider(config.wallpaperBlurDp, { b -> ctrl.updateConfig { it.copy(wallpaperBlurDp = b) } }, valueRange = 0f..40f, label = "Wallpaper Blur", valueLabel = "${config.wallpaperBlurDp.toInt()} dp")
+                    YamrajSlider(config.resolveWallpaperBlur(wpTargetKey), { b -> ctrl.updateConfig { cur -> val k = wpTargetKey.lowercase(); if (k == "all") cur.copy(wallpaperBlurDp = b) else cur.copy(screenWallpaperBlurs = cur.screenWallpaperBlurs + (k to b)) } }, valueRange = 0f..40f, label = "Wallpaper Blur", valueLabel = "${config.resolveWallpaperBlur(wpTargetKey).toInt()} dp")
                     Spacer(Modifier.height(8.dp))
                     Spacer(Modifier.height(8.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
