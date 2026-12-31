@@ -980,7 +980,7 @@ YamrajPrimaryButton(text = "Import", onClick = { bgImportLauncher.launch(arrayOf
                             ctrl.replaceConfig(config.copy(wallpaperPath = ""))
                             ctrl.notifyToast("Wallpaper removed")
                         },
-                        icon = YamrajIcons.Delete,
+                        icon = YamrajIcons.Trash,
                         containerColor = Color(config.dangerColor),
                         outlined = true
                     )
