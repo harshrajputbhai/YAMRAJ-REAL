@@ -468,13 +468,23 @@ private fun YamrajAppRoot(
             }
     }
 
+    val activeScreenKey = when (val r = route) {
+        is AppRoute.Tab -> r.tab.name.lowercase()
+        AppRoute.Vault -> "vault"
+        AppRoute.LabsTools -> "labs_tools"
+        AppRoute.Notes -> "notes"
+        AppRoute.Torch -> "torch"
+        AppRoute.Battery -> "battery"
+        AppRoute.Network -> "network"
+        AppRoute.Tools -> "tools"
+    }
     val activeDockTab = when (val r = route) {
         is AppRoute.Tab -> r.tab
         else -> DockTabId.SETTINGS
     }
 
     YamrajRealTheme(config = config, controller = controller) {
-        YamrajRootBackground(config = config, screenKey = activeDockTab.name.lowercase()) {
+        YamrajRootBackground(config = config, screenKey = activeScreenKey) {
             DisposableEffect(allowScreenshots) {
                 val w = context.findActivity()?.window
                 if (allowScreenshots) w?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
