@@ -201,6 +201,7 @@ fun YamrajRealTheme(
 @Composable
 fun YamrajRootBackground(
     config: ThemeConfig,
+    screenKey: String = "all",
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
@@ -225,14 +226,15 @@ fun YamrajRootBackground(
         onDispose { lc?.removeObserver(obs) }
     }
 
-    val wallpaperBitmap by produceState<ImageBitmap?>(initialValue = null, config.bgMode, config.wallpaperPath) {
-        if (config.bgMode != BgMode.WALLPAPER || config.wallpaperPath.isBlank()) {
+    val activeWpPath = config.resolveWallpaperPath(screenKey)
+    val wallpaperBitmap by produceState<ImageBitmap?>(initialValue = null, config.bgMode, activeWpPath) {
+        if (config.bgMode != BgMode.WALLPAPER || activeWpPath.isBlank()) {
             value = null
             return@produceState
         }
         value = withContext(Dispatchers.IO) {
             runCatching {
-                val f = File(config.wallpaperPath)
+                val f = File(activeWpPath)
                 val ext = f.extension.lowercase()
                 if (!f.exists() || ext in listOf("mp4", "webm", "mkv", "mov")) null
                 else BitmapFactory.decodeFile(f.absolutePath)?.asImageBitmap()
@@ -317,7 +319,7 @@ fun YamrajRootBackground(
                     }
             ) {
                 val wp = wallpaperBitmap
-                val wpFile = if (config.bgMode == BgMode.WALLPAPER && config.wallpaperPath.isNotBlank()) File(config.wallpaperPath) else null
+                val wpFile = if (config.bgMode == BgMode.WALLPAPER && activeWpPath.isNotBlank()) File(activeWpPath) else null
                 val wpExt = wpFile?.extension?.lowercase() ?: ""
                 val isLiveVideo = wpFile != null && wpFile.exists() && wpExt in listOf("mp4", "webm", "mkv", "mov")
                 val isAnimatedImg = wpFile != null && wpFile.exists() && wpExt in listOf("gif", "webp") && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P

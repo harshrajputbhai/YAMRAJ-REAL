@@ -118,6 +118,13 @@ data class ElementFontOverride(
         )
     }
 
+    
+    fun resolveWallpaperPath(screenKey: String): String {
+        val k = screenKey.lowercase()
+        val dedicated = if (k != "all") screenWallpapers[k].orEmpty() else ""
+        return dedicated.ifBlank { wallpaperPath }
+    }
+
     fun toJson(includeLocalPaths: Boolean = true): JSONObject = JSONObject().apply {
         val outSrc = if (!includeLocalPaths && fontSource == FontSourceType.IMPORTED) {
             FontSourceType.BUNDLED_INTER
@@ -664,6 +671,7 @@ data class ThemeConfig(
     val wallpaperBlurDp: Float = 0f,
     val wallpaperFit: String = "crop",
     val wallpaperTint: Float = 0f,
+    val screenWallpapers: Map<String, String> = emptyMap(),
     val surfaceColor: Int = 0xEA0D1410.toInt(),
     val surfaceElevated: Int = 0xF5141E18.toInt(),
     val accentColor: Int = 0xFF22C55E.toInt(),
@@ -735,6 +743,7 @@ data class ThemeConfig(
             wallpaperBlurDp = wallpaperBlurDp,
             wallpaperFit = wallpaperFit,
             wallpaperTint = wallpaperTint,
+            screenWallpapers = screenWallpapers,
             glass = preset.glass.copy(
                 customAgslEnabled = false,
                 customAgslCode = glass.customAgslCode,
@@ -817,6 +826,11 @@ data class ThemeConfig(
         put("wallpaperBlurDp", wallpaperBlurDp.toDouble())
         put("wallpaperFit", wallpaperFit)
         put("wallpaperTint", wallpaperTint.toDouble())
+        if (includeLocalPaths) {
+            put("screenWallpapers", JSONObject().apply {
+                screenWallpapers.forEach { (k, v) -> if (v.isNotBlank()) put(k, v) }
+            })
+        }
         put("surfaceColor", surfaceColor)
         put("surfaceElevated", surfaceElevated)
         put("accentColor", accentColor)
@@ -915,6 +929,17 @@ data class ThemeConfig(
                 wallpaperBlurDp = obj.optDouble("wallpaperBlurDp", fallback.wallpaperBlurDp.toDouble()).toFloat(),
                 wallpaperFit = obj.optString("wallpaperFit", fallback.wallpaperFit),
                 wallpaperTint = obj.optDouble("wallpaperTint", fallback.wallpaperTint.toDouble()).toFloat(),
+                screenWallpapers = buildMap {
+                    val sw = obj.optJSONObject("screenWallpapers")
+                    if (sw != null) {
+                        val keys = sw.keys()
+                        while (keys.hasNext()) {
+                            val k = keys.next()
+                            val v = sw.optString(k, "")
+                            if (v.isNotBlank()) put(k.lowercase(), v)
+                        }
+                    }
+                },
                 surfaceColor = obj.optInt("surfaceColor", fallback.surfaceColor),
                 surfaceElevated = obj.optInt("surfaceElevated", fallback.surfaceElevated),
                 accentColor = obj.optInt("accentColor", fallback.accentColor),

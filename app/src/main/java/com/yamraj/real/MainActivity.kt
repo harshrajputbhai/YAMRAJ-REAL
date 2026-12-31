@@ -474,7 +474,7 @@ private fun YamrajAppRoot(
     }
 
     YamrajRealTheme(config = config, controller = controller) {
-        YamrajRootBackground(config = config) {
+        YamrajRootBackground(config = config, screenKey = activeDockTab.name.lowercase()) {
             DisposableEffect(allowScreenshots) {
                 val w = context.findActivity()?.window
                 if (allowScreenshots) w?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)

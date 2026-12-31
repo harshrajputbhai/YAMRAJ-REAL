@@ -410,6 +410,7 @@ fun SettingsScreen(
     var showPasteImportDialog by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
     var crashRefresh by remember { mutableIntStateOf(0) }
+    var wpTargetKey by remember { mutableStateOf("all") }
     var fontRefreshKey by remember { mutableIntStateOf(0) }
 
     var importedFonts by remember { mutableStateOf<List<ImportedFontItem>>(emptyList()) }
@@ -512,7 +513,16 @@ fun SettingsScreen(
             val res = withContext(Dispatchers.IO) { ThemeStore.importWallpaperFromUri(context, uri) }
             when (res) {
                 is ImportResult.Ok -> {
-                    ctrl.updateConfig { it.copy(bgMode = BgMode.WALLPAPER, wallpaperPath = res.value) }
+                    ctrl.updateConfig {
+                    if (wpTargetKey == "all") {
+                        it.copy(bgMode = BgMode.WALLPAPER, wallpaperPath = res.value)
+                    } else {
+                        it.copy(
+                            bgMode = BgMode.WALLPAPER,
+                            screenWallpapers = it.screenWallpapers + (wpTargetKey to res.value)
+                        )
+                    }
+                }
                     ctrl.haptic(HapticKind.SUCCESS); ctrl.notifyToast("Wallpaper applied")
                 }
                 is ImportResult.Error -> ctrl.notifyToast(res.message)
@@ -930,6 +940,16 @@ YamrajPrimaryButton(text = "Import", onClick = { bgImportLauncher.launch(arrayOf
                         }
                         if (config.bgMode == BgMode.WALLPAPER) {
                             Spacer(Modifier.height(10.dp))
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val wpTargets = listOf("all" to "All") + com.yamraj.real.ui.navigation.DockTabId.entries.map {
+                                    it.name.lowercase() to it.name.lowercase().replaceFirstChar { ch -> ch.uppercase() }
+                                }
+                                wpTargets.forEach { (key, label) ->
+                                    val hasCustom = key != "all" && !config.screenWallpapers[key].isNullOrBlank()
+                                    YamrajChip(if (hasCustom) "$label •" else label, wpTargetKey == key) { wpTargetKey = key }
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         YamrajPrimaryButton(
                             if (config.wallpaperPath.isBlank()) "Choose Wallpaper" else "Change Wallpaper",
@@ -941,7 +961,13 @@ YamrajPrimaryButton(text = "Import", onClick = { bgImportLauncher.launch(arrayOf
                         if (config.wallpaperPath.isNotBlank()) {
                             YamrajPrimaryButton(
                                 "Remove",
-                                { ctrl.updateConfig { it.copy(wallpaperPath = "", bgMode = BgMode.GRADIENT_RADIAL) } },
+                                { ctrl.updateConfig {
+                                    if (wpTargetKey == "all") {
+                                        it.copy(wallpaperPath = "", bgMode = if (it.screenWallpapers.isEmpty()) BgMode.GRADIENT_RADIAL else it.bgMode)
+                                    } else {
+                                        it.copy(screenWallpapers = it.screenWallpapers - wpTargetKey)
+                                    }
+                                } },
                                 outlined = true,
                                 modifier = Modifier.weight(0.55f)
                             )
