@@ -1192,7 +1192,26 @@ YamrajSectionCard {
                     onValueChangeFinished = { ctrl.updateConfig { it.copy(appFontScale = draftFontScale) } }
                 )
                         YamrajSlider(config.letterSpacingSp, { v -> ctrl.updateConfig { it.copy(letterSpacingSp = v) } }, valueRange = -0.3f..1.6f, label = "Character Spacing", valueLabel = String.format(Locale.US, "%.2f sp", config.letterSpacingSp))
-                        YamrajSlider(config.lineHeightMultiplier, { v -> ctrl.updateConfig { it.copy(lineHeightMultiplier = v) } }, valueRange = 1.12f..1.70f, label = "Line Spacing", valueLabel = String.format(Locale.US, "%.2fx", config.lineHeightMultiplier))
+                        YamrajSlider(config.lineHeightMultiplier, { v -> ctrl.updateConfig { it.copy(lineHeightMultiplier = v) } }, valueRange = 0.95f..2.20f, label = "Line Spacing", valueLabel = String.format(Locale.US, "%.2fx", config.lineHeightMultiplier))
+                Spacer(Modifier.height(10.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(config.bgColor).copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                        .padding(12.dp)
+                ) {
+                    Text(
+                        text = "Live Preview",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(config.textMuted)
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "This is a multi-line preview text.\nMove Font Size, Character Spacing, or Line Spacing sliders to see the exact difference instantly.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color(config.textPrimary)
+                    )
+                }
                         Spacer(Modifier.height(8.dp))
                     }
                 },

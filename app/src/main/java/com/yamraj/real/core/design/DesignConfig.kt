@@ -785,7 +785,7 @@ data class ThemeConfig(
         buttonRadiusDp = buttonRadiusDp.coerceIn(6f, 32f),
         appFontScale = appFontScale.coerceIn(0.78f, 1.38f),
         letterSpacingSp = letterSpacingSp.coerceIn(-0.4f, 2.0f),
-        lineHeightMultiplier = lineHeightMultiplier.coerceIn(1.10f, 1.75f),
+        lineHeightMultiplier = lineHeightMultiplier.coerceIn(0.95f, 2.20f),
         glass = glass.sanitized(),
         sound = sound.sanitized(),
         anim = anim.sanitized(),
