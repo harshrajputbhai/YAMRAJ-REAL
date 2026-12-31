@@ -106,7 +106,7 @@ fun YamrajToggleRow(
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = Color(config.textPrimary), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (!subtitle.isNullOrBlank()) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height((2f + (config.lineHeightMultiplier - 1.2f) * 10f).coerceIn(0f, 16f).dp))
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
