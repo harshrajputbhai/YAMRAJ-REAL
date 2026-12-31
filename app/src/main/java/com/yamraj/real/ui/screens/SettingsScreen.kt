@@ -949,6 +949,22 @@ YamrajPrimaryButton(text = "Import", onClick = { bgImportLauncher.launch(arrayOf
                     }
                             Spacer(Modifier.height(8.dp))
                             YamrajSlider(config.wallpaperDim, { d -> ctrl.updateConfig { it.copy(wallpaperDim = d) } }, valueRange = 0.15f..0.94f, label = "Wallpaper Dimming", valueLabel = "${(config.wallpaperDim * 100).toInt()}%")
+                    Spacer(Modifier.height(8.dp))
+                    YamrajSlider(config.wallpaperBlurDp, { b -> ctrl.updateConfig { it.copy(wallpaperBlurDp = b) } }, valueRange = 0f..40f, label = "Wallpaper Blur", valueLabel = "${config.wallpaperBlurDp.toInt()} dp")
+                    Spacer(Modifier.height(8.dp))
+                    YamrajSlider(config.wallpaperTint, { tv -> ctrl.updateConfig { it.copy(wallpaperTint = tv) } }, valueRange = 0f..0.6f, label = "Accent Tint", valueLabel = "${(config.wallpaperTint * 100).toInt()}%")
+                    Spacer(Modifier.height(8.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("crop" to "Crop", "fit" to "Fit", "stretch" to "Stretch").forEach { (key, lbl) ->
+                            val active = config.wallpaperFit == key
+                            YamrajPrimaryButton(
+                                text = lbl,
+                                onClick = { ctrl.updateConfig { it.copy(wallpaperFit = key) } },
+                                outlined = !active,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                         }
                         Spacer(Modifier.height(8.dp))
                         YamrajToggleRow("Dark Mode", config.isDark, { dark -> ctrl.updateConfig { it.copy(isDark = dark) } }, subtitle = "Use dark appearance throughout the app")
@@ -1010,6 +1026,11 @@ YamrajPrimaryButton(text = "Import", onClick = { paletteImportLauncher.launch(ar
 
                     YamrajSectionCard {
                         Text("Glass & Effects", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                        Spacer(Modifier.height(6.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            YamrajPrimaryButton(text = "Export", onClick = { vfxExportLauncher.launch("yamraj_vfx.json") }, outlined = true, modifier = Modifier.weight(1f))
+                            YamrajPrimaryButton(text = "Import", onClick = { vfxImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+                        }
                         Spacer(Modifier.height(8.dp))
                         YamrajSlider(config.glass.dockOpacity, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(dockOpacity = v)) } }, valueRange = 0.55f..0.99f, label = "Navigation Bar Opacity", valueLabel = "${(config.glass.dockOpacity * 100).toInt()}%")
                         YamrajSlider(config.glass.backdropBlurDp, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(backdropBlurDp = v)) } }, valueRange = 0f..42f, label = "Background Blur", valueLabel = "${config.glass.backdropBlurDp.toInt()} dp")

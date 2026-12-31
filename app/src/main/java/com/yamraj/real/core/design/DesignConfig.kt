@@ -661,6 +661,9 @@ data class ThemeConfig(
     val bgGradientAngle: Float = 145f,
     val wallpaperPath: String = "",
     val wallpaperDim: Float = 0.62f,
+    val wallpaperBlurDp: Float = 0f,
+    val wallpaperFit: String = "crop",
+    val wallpaperTint: Float = 0f,
     val surfaceColor: Int = 0xEA0D1410.toInt(),
     val surfaceElevated: Int = 0xF5141E18.toInt(),
     val accentColor: Int = 0xFF22C55E.toInt(),
@@ -729,6 +732,9 @@ data class ThemeConfig(
             wallpaperPath = if (bgMode == BgMode.WALLPAPER && wallpaperPath.isNotBlank()) wallpaperPath else "",
             bgMode = if (bgMode == BgMode.WALLPAPER && wallpaperPath.isNotBlank()) BgMode.WALLPAPER else preset.bgMode,
             wallpaperDim = wallpaperDim,
+            wallpaperBlurDp = wallpaperBlurDp,
+            wallpaperFit = wallpaperFit,
+            wallpaperTint = wallpaperTint,
             glass = preset.glass.copy(
                 customAgslEnabled = false,
                 customAgslCode = glass.customAgslCode,
@@ -764,6 +770,9 @@ data class ThemeConfig(
         bgGradientEnd = enforceOpaque(bgGradientEnd),
         bgGradientAngle = ((bgGradientAngle % 360f) + 360f) % 360f,
         wallpaperDim = wallpaperDim.coerceIn(0.15f, 0.94f),
+        wallpaperBlurDp = wallpaperBlurDp.coerceIn(0f, 40f),
+        wallpaperFit = wallpaperFit.lowercase().takeIf { it in listOf("crop", "fit", "stretch") } ?: "crop",
+        wallpaperTint = wallpaperTint.coerceIn(0f, 0.6f),
         glowIntensity = glowIntensity.coerceIn(0f, 0.85f),
         rimOpacity = rimOpacity.coerceIn(0f, 0.60f),
         tileRadiusDp = tileRadiusDp.coerceIn(6f, 36f),
@@ -805,6 +814,9 @@ data class ThemeConfig(
         put("bgGradientAngle", bgGradientAngle.toDouble())
         put("wallpaperPath", if (includeLocalPaths) wallpaperPath else "")
         put("wallpaperDim", wallpaperDim.toDouble())
+        put("wallpaperBlurDp", wallpaperBlurDp.toDouble())
+        put("wallpaperFit", wallpaperFit)
+        put("wallpaperTint", wallpaperTint.toDouble())
         put("surfaceColor", surfaceColor)
         put("surfaceElevated", surfaceElevated)
         put("accentColor", accentColor)
@@ -900,6 +912,9 @@ data class ThemeConfig(
                 bgGradientAngle = obj.optDouble("bgGradientAngle", fallback.bgGradientAngle.toDouble()).toFloat(),
                 wallpaperPath = rawWpPath,
                 wallpaperDim = obj.optDouble("wallpaperDim", fallback.wallpaperDim.toDouble()).toFloat(),
+                wallpaperBlurDp = obj.optDouble("wallpaperBlurDp", fallback.wallpaperBlurDp.toDouble()).toFloat(),
+                wallpaperFit = obj.optString("wallpaperFit", fallback.wallpaperFit),
+                wallpaperTint = obj.optDouble("wallpaperTint", fallback.wallpaperTint.toDouble()).toFloat(),
                 surfaceColor = obj.optInt("surfaceColor", fallback.surfaceColor),
                 surfaceElevated = obj.optInt("surfaceElevated", fallback.surfaceElevated),
                 accentColor = obj.optInt("accentColor", fallback.accentColor),

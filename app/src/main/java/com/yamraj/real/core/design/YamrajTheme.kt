@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -329,6 +330,15 @@ fun YamrajRootBackground(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(bgOpaque.copy(alpha = config.wallpaperDim.coerceIn(0.15f, 0.94f)))
+                )
+                if (config.wallpaperTint > 0.01f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(config.accentColor).copy(alpha = config.wallpaperTint.coerceIn(0f, 0.6f)))
+                    )
+                }
+                if (false) Box(modifier = Modifier
                 )
             }
 
