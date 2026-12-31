@@ -249,9 +249,8 @@ object ThemeStore {
             else -> null
         }
         if (liveExt != null) {
-            // Remove previous live wallpaper files to keep storage clean
-            context.filesDir.listFiles()?.filter { it.name.startsWith("wallpaper_live.") }?.forEach { it.delete() }
-            val dest = File(context.filesDir, "wallpaper_live.$liveExt")
+            // Save with a unique filename so multiple screens can use different live wallpapers
+            val dest = File(context.filesDir, "wallpaper_live_${System.currentTimeMillis()}.$liveExt")
             tmpFile.copyTo(dest, overwrite = true)
             tmpFile.delete()
             return ImportResult.Ok(dest.absolutePath)
