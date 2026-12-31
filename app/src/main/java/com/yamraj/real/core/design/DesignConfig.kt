@@ -432,6 +432,7 @@ data class AnimConfig(
     val overlayPosX: Float = 0.5f,
     val overlayPosY: Float = 0.25f,
     val overlaySizeDp: Float = 220f,
+    val overlayHeightDp: Float = 220f,
     val overlayOpacity: Float = 0.45f
 ) {
     fun sanitized(): AnimConfig = copy(
@@ -440,7 +441,8 @@ data class AnimConfig(
         overlayTarget = overlayTarget.uppercase().takeIf { it in setOf("OFF", "HOME", "ALL") } ?: "OFF",
         overlayPosX = overlayPosX.coerceIn(0f, 1f),
         overlayPosY = overlayPosY.coerceIn(0f, 1f),
-        overlaySizeDp = overlaySizeDp.coerceIn(48f, 420f),
+        overlaySizeDp = overlaySizeDp.coerceIn(24f, 1000f),
+            overlayHeightDp = overlayHeightDp.coerceIn(24f, 1200f),
         overlayOpacity = overlayOpacity.coerceIn(0.05f, 1f)
     )
 
@@ -456,6 +458,7 @@ data class AnimConfig(
         put("overlayPosX", overlayPosX.toDouble())
         put("overlayPosY", overlayPosY.toDouble())
         put("overlaySizeDp", overlaySizeDp.toDouble())
+            put("overlayHeightDp", overlayHeightDp.toDouble())
         put("overlayOpacity", overlayOpacity.toDouble())
     }
 
@@ -477,6 +480,7 @@ data class AnimConfig(
                 overlayPosX = obj.optDouble("overlayPosX", 0.5).toFloat(),
                 overlayPosY = obj.optDouble("overlayPosY", 0.25).toFloat(),
                 overlaySizeDp = obj.optDouble("overlaySizeDp", 220.0).toFloat(),
+                    overlayHeightDp = obj.optDouble("overlayHeightDp", obj.optDouble("overlaySizeDp", 220.0)).toFloat(),
                 overlayOpacity = obj.optDouble("overlayOpacity", 0.45).toFloat()
             ).sanitized()
         }
