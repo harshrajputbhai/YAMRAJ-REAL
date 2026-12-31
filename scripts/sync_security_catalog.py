@@ -30,7 +30,7 @@ for f in sorted(ROOT.rglob("*.kt")):
     # Scan literal gates
     for m in pat_named.finditer(text):
         gid, title, sub = m.group(1).strip(), m.group(2).strip(), (m.group(3) or "Protected area").strip()
-        if gid:
+        if gid and "${" not in gid and "pillar." not in title:
             items[gid] = (title, sub)
     for m in pat_pos.finditer(text):
         gid, title, sub = m.group(1).strip(), m.group(2).strip(), (m.group(3) or "Protected area").strip()

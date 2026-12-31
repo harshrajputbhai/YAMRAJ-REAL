@@ -8,7 +8,6 @@ object GeneratedSecurityCatalog {
         ProtectedArea(id = "labs_tools", title = "Motion Stage", subtitle = "Protected area", locked = false, isManual = false),
         ProtectedArea(id = "network", title = "Network", subtitle = "Protected area", locked = false, isManual = false),
         ProtectedArea(id = "notes", title = "Notes", subtitle = "Protected area", locked = false, isManual = false),
-        ProtectedArea(id = "settings_${pillar.name.lowercase()}", title = "Settings section", subtitle = "Protected area", locked = false, isManual = false),
         ProtectedArea(id = "tools", title = "Tools", subtitle = "Protected area", locked = false, isManual = false),
         ProtectedArea(id = "torch", title = "Torch", subtitle = "Protected area", locked = false, isManual = false),
         ProtectedArea(id = "vault", title = "Vault", subtitle = "Protected area", locked = false, isManual = false),
