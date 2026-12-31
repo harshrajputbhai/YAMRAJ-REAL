@@ -123,7 +123,7 @@ fun SettingsPillarHubScreen(
             ) {
                 items(SettingsPillar.entries, key = { it.id }) { item ->
                     val token = pillarStyleOverride(item) ?: PillarStyleToken(
-                        containerColor = surfaceColor.copy(alpha = 0.52f),
+                        containerColor = surfaceColor,
                         borderColor = borderColor.copy(alpha = 0.18f),
                         accentColor = primaryColor,
                         titleColor = textPrimary,
@@ -140,7 +140,7 @@ fun SettingsPillarHubScreen(
             }
         } else {
             val token = pillarStyleOverride(pillar) ?: PillarStyleToken(
-                containerColor = surfaceColor.copy(alpha = 0.52f),
+                containerColor = surfaceColor,
                 borderColor = borderColor.copy(alpha = 0.18f),
                 accentColor = primaryColor,
                 titleColor = textPrimary,
@@ -217,7 +217,7 @@ private fun SettingsPillarCard(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        style.containerColor.copy(alpha = (style.containerColor.alpha + 0.08f).coerceIn(0f, 1f)),
+                        style.containerColor.copy(alpha = (style.containerColor.alpha * 1.15f).coerceIn(0f, 1f)),
                         style.containerColor
                     )
                 )

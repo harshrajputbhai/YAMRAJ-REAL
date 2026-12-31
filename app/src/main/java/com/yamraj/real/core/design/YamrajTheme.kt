@@ -522,6 +522,7 @@ fun Modifier.yamrajSurface(
     val mode = surfaceModeOverride ?: config.surfaceMode
     val baseArgb = if (elevated) config.surfaceElevated else config.surfaceColor
     val baseColor = Color(baseArgb)
+    val cardOp = config.glass.cardOpacity.coerceIn(0.05f, 1f)
     val rimAlpha = config.rimOpacity.coerceIn(0f, 0.55f)
     val rimContrast = if (config.isDark) Color.White else Color(0xFF0F172A)
     val accent = accentOverride ?: Color(config.accentColor)
@@ -530,12 +531,12 @@ fun Modifier.yamrajSurface(
 
     val baseMod = when (mode) {
         SurfaceMode.OLED_SOLID -> {
-            val solidColor = Color(ThemeConfig.enforceOpaque(baseArgb))
+            val solidColor = Color(ThemeConfig.enforceOpaque(baseArgb)).copy(alpha = max(alphaFloor, cardOp))
             this.clip(shape).background(solidColor, shape).border(BorderStroke(borderWidth, resolvedBorder), shape)
         }
         SurfaceMode.SOFT_GLASS -> {
-            val topAlpha = max(alphaFloor, (baseColor.alpha * 0.96f).coerceIn(0.68f, 0.97f))
-            val botAlpha = max(alphaFloor, (baseColor.alpha * 0.90f).coerceIn(0.64f, 0.96f))
+            val topAlpha = max(alphaFloor, (cardOp * 1.00f).coerceIn(0.05f, 0.98f))
+            val botAlpha = max(alphaFloor, (cardOp * 0.90f).coerceIn(0.04f, 0.96f))
             val topColor = if (accentHighlight) {
                 Color(
                     red = baseColor.red * 0.78f + accent.red * 0.22f,
@@ -555,16 +556,16 @@ fun Modifier.yamrajSurface(
             this.clip(shape).background(Brush.verticalGradient(listOf(topColor, bottomColor)), shape).border(BorderStroke(borderWidth, rimBrush), shape)
         }
         SurfaceMode.FROSTED_GLASS -> {
-            val deepAlpha = max(alphaFloor, baseColor.alpha.coerceIn(0.76f, 0.95f))
+            val deepAlpha = max(alphaFloor, cardOp.coerceIn(0.05f, 0.97f))
             val topColor = if (accentHighlight) {
                 Color(
                     red = baseColor.red * 0.76f + accent.red * 0.24f,
                     green = baseColor.green * 0.76f + accent.green * 0.24f,
                     blue = baseColor.blue * 0.76f + accent.blue * 0.24f,
-                    alpha = (deepAlpha + 0.04f).coerceAtMost(0.97f)
+                    alpha = max(alphaFloor, (deepAlpha + 0.04f).coerceAtMost(0.98f))
                 )
             } else baseColor.copy(alpha = deepAlpha)
-            val lowColor = Color(config.surfaceElevated).copy(alpha = max(alphaFloor, (deepAlpha + 0.06f).coerceAtMost(0.96f)))
+            val lowColor = Color(config.surfaceElevated).copy(alpha = max(alphaFloor, (deepAlpha + 0.06f).coerceAtMost(0.98f)))
             val topWash = rimContrast.copy(alpha = (rimAlpha * 0.14f).coerceAtMost(0.08f))
             val rimBrush = Brush.linearGradient(
                 colors = listOf(

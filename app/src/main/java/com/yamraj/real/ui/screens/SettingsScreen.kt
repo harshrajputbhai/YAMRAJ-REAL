@@ -605,7 +605,7 @@ fun SettingsScreen(
                 )
             },
                 primaryColor = MaterialTheme.colorScheme.primary,
-                surfaceColor = Color(0xFF111827).copy(alpha = 0.85f),
+                surfaceColor = Color(config.surfaceColor).copy(alpha = config.glass.cardOpacity.coerceIn(0.05f, 1f)),
                 borderColor = Color.White.copy(alpha = 0.14f),
                 textPrimary = Color(config.textPrimary),
                 textSecondary = Color(config.textSecondary),
@@ -1019,7 +1019,11 @@ YamrajPrimaryButton(text = "Import", onClick = { paletteImportLauncher.launch(ar
 
 
                     YamrajSectionCard {
-                        Text("Glass & Effects", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            com.yamraj.real.ui.components.YamrajIconBadge(YamrajIcons.Layers, Color(config.accentColor), size = 32.dp, iconSize = 17.dp, cornerRadius = 9.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Text("Glass & Effects", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                        }
                         Spacer(Modifier.height(8.dp))
                         YamrajSegmentedControl(GpuTier.entries.map { it.label }, GpuTier.entries.indexOf(config.glass.gpuTier), { idx -> ctrl.updateConfig { it.copy(glass = it.glass.copy(gpuTier = GpuTier.entries[idx])) } })
                         Spacer(Modifier.height(6.dp))
@@ -1030,7 +1034,8 @@ YamrajPrimaryButton(text = "Import", onClick = { paletteImportLauncher.launch(ar
                             YamrajPrimaryButton(text = "Import", onClick = { vfxImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
                         }
                         Spacer(Modifier.height(8.dp))
-                        YamrajSlider(config.glass.dockOpacity, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(dockOpacity = v)) } }, valueRange = 0.55f..0.99f, label = "Navigation Bar Opacity", valueLabel = "${(config.glass.dockOpacity * 100).toInt()}%")
+                        YamrajSlider(config.glass.cardOpacity, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(cardOpacity = v)) } }, valueRange = 0.05f..1f, label = "Card Opacity", valueLabel = "${(config.glass.cardOpacity * 100).toInt()}%")
+                        YamrajSlider(config.glass.dockOpacity, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(dockOpacity = v)) } }, valueRange = 0.05f..1f, label = "Navigation Bar Opacity", valueLabel = "${(config.glass.dockOpacity * 100).toInt()}%")
                         YamrajSlider(config.glass.backdropBlurDp, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(backdropBlurDp = v)) } }, valueRange = 0f..42f, label = "Background Blur", valueLabel = "${config.glass.backdropBlurDp.toInt()} dp")
                         YamrajToggleRow("Animated Background", config.glass.agslShaderEnabled, { e -> ctrl.updateConfig { it.copy(glass = it.glass.copy(agslShaderEnabled = e)) } }, subtitle = "Requires highest visual quality")
                         YamrajToggleRow("Card Edge Highlight", config.glass.cardEdgeShimmer, { e -> ctrl.updateConfig { it.copy(glass = it.glass.copy(cardEdgeShimmer = e)) } }, subtitle = "Subtle top edge reflection on cards")

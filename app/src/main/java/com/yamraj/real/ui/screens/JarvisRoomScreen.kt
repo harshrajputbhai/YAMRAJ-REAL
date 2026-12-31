@@ -1156,7 +1156,7 @@ fun JarvisRoomScreen(
                 modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.85f)).padding(14.dp),
                 contentAlignment = Alignment.Center
             ) {
-                JarvisCard(theme, borderColor = theme.accentPrimary) {
+                JarvisCard(theme, alphaFloor = 0.94f, borderColor = theme.accentPrimary) {
                     Text("Live jarvis_room_config.json", color = theme.accentPrimary, fontSize = theme.bodySp.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1210,7 +1210,7 @@ fun JarvisRoomScreen(
                 modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.85f)).padding(14.dp),
                 contentAlignment = Alignment.Center
             ) {
-                JarvisCard(theme, borderColor = theme.accentWarning) {
+                JarvisCard(theme, alphaFloor = 0.94f, borderColor = theme.accentWarning) {
                     Text("API Keys", color = theme.accentWarning, fontSize = theme.bodySp.sp, fontWeight = FontWeight.Bold)
                     Text("Encrypted locally with Android Keystore (never exported).", color = theme.textMuted, fontSize = theme.chipSp.sp)
                     Spacer(Modifier.height(8.dp))
@@ -1449,13 +1449,18 @@ private fun SparklineCanvas(values: List<Float>, minVal: Float, maxVal: Float, l
 private fun JarvisCard(
     theme: JarvisThemeTokens,
     borderColor: Color = theme.borderSubtle,
+    alphaFloor: Float = 0f,
     content: @Composable () -> Unit
 ) {
+    val _cardOp = kotlin.math.max(
+        alphaFloor,
+        com.yamraj.real.core.design.LocalYamrajConfig.current.glass.cardOpacity.coerceIn(0.05f, 1f)
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(theme.cornerRadiusDp.dp))
-            .background(theme.bgSurface)
+            .background(theme.bgSurface.copy(alpha = _cardOp))
             .border(1.dp, borderColor, RoundedCornerShape(theme.cornerRadiusDp.dp))
             .padding(theme.cardPaddingDp.dp)
     ) {
