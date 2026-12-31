@@ -667,14 +667,6 @@ YamrajSectionCard(padding = 6.dp) {
                     }
 
                     YamrajSectionCard {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("App Title & Status Bar", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
-                                Text("Current title: ${config.brand.homeTitle.ifBlank { "YAMRAJ REAL" }}", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            YamrajChip("Edit Title", true, { section = SettingsSection.BRAND }, leadingIcon = YamrajIcons.Edit)
-                        }
-                        Spacer(Modifier.height(8.dp))
                         YamrajToggleRow(
                             title = "Hide Status Bar on Home",
                             subtitle = "Hide time, signal, and battery on Home",
