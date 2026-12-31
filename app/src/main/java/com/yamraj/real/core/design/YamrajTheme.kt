@@ -330,6 +330,7 @@ fun YamrajRootBackground(
                     Modifier.fillMaxSize()
                 }
                 if (isLiveVideo && wpFile != null) {
+            androidx.compose.runtime.key(activeWpPath) {
                     androidx.compose.ui.viewinterop.AndroidView(
                         modifier = wpMod,
                         factory = { ctx ->
@@ -360,12 +361,14 @@ fun YamrajRootBackground(
                         },
                         update = { _ -> }
                     )
+            }
                 } else if (isAnimatedImg && wpFile != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
                     val ivScale = when (config.wallpaperFit) {
                         "fit" -> android.widget.ImageView.ScaleType.FIT_CENTER
                         "stretch" -> android.widget.ImageView.ScaleType.FIT_XY
                         else -> android.widget.ImageView.ScaleType.CENTER_CROP
                     }
+            androidx.compose.runtime.key(activeWpPath) {
                     androidx.compose.ui.viewinterop.AndroidView(
                         modifier = wpMod,
                         factory = { ctx ->
@@ -385,6 +388,7 @@ fun YamrajRootBackground(
                         },
                         update = { iv -> iv.scaleType = ivScale }
                     )
+            }
                 } else if (config.bgMode == BgMode.WALLPAPER && wp != null) {
                     val wpScale = when (config.wallpaperFit) {
                         "fit" -> ContentScale.Fit
