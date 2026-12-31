@@ -1,6 +1,6 @@
 {
   "_schema": "yamraj.jarvis_room.v1",
-  "_version": "1.0.0",
+  "_version": "1.2.0",
   "theme": {
     "bgCanvas": "#0D1117",
     "bgSurface": "#131922",
@@ -66,8 +66,8 @@
     "vaultKeysLabel": "API Keys",
     "commandPlaceholder": "Goal, command, or prompt...",
     "searchPlaceholder": "Semantic search memory...",
-    "pinPromptTitle": "Security Approval",
-    "pinPromptHint": "Enter security PIN to approve action",
+    "pinPromptTitle": "Action Approval",
+    "pinPromptHint": "Enter approval PIN to continue",
     "hybridRouteLabel": "Local First",
     "autoSpeakLabel": "Auto-Speak",
     "autoFailoverLabel": "Auto-Failover",
@@ -96,7 +96,7 @@
     },
     {
       "id": "mcp",
-      "title": "Tools & Webhooks",
+      "title": "Tools & Hooks",
       "glyph": "⌘",
       "enabled": true
     },
@@ -230,7 +230,7 @@
       "id": "stark_tactical",
       "name": "General Assistant",
       "badge": "AI",
-      "systemPrompt": "Respond concisely like a grounded tactical engineering copilot. Break complex goals into clear numbered Plan, Action, and Verification steps with risk tags."
+      "systemPrompt": "Respond concisely as a practical engineering assistant. Break complex goals into clear numbered steps with risks and checks."
     },
     {
       "id": "build_debugger",
@@ -259,7 +259,7 @@
   "mcp": [
     {
       "id": "mcp_local_termux",
-      "name": "Termux Local Bridge",
+      "name": "Local Termux Server",
       "protocol": "jsonrpc",
       "endpoint": "http://127.0.0.1:8787/mcp",
       "method": "POST",
@@ -313,19 +313,19 @@
   "webhooks": [
     {
       "id": "hook_health_ping",
-      "name": "Render Health Ping",
+      "name": "Custom Health Check",
       "method": "GET",
-      "url": "https://httpbin.org/get",
+      "url": "",
       "bodyTemplate": "",
       "authKeySlot": "webhook_token",
       "authHeader": "Authorization",
       "authPrefix": "Bearer ",
       "riskLevel": "LOW",
-      "description": "Checks endpoint availability and measures round-trip latency.",
+      "description": "Set your own endpoint URL to check availability and latency.",
       "headers": {
         "Accept": "application/json"
       },
-      "enabled": true
+      "enabled": false
     },
     {
       "id": "hook_gh_dispatch",
@@ -351,7 +351,7 @@
       "name": "System Diagnostics",
       "trigger": "status check",
       "riskLevel": "LOW",
-      "description": "Runs live telemetry sweep, checks Sentinel thresholds, and summarizes readiness.",
+      "description": "Runs live telemetry check, evaluates monitor thresholds, and summarizes readiness.",
       "steps": [
         {
           "type": "TELEMETRY_CHECK",
@@ -374,10 +374,10 @@
     },
     {
       "id": "macro_build_check",
-      "name": "CI Build Guard",
+      "name": "Build Status Check",
       "trigger": "check build",
       "riskLevel": "LOW",
-      "description": "Pulls GitHub Actions memory context and invokes GitHub inspector MCP slot.",
+      "description": "Pulls build memory context and checks recent GitHub Actions runs.",
       "steps": [
         {
           "type": "MEMORY_SEARCH",
@@ -399,7 +399,7 @@
     {
       "id": "mem_compile_rule",
       "title": "Compose Icon Rule",
-      "content": "Project has no androidx.compose.material.icons dependency. Always use text glyphs instead of Icons.*.",
+      "content": "Project has no Material Icons dependency; use vector icons from YamrajIcons.",
       "tags": [
         "android",
         "compose",
@@ -411,7 +411,7 @@
     {
       "id": "mem_design_theme",
       "title": "UI Design Preference",
-      "content": "Pitch-dark #0D1117 edge-to-edge canvas, zero hardcode JSON-driven config, visible back arrow on every sub-screen.",
+      "content": "Dark #0D1117 edge-to-edge canvas, config-driven design, consistent back navigation on every sub-screen.",
       "tags": [
         "ui",
         "theme",
@@ -497,8 +497,8 @@
   "phase2Slots": [
     {
       "id": "multi_agent_swarm",
-      "name": "Multi-Agent Swarm Mode",
-      "badge": "BETA",
+      "name": "Multi-Agent Mode",
+      "badge": "Beta",
       "description": "Runs Planner, Debugger/Auditor, and Verifier passes sequentially using active AI providers before presenting final output.",
       "riskLevel": "MEDIUM",
       "enabled": false,
@@ -509,8 +509,8 @@
     },
     {
       "id": "self_healing_autopilot",
-      "name": "Self-Healing Repo Autopilot",
-      "badge": "BETA",
+      "name": "Build Patch Assistant",
+      "badge": "Beta",
       "description": "Watches GitHub Actions runs, pulls failure summary, and drafts a root-cause patch proposal for user approval.",
       "riskLevel": "HIGH",
       "enabled": false,
@@ -522,8 +522,8 @@
     },
     {
       "id": "shadow_sandbox",
-      "name": "Shadow Sandbox (Dry-Run Engine)",
-      "badge": "ACTIVE SLOT",
+      "name": "Dry-Run Preview",
+      "badge": "Active",
       "description": "Previews exact JSON payloads, redacted headers, and target URLs before firing MCP tools or webhooks.",
       "riskLevel": "LOW",
       "enabled": true,
@@ -534,8 +534,8 @@
     },
     {
       "id": "auto_skill_synthesizer",
-      "name": "Auto-Skill Synthesizer",
-      "badge": "ACTIVE SLOT",
+      "name": "Workflow Suggestions",
+      "badge": "Active",
       "description": "Counts repeated command intents in session and promotes them into reusable JSON macro templates.",
       "riskLevel": "LOW",
       "enabled": true,
@@ -545,9 +545,9 @@
     },
     {
       "id": "zero_trust_gate",
-      "name": "Zero-Trust Action Gate & Ledger",
-      "badge": "ACTIVE SLOT",
-      "description": "Enforces approval dialog (and optional SHA-256 PIN check) for Medium/High risk actions and records a hash-chained audit ledger.",
+      "name": "Action Approval Gate",
+      "badge": "Active",
+      "description": "Requires approval (and optional PIN) for medium or high risk actions and records activity.",
       "riskLevel": "LOW",
       "enabled": true,
       "params": {

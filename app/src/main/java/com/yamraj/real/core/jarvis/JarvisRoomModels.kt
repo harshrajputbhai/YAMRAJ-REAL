@@ -619,10 +619,107 @@ object JarvisConfigStore {
             return JarvisRoomConfig(seed)
         }
         return runCatching {
-            JarvisRoomConfig(JSONObject(f.readText(Charsets.UTF_8)))
+            val parsed = JSONObject(f.readText(Charsets.UTF_8))
+            val migrated = migrateIfNeeded(context, parsed)
+            if (migrated) {
+                runCatching { f.writeText(parsed.toString(2), Charsets.UTF_8) }
+            }
+            JarvisRoomConfig(parsed)
         }.getOrElse {
             JarvisRoomConfig(loadAssetSeed(context))
         }
+    }
+
+
+    private fun migrateIfNeeded(context: Context, root: JSONObject): Boolean {
+        val targetVer = "1.2.0"
+        if (root.optString("_version", "1.0.0") == targetVer) return false
+        val seed = loadAssetSeed(context)
+        val seedLabels = seed.optJSONObject("labels")
+        if (seedLabels != null) {
+            val curLabels = root.optJSONObject("labels") ?: JSONObject().also { root.put("labels", it) }
+            val keys = seedLabels.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                curLabels.put(k, seedLabels.optString(k))
+            }
+        }
+        val tabNames = mapOf(
+            "agent" to "Chat",
+            "telemetry" to "Telemetry",
+            "mcp" to "Tools & Hooks",
+            "macros" to "Workflows",
+            "memory" to "Memory",
+            "sentinel" to "Monitors"
+        )
+        root.optJSONArray("tabs")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                tabNames[o.optString("id")]?.let { o.put("title", it) }
+            }
+        }
+        val providerNames = mapOf(
+            "Gemini Frontier" to "Gemini",
+            "Groq Fast Cloud" to "Groq",
+            "OpenRouter Router" to "OpenRouter",
+            "Local Ollama Bridge" to "Ollama (Local)",
+            "Offline Tactical Engine" to "Offline Engine"
+        )
+        val staleDefaults = setOf(
+            "gemini-3.5-flash-lite",
+            "llama-3.3-70b-versatile",
+            "meta-llama/llama-3.3-70b-instruct:free",
+            "qwen2.5:3b"
+        )
+        root.optJSONArray("providers")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val nm = o.optString("name")
+                providerNames[nm]?.let { o.put("name", it) }
+                val slot = o.optString("apiKeySlot")
+                val hasKey = slot.isNotBlank() && JarvisKeyVault.getSecret(context, slot).isNotBlank()
+                if (!hasKey && o.optString("model") in staleDefaults) {
+                    o.put("model", "")
+                }
+            }
+        }
+        root.optJSONArray("personas")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                if (o.optString("id") == "stark_tactical" && o.optString("name") == "Stark Tactical") {
+                    o.put("name", "General Assistant")
+                    o.put("badge", "AI")
+                }
+            }
+        }
+        root.optJSONArray("webhooks")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                if (o.optString("id") == "hook_health_ping" && o.optString("url").contains("httpbin.org")) {
+                    o.put("name", "Custom Health Check")
+                    o.put("url", "")
+                    o.put("enabled", false)
+                }
+            }
+        }
+        val slotUpdates = mapOf(
+            "multi_agent_swarm" to ("Multi-Agent Mode" to "Beta"),
+            "self_healing_autopilot" to ("Build Patch Assistant" to "Beta"),
+            "shadow_sandbox" to ("Dry-Run Preview" to "Active"),
+            "auto_skill_synthesizer" to ("Workflow Suggestions" to "Active"),
+            "zero_trust_gate" to ("Action Approval Gate" to "Active")
+        )
+        root.optJSONArray("phase2Slots")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                slotUpdates[o.optString("id")]?.let { (nm, badge) ->
+                    o.put("name", nm)
+                    o.put("badge", badge)
+                }
+            }
+        }
+        root.put("_version", targetVer)
+        return true
     }
 
     fun saveConfig(context: Context, config: JarvisRoomConfig): Result<Unit> = runCatching {

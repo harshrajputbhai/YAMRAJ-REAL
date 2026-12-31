@@ -377,4 +377,29 @@ object YamrajIcons {
             strokePath("M 4 6.5 L 4 12 L 9.5 12")
         }
     }
+
+    val Backspace: ImageVector by lazy {
+        strokeIcon("Backspace") {
+            strokePath("M 9 6 L 20 6 Q 21 6 21 7 L 21 17 Q 21 18 20 18 L 9 18 L 3.5 12 Z")
+            strokePath("M 12.2 9.5 L 16.8 14.5")
+            strokePath("M 16.8 9.5 L 12.2 14.5")
+        }
+    }
+
+    val Type: ImageVector by lazy {
+        strokeIcon("Type") {
+            strokePath("M 5 5.5 L 19 5.5")
+            strokePath("M 12 5.5 L 12 19.5")
+            strokePath("M 8.5 19.5 L 15.5 19.5")
+            strokePath("M 5 5.5 L 5 8")
+            strokePath("M 19 5.5 L 19 8")
+        }
+    }
+
+    val User: ImageVector by lazy {
+        strokeIcon("User") {
+            strokePath("M 12 4.5 C 14.5 4.5 16.2 6.2 16.2 8.7 C 16.2 11.2 14.5 12.9 12 12.9 C 9.5 12.9 7.8 11.2 7.8 8.7 C 7.8 6.2 9.5 4.5 12 4.5 Z")
+            strokePath("M 4.5 20 C 5.2 16.2 8.2 14.5 12 14.5 C 15.8 14.5 18.8 16.2 19.5 20")
+        }
+    }
 }

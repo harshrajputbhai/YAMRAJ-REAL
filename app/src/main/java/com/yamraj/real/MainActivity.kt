@@ -455,7 +455,12 @@ private fun YamrajAppRoot(
 
     // Smart Back navigation: sub-screens inside Settings return to Settings; tabs return to Home!
     BackHandler(enabled = route != AppRoute.Tab(DockTabId.HOME)) {
-        navigateBack(if (route is AppRoute.Tab) AppRoute.Tab(DockTabId.HOME) else AppRoute.Tab(DockTabId.SETTINGS))
+        val fallbackTab = when (route) {
+            is AppRoute.Tab -> DockTabId.HOME
+            AppRoute.Vault -> DockTabId.SETTINGS
+            AppRoute.Notes, AppRoute.Torch, AppRoute.Battery, AppRoute.Network, AppRoute.Tools, AppRoute.LabsTools -> DockTabId.LABS
+        }
+        navigateBack(AppRoute.Tab(fallbackTab))
     }
 
     fun toggleTorch(nextOn: Boolean? = null, level: Int = torch.currentLevel) {
@@ -477,7 +482,8 @@ private fun YamrajAppRoot(
     }
     val activeDockTab = when (val r = route) {
         is AppRoute.Tab -> r.tab
-        else -> DockTabId.SETTINGS
+        AppRoute.Vault -> DockTabId.SETTINGS
+        AppRoute.Notes, AppRoute.Torch, AppRoute.Battery, AppRoute.Network, AppRoute.Tools, AppRoute.LabsTools -> DockTabId.LABS
     }
 
     YamrajRealTheme(config = config, controller = controller) {
@@ -570,7 +576,17 @@ private fun YamrajAppRoot(
                                 onRoomChange = { labsRoom = it },
                                 onBack = { goBack(DockTabId.HOME) },
                                 backLabel = backLabel,
-                                navEnabled = current == route
+                                navEnabled = current == route,
+                                notesCount = notesCount,
+                                battery = battery,
+                                network = network,
+                                torch = torch,
+                                onOpenNotes = { navigateTo(AppRoute.Notes) },
+                                onOpenTorch = { navigateTo(AppRoute.Torch) },
+                                onOpenBattery = { navigateTo(AppRoute.Battery) },
+                                onOpenNetwork = { navigateTo(AppRoute.Network) },
+                                onOpenTools = { navigateTo(AppRoute.Tools) },
+                                onOpenMotionStage = { navigateTo(AppRoute.LabsTools) }
                             )
                             DockTabId.SETTINGS -> SettingsScreen(
                     onBack = { goBack(DockTabId.HOME) },
@@ -607,13 +623,13 @@ private fun YamrajAppRoot(
                         )
                         AppRoute.LabsTools -> LabsToolsScreen(
                             db = db,
-                            onBack = { goBack(DockTabId.SETTINGS) },
-                    backLabel = backLabel
+                            onBack = { goBack(DockTabId.LABS) },
+                            backLabel = backLabel
                         )
                         AppRoute.Notes -> NotesScreen(
                             db = db,
-                            onBack = { goBack(DockTabId.SETTINGS) },
-                    backLabel = backLabel,
+                            onBack = { goBack(DockTabId.LABS) },
+                            backLabel = backLabel,
                             onCountChanged = { notesCount = it }
                         )
                         AppRoute.Torch -> TorchScreen(
@@ -625,12 +641,12 @@ private fun YamrajAppRoot(
                                     if (torch.isOn) toggleTorch(true, lvl)
                                 }
                             },
-                            onBack = { goBack(DockTabId.SETTINGS) },
+                            onBack = { goBack(DockTabId.LABS) },
                             backLabel = backLabel
                         )
-                        AppRoute.Battery -> BatteryScreen(battery, { goBack(DockTabId.SETTINGS) }, backLabel)
-                        AppRoute.Network -> NetworkScreen(network, { goBack(DockTabId.SETTINGS) }, backLabel)
-                        AppRoute.Tools -> ToolsScreen({ goBack(DockTabId.SETTINGS) }, backLabel)
+                        AppRoute.Battery -> BatteryScreen(battery, { goBack(DockTabId.LABS) }, backLabel)
+                        AppRoute.Network -> NetworkScreen(network, { goBack(DockTabId.LABS) }, backLabel)
+                        AppRoute.Tools -> ToolsScreen({ goBack(DockTabId.LABS) }, backLabel)
                     }
                 
                     }

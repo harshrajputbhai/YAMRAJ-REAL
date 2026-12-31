@@ -599,7 +599,7 @@ fun SettingsScreen(
             hubHeader = {
                 YamrajTopBar(
                     title = config.brand.labelFor(DockTabId.SETTINGS),
-                    subtitle = "",
+                    subtitle = "Customize app, appearance, and security",
                     onBack = onBack,
                     backLabel = backLabel
                 )
@@ -610,62 +610,13 @@ fun SettingsScreen(
                 textPrimary = Color(config.textPrimary),
                 textSecondary = Color(config.textSecondary),
                 pillarIcons = mapOf(
-                    SettingsPillar.IDENTITY to YamrajIcons.Edit,
+                    SettingsPillar.IDENTITY to YamrajIcons.User,
                     SettingsPillar.APPEARANCE to YamrajIcons.Layers,
-                    SettingsPillar.TYPOGRAPHY to YamrajIcons.Edit,
-                    SettingsPillar.MOTION to YamrajIcons.Archive,
+                    SettingsPillar.TYPOGRAPHY to YamrajIcons.Type,
+                    SettingsPillar.MOTION to YamrajIcons.Volume,
                     SettingsPillar.SECURITY to YamrajIcons.Shield
                 ),
                 identityContent = {
-YamrajSectionCard(padding = 6.dp) {
-                        SettingsNavRow(
-                            icon = YamrajIcons.Notes,
-                            tint = Color(config.accentSecondary),
-                            title = "Notes",
-                            subtitle = "Local notes and Markdown export",
-                            badge = "$notesCount",
-                            onClick = { onOpenDestination(SettingsDestination.NOTES) }
-                        )
-                    }
-
-                    YamrajSectionCard(padding = 6.dp) {
-                        SettingsNavRow(
-                            icon = YamrajIcons.Torch,
-                            tint = Color(config.warningColor),
-                            title = "Flashlight",
-                            subtitle = "Brightness control and screen light",
-                            badge = if (torch.isOn) "ON" else "OFF",
-                            onClick = { onOpenDestination(SettingsDestination.TORCH) }
-                        )
-                        RowDivider()
-                        SettingsNavRow(
-                            icon = YamrajIcons.Battery,
-                            tint = if (battery.percent <= 20 && !battery.isCharging) Color(config.dangerColor) else Color(config.successColor),
-                            title = "Battery",
-                            subtitle = battery.statusLabel,
-                            badge = "${battery.percent}%",
-                            onClick = { onOpenDestination(SettingsDestination.BATTERY) }
-                        )
-                        RowDivider()
-                        SettingsNavRow(
-                            icon = YamrajIcons.Network,
-                            tint = if (network.hasValidatedInternet) Color(config.accentSecondary) else Color(config.warningColor),
-                            title = "Network",
-                            subtitle = if (network.hasValidatedInternet) "Connected" else "Offline",
-                            badge = network.shortLabel,
-                            onClick = { onOpenDestination(SettingsDestination.NETWORK) }
-                        )
-                        RowDivider()
-                        SettingsNavRow(
-                            icon = YamrajIcons.Cpu,
-                            tint = Color(config.textPrimary),
-                            title = "Device Info",
-                            subtitle = "Hardware details and color utilities",
-                            badge = "API ${Build.VERSION.SDK_INT}",
-                            onClick = { onOpenDestination(SettingsDestination.TOOLS) }
-                        )
-                    }
-
                     YamrajSectionCard {
                         YamrajToggleRow(
                             title = "Hide Status Bar on Home",
@@ -1069,6 +1020,10 @@ YamrajPrimaryButton(text = "Import", onClick = { paletteImportLauncher.launch(ar
 
                     YamrajSectionCard {
                         Text("Glass & Effects", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                        Spacer(Modifier.height(8.dp))
+                        YamrajSegmentedControl(GpuTier.entries.map { it.label }, GpuTier.entries.indexOf(config.glass.gpuTier), { idx -> ctrl.updateConfig { it.copy(glass = it.glass.copy(gpuTier = GpuTier.entries[idx])) } })
+                        Spacer(Modifier.height(6.dp))
+                        Text("Blur: ${if (LiquidGlassEngine.supportsBackdropBlur) "Supported" else "Unavailable"}  •  AGSL: ${if (LiquidGlassEngine.supportsAgslShaders) "Supported" else "Unavailable"}", style = MaterialTheme.typography.labelSmall, color = Color(config.textMuted))
                         Spacer(Modifier.height(6.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             YamrajPrimaryButton(text = "Export", onClick = { vfxExportLauncher.launch("yamraj_vfx.json") }, outlined = true, modifier = Modifier.weight(1f))
@@ -1139,7 +1094,6 @@ YamrajSectionCard {
                         Spacer(Modifier.height(4.dp))
                         Text("Custom fonts set in Identity remain unchanged.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                         Spacer(Modifier.height(10.dp))
-                        Spacer(Modifier.height(10.dp))
                         YamrajToggleRow("Monospace Numbers", config.useSystemMonoForNumbers, { m -> ctrl.updateConfig { it.copy(useSystemMonoForNumbers = m) } }, subtitle = "Use fixed-width digits for alignment")
                         Spacer(Modifier.height(10.dp))
                         YamrajPrimaryButton("Import Font (.ttf / .otf)", { fontPicker.launch(arrayOf("*/*")) }, icon = YamrajIcons.Plus, outlined = true, modifier = Modifier.fillMaxWidth())
@@ -1191,8 +1145,8 @@ YamrajSectionCard {
                 SettingsNavRow(
                             icon = YamrajIcons.Labs,
                             tint = Color(config.accentColor),
-                            title = "Animation Effects",
-                            subtitle = "Animations & effects",
+                            title = "Motion Stage",
+                            subtitle = "Live animations, assets, and custom shaders",
                             badge = config.anim.heroPreset.label,
                             onClick = { onOpenDestination(SettingsDestination.LABS_TOOLS) }
                         )
@@ -1220,7 +1174,7 @@ YamrajSectionCard {
                     }
 
                     YamrajSectionCard {
-                        Row(verticalAlignment = Alignment.CenterVertically) { Icon(YamrajIcons.Volume, null, tint = Color(config.accentColor), modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp)); Text("System Sounds", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary)) }
+                        Row(verticalAlignment = Alignment.CenterVertically) { com.yamraj.real.ui.components.YamrajIconBadge(YamrajIcons.Volume, Color(config.accentColor), size = 32.dp, iconSize = 17.dp, cornerRadius = 9.dp); Spacer(Modifier.width(8.dp)); Text("System Sounds", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary)) }
                         Spacer(Modifier.height(6.dp))
                         YamrajToggleRow("UI Sound Effects", config.sound.enabled, { e -> ctrl.updateConfig { it.copy(sound = it.sound.copy(enabled = e)) } })
                         YamrajToggleRow("Respect Silent / Vibrate Mode", config.sound.respectRingerMode, { r -> ctrl.updateConfig { it.copy(sound = it.sound.copy(respectRingerMode = r)) } })
@@ -1248,26 +1202,6 @@ YamrajSectionCard {
                         }
                     }
 
-YamrajSectionCard(accentHighlight = config.glass.gpuTier == GpuTier.ULTRA) {
-                        Row(verticalAlignment = Alignment.CenterVertically) { Icon(YamrajIcons.Layers, null, tint = Color(config.accentColor), modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp)); Text("Visual Effects Quality", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary)) }
-                        Spacer(Modifier.height(4.dp))
-                        // Removed empty spacer text
-                        Spacer(Modifier.height(10.dp))
-                        YamrajSegmentedControl(GpuTier.entries.map { it.label }, GpuTier.entries.indexOf(config.glass.gpuTier), { idx -> ctrl.updateConfig { it.copy(glass = it.glass.copy(gpuTier = GpuTier.entries[idx])) } })
-                        Spacer(Modifier.height(8.dp))
-                        Text("Blur: ${if (LiquidGlassEngine.supportsBackdropBlur) "Supported" else "Unavailable"}  •  AGSL: ${if (LiquidGlassEngine.supportsAgslShaders) "Supported" else "Unavailable"}", style = MaterialTheme.typography.labelSmall, color = Color(config.textMuted))
-                        Spacer(Modifier.height(8.dp))
-                        YamrajSlider(config.glass.backdropBlurDp, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(backdropBlurDp = v)) } }, valueRange = 0f..42f, label = "Blur Radius", valueLabel = "${config.glass.backdropBlurDp.toInt()} dp")
-                        YamrajSlider(config.glass.shaderIntensity, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(shaderIntensity = v)) } }, valueRange = 0f..0.85f, label = "Shader Intensity", valueLabel = "${(config.glass.shaderIntensity * 100).toInt()}%")
-                        YamrajSlider(config.glass.shaderSpeed, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(shaderSpeed = v)) } }, valueRange = 0.1f..2.2f, label = "Shader Speed", valueLabel = String.format(Locale.US, "%.2fx", config.glass.shaderSpeed))
-                        YamrajSlider(config.glass.iridescence, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(iridescence = v)) } }, valueRange = 0f..1f, label = "Iridescence", valueLabel = "${(config.glass.iridescence * 100).toInt()}%")
-                        YamrajSlider(config.glass.grainOpacity, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(grainOpacity = v)) } }, valueRange = 0f..0.14f, label = "Grain", valueLabel = "${(config.glass.grainOpacity * 100).toInt()}%")
-            Spacer(Modifier.height(10.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                YamrajPrimaryButton(text = "Export", onClick = { vfxExportLauncher.launch("yamraj_vfx.json") }, outlined = true, modifier = Modifier.weight(1f))
-                YamrajPrimaryButton(text = "Import", onClick = { vfxImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
-            }
-            }
 
                     YamrajSectionCard {
                         Text("Touch Feedback", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
@@ -1296,7 +1230,7 @@ YamrajSectionCard(accentHighlight = config.glass.gpuTier == GpuTier.ULTRA) {
                 scrollable = false
             )
         },
-        backIcon = YamrajIcons.Archive,
+        backIcon = YamrajIcons.Back,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)

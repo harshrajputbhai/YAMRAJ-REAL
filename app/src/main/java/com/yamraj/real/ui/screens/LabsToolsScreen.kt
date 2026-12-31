@@ -129,82 +129,6 @@ fun LabsToolsScreen(
 
     LaunchedEffect(config.anim.activeAssetId) { reloadAssets() }
 
-    val sfxExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) {
-            val modJson = com.yamraj.real.core.design.ModulePresetIO.extractModuleJson(config.toJson(), "sfx")
-            com.yamraj.real.core.design.ModulePresetIO.writeJson(context, uri, modJson)
-                .onSuccess { ctrl.notifyToast("Sound JSON exported") }
-                .onFailure { ctrl.notifyToast("Export failed: ${it.message}") }
-        }
-    }
-    val sfxImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            com.yamraj.real.core.design.ModulePresetIO.readJson(context, uri)
-                .onSuccess { incoming ->
-                    val merged = com.yamraj.real.core.design.ModulePresetIO.mergeModuleJson(config.toJson(), incoming)
-                    ctrl.updateConfig { com.yamraj.real.core.design.ThemeConfig.fromJson(merged) }
-                    ctrl.notifyToast("Sound JSON imported")
-                }
-                .onFailure { ctrl.notifyToast("Import failed: ${it.message}") }
-        }
-    }
-    val motionExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) {
-            val modJson = com.yamraj.real.core.design.ModulePresetIO.extractModuleJson(config.toJson(), "motion")
-            com.yamraj.real.core.design.ModulePresetIO.writeJson(context, uri, modJson)
-                .onSuccess { ctrl.notifyToast("Motion JSON exported") }
-                .onFailure { ctrl.notifyToast("Export failed: ${it.message}") }
-        }
-    }
-    val motionImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            com.yamraj.real.core.design.ModulePresetIO.readJson(context, uri)
-                .onSuccess { incoming ->
-                    val merged = com.yamraj.real.core.design.ModulePresetIO.mergeModuleJson(config.toJson(), incoming)
-                    ctrl.updateConfig { com.yamraj.real.core.design.ThemeConfig.fromJson(merged) }
-                    ctrl.notifyToast("Motion JSON imported")
-                }
-                .onFailure { ctrl.notifyToast("Import failed: ${it.message}") }
-        }
-    }
-    val hapticsLabExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) {
-            val modJson = com.yamraj.real.core.design.ModulePresetIO.extractModuleJson(config.toJson(), "haptics")
-            com.yamraj.real.core.design.ModulePresetIO.writeJson(context, uri, modJson)
-                .onSuccess { ctrl.notifyToast("Haptics JSON exported") }
-                .onFailure { ctrl.notifyToast("Export failed: ${it.message}") }
-        }
-    }
-    val hapticsLabImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            com.yamraj.real.core.design.ModulePresetIO.readJson(context, uri)
-                .onSuccess { incoming ->
-                    val merged = com.yamraj.real.core.design.ModulePresetIO.mergeModuleJson(config.toJson(), incoming)
-                    ctrl.updateConfig { com.yamraj.real.core.design.ThemeConfig.fromJson(merged) }
-                    ctrl.notifyToast("Haptics JSON imported")
-                }
-                .onFailure { ctrl.notifyToast("Import failed: ${it.message}") }
-        }
-    }
-    val surfaceExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) {
-            val modJson = com.yamraj.real.core.design.ModulePresetIO.extractModuleJson(config.toJson(), "surface")
-            com.yamraj.real.core.design.ModulePresetIO.writeJson(context, uri, modJson)
-                .onSuccess { ctrl.notifyToast("Surface JSON exported") }
-                .onFailure { ctrl.notifyToast("Export failed: ${it.message}") }
-        }
-    }
-    val surfaceImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            com.yamraj.real.core.design.ModulePresetIO.readJson(context, uri)
-                .onSuccess { incoming ->
-                    val merged = com.yamraj.real.core.design.ModulePresetIO.mergeModuleJson(config.toJson(), incoming)
-                    ctrl.updateConfig { com.yamraj.real.core.design.ThemeConfig.fromJson(merged) }
-                    ctrl.notifyToast("Surface JSON imported")
-                }
-                .onFailure { ctrl.notifyToast("Import failed: ${it.message}") }
-        }
-    }
     val agslExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) {
             runCatching {
@@ -450,12 +374,7 @@ fun LabsToolsScreen(
             }
 
             YamrajSectionCard {
-                Text("Click Sound Effects", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
-                Spacer(Modifier.height(6.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    YamrajPrimaryButton(text = "Export", onClick = { sfxExportLauncher.launch("yamraj_sound.json") }, outlined = true, modifier = Modifier.weight(1f))
-YamrajPrimaryButton(text = "Import", onClick = { sfxImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
-                }
+                Text("Sound Tester", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                 Spacer(Modifier.height(4.dp))
                 Text("Synthesized 16-bit PCM clicks (44.1 kHz) synced with device haptics", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                 Spacer(Modifier.height(10.dp))
@@ -478,14 +397,10 @@ YamrajPrimaryButton(text = "Import", onClick = { sfxImportLauncher.launch(arrayO
 
             YamrajSectionCard {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Spring Playground", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                    Text("Spring Physics Tester", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                     Text("${config.motion.effectiveDuration(360)}ms", style = FontManager.tabular(MaterialTheme.typography.labelMedium, mono), color = accent)
                 }
-            Spacer(Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                YamrajPrimaryButton(text = "Export", onClick = { motionExportLauncher.launch("yamraj_motion.json") }, outlined = true, modifier = Modifier.weight(1f))
-                YamrajPrimaryButton(text = "Import", onClick = { motionImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
-            }
+
                 Spacer(Modifier.height(8.dp))
                 BoxWithConstraints(
                     modifier = Modifier.fillMaxWidth().height(54.dp).clip(CircleShape).background(Color(config.surfaceElevated), CircleShape).border(BorderStroke(1.dp, Color(config.borderColor)), CircleShape)
@@ -514,12 +429,7 @@ YamrajPrimaryButton(text = "Import", onClick = { sfxImportLauncher.launch(arrayO
             }
 
             YamrajSectionCard {
-                Text("Haptic Feedback", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
-                Spacer(Modifier.height(6.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    YamrajPrimaryButton(text = "Export", onClick = { hapticsLabExportLauncher.launch("yamraj_haptics.json") }, outlined = true, modifier = Modifier.weight(1f))
-YamrajPrimaryButton(text = "Import", onClick = { hapticsLabImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
-                }
+                Text("Haptics Tester", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                 Spacer(Modifier.height(4.dp))
                 Text("Motor: ${motor.summary}", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                 Spacer(Modifier.height(10.dp))
@@ -541,12 +451,7 @@ YamrajPrimaryButton(text = "Import", onClick = { hapticsLabImportLauncher.launch
             }
 
             YamrajSectionCard {
-                Text("Surface Modes", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
-                Spacer(Modifier.height(6.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    YamrajPrimaryButton(text = "Export", onClick = { surfaceExportLauncher.launch("yamraj_surface.json") }, outlined = true, modifier = Modifier.weight(1f))
-YamrajPrimaryButton(text = "Import", onClick = { surfaceImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
-                }
+                Text("Material Preview", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                 Spacer(Modifier.height(10.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SurfaceMode.entries.forEach { mode ->

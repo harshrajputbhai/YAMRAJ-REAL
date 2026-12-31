@@ -1,4 +1,6 @@
 package com.yamraj.real.ui.screens
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
@@ -69,7 +71,17 @@ fun LabsScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     backLabel: String = "Home",
-    navEnabled: Boolean = true
+    navEnabled: Boolean = true,
+    notesCount: Int = 0,
+    battery: com.yamraj.real.core.hardware.BatterySnapshot? = null,
+    network: com.yamraj.real.core.hardware.NetworkSnapshot? = null,
+    torch: com.yamraj.real.core.hardware.TorchState? = null,
+    onOpenNotes: () -> Unit = {},
+    onOpenTorch: () -> Unit = {},
+    onOpenBattery: () -> Unit = {},
+    onOpenNetwork: () -> Unit = {},
+    onOpenTools: () -> Unit = {},
+    onOpenMotionStage: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val config = LocalYamrajConfig.current
@@ -228,48 +240,118 @@ fun LabsScreen(
                 modifier = modifier
                     .fillMaxSize()
                     .background(Color.Transparent)
+                    .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 20.dp)
                     .padding(bottom = dockClearance),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (onBack != null) {
+                    if (onBack != null) {
                         YamrajGlassBackButton(label = backLabel, onClick = onBack)
                         Spacer(Modifier.width(12.dp))
                     }
-                        Column {
-                            Text(
-                                text = tabLabel,
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = Color(config.textPrimary)
-                            )
-                        }
-                    }
-                Spacer(Modifier.height(6.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color(config.surfaceElevated))
-                        .border(BorderStroke(1.dp, Color(config.accentColor)), RoundedCornerShape(16.dp))
-                        .clickable { onRoomChange("jarvis") }
-                        .padding(16.dp)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column {
                         Text(
-                            text = "JARVIS ROOM",
-                            style = MaterialTheme.typography.titleMedium,
+                            text = tabLabel,
+                            style = MaterialTheme.typography.headlineMedium,
                             color = Color(config.textPrimary)
                         )
                         Text(
-                            text = "",
+                            text = "Assistant, utilities, and creative stage",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(config.textSecondary)
                         )
                     }
                 }
-                                            }
+
+                Text(
+                    text = "Assistant",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color(config.textSecondary),
+                    modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+                )
+                com.yamraj.real.ui.components.YamrajSectionCard(padding = 6.dp, accentHighlight = true) {
+                    LabsHubRow(
+                        icon = YamrajIcons.Sparkle,
+                        tint = Color(config.accentColor),
+                        title = "JARVIS ROOM",
+                        subtitle = "AI chat, providers, tools, and memory",
+                        badge = "AI",
+                        onClick = { onRoomChange("jarvis") }
+                    )
+                }
+
+                Text(
+                    text = "Utilities",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color(config.textSecondary),
+                    modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+                )
+                com.yamraj.real.ui.components.YamrajSectionCard(padding = 6.dp) {
+                    LabsHubRow(
+                        icon = YamrajIcons.Notes,
+                        tint = Color(config.accentSecondary),
+                        title = "Notes",
+                        subtitle = "Local notes and Markdown export",
+                        badge = "$notesCount",
+                        onClick = onOpenNotes
+                    )
+                    LabsRowDivider()
+                    LabsHubRow(
+                        icon = YamrajIcons.Torch,
+                        tint = Color(config.warningColor),
+                        title = "Flashlight",
+                        subtitle = "Brightness control and screen light",
+                        badge = if (torch?.isOn == true) "ON" else "OFF",
+                        onClick = onOpenTorch
+                    )
+                    LabsRowDivider()
+                    LabsHubRow(
+                        icon = YamrajIcons.Battery,
+                        tint = if (battery != null && battery.percent <= 20 && !battery.isCharging) Color(config.dangerColor) else Color(config.successColor),
+                        title = "Battery",
+                        subtitle = battery?.statusLabel ?: "Battery status and temperature",
+                        badge = if (battery != null) "${battery.percent}%" else "--",
+                        onClick = onOpenBattery
+                    )
+                    LabsRowDivider()
+                    LabsHubRow(
+                        icon = YamrajIcons.Network,
+                        tint = if (network?.hasValidatedInternet == true) Color(config.accentSecondary) else Color(config.warningColor),
+                        title = "Network",
+                        subtitle = if (network?.hasValidatedInternet == true) "Connected" else "Offline",
+                        badge = network?.shortLabel ?: "--",
+                        onClick = onOpenNetwork
+                    )
+                    LabsRowDivider()
+                    LabsHubRow(
+                        icon = YamrajIcons.Cpu,
+                        tint = Color(config.textPrimary),
+                        title = "Device Info",
+                        subtitle = "Hardware details and system shortcuts",
+                        badge = "API ${android.os.Build.VERSION.SDK_INT}",
+                        onClick = onOpenTools
+                    )
+                }
+
+                Text(
+                    text = "Creative",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color(config.textSecondary),
+                    modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+                )
+                com.yamraj.real.ui.components.YamrajSectionCard(padding = 6.dp) {
+                    LabsHubRow(
+                        icon = YamrajIcons.Layers,
+                        tint = Color(config.accentColor),
+                        title = "Motion Stage",
+                        subtitle = "Live animations, assets, and shaders",
+                        badge = config.anim.heroPreset.label,
+                        onClick = onOpenMotionStage
+                    )
+                }
+            }
         }
     }
 
@@ -285,4 +367,76 @@ fun LabsScreen(
             ctrl.sound(SoundEvent.VAULT_UNLOCK)
         }
     }
+}
+
+@Composable
+private fun LabsHubRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: Color,
+    title: String,
+    subtitle: String,
+    badge: String,
+    onClick: () -> Unit
+) {
+    val config = LocalYamrajConfig.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        com.yamraj.real.ui.components.YamrajIconBadge(
+            icon = icon,
+            tint = tint,
+            size = 38.dp,
+            iconSize = 19.dp,
+            cornerRadius = 11.dp
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = Color(config.textPrimary),
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(config.textSecondary),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(Color(config.surfaceElevated))
+                .border(BorderStroke(1.dp, Color(config.borderColor)), CircleShape)
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+        ) {
+            Text(
+                text = badge,
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(config.textSecondary),
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun LabsRowDivider() {
+    val config = LocalYamrajConfig.current
+    androidx.compose.material3.HorizontalDivider(
+        modifier = Modifier.padding(start = 60.dp, end = 10.dp),
+        thickness = 1.dp,
+        color = Color(config.borderColor).copy(alpha = 0.45f)
+    )
 }

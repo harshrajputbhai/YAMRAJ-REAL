@@ -1211,13 +1211,13 @@ fun JarvisRoomScreen(
                 contentAlignment = Alignment.Center
             ) {
                 JarvisCard(theme, borderColor = theme.accentWarning) {
-                    Text("Encrypted Keystore API Vault", color = theme.accentWarning, fontSize = theme.bodySp.sp, fontWeight = FontWeight.Bold)
-                    Text("Stored via Android Keystore AES-256-GCM (excluded from JSON exports).", color = theme.textMuted, fontSize = theme.chipSp.sp)
+                    Text("API Keys", color = theme.accentWarning, fontSize = theme.bodySp.sp, fontWeight = FontWeight.Bold)
+                    Text("Encrypted locally with Android Keystore (never exported).", color = theme.textMuted, fontSize = theme.chipSp.sp)
                     Spacer(Modifier.height(8.dp))
                     Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         slots.forEach { slot ->
                             Column {
-                                Text(slot, color = theme.textSecondary, fontSize = theme.chipSp.sp, fontFamily = FontFamily.Monospace)
+                                Text(formatApiKeySlotLabel(slot), color = theme.textSecondary, fontSize = theme.chipSp.sp, fontWeight = FontWeight.Medium)
                                 JarvisTextField(
                                     value = drafts[slot].orEmpty(),
                                     onValueChange = { drafts = drafts + (slot to it) },
@@ -1236,17 +1236,28 @@ fun JarvisRoomScreen(
                             savedDrafts.forEach { (slot, value) -> JarvisKeyVault.putSecret(context, slot, value) }
                             ledger = JarvisConfigStore.appendLedger(context, ledger, "VAULT_KEYS", "MEDIUM", "OK", "Updated ${savedDrafts.size} slot(s)")
                             showVaultModal = false
-                            toast("Keys sealed — checking top models...")
+                            toast("Keys saved — verifying live models...")
                             scope.launch {
-                                val updates = mutableMapOf<String, String>()
-                                config.providers.forEach { p ->
-                                    val key = savedDrafts[p.apiKeySlot].orEmpty()
-                                    if (key.isNotBlank() && p.format != "offline") {
-                                        val top = JarvisRouterEngine.discoverTopModel(p, key)
+                                val (updates, verifiedCount) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    val map = mutableMapOf<String, String>()
+                                    var okCount = 0
+                                    config.providers.forEach { p ->
+                                        if (p.format == "local_offline") return@forEach
+                                        val key = savedDrafts[p.apiKeySlot].orEmpty()
+                                        val canCheck = key.isNotBlank() || p.id == "local_ollama"
+                                        if (!canCheck) {
+                                            map[p.id] = ""
+                                            return@forEach
+                                        }
+                                        val top = runCatching { JarvisRouterEngine.discoverTopModel(p, key) }.getOrNull()
                                         if (!top.isNullOrBlank()) {
-                                            updates[p.id] = top
+                                            map[p.id] = top
+                                            okCount++
+                                        } else {
+                                            map[p.id] = ""
                                         }
                                     }
+                                    map to okCount
                                 }
                                 if (updates.isNotEmpty()) {
                                     commitConfig(config.mutate { root ->
@@ -1254,11 +1265,10 @@ fun JarvisRoomScreen(
                                         for (i in 0 until arr.length()) {
                                             val obj = arr.optJSONObject(i) ?: continue
                                             val pid = obj.optString("id")
-                                            val best = updates[pid]
-                                            if (best != null) obj.put("model", best)
+                                            if (pid in updates) obj.put("model", updates[pid].orEmpty())
                                         }
                                     })
-                                    toast("Auto-selected ${updates.size} top model(s)")
+                                    toast(if (verifiedCount > 0) "Verified $verifiedCount provider(s)" else "No live models verified")
                                 }
                             }
                         }
@@ -1546,3 +1556,14 @@ private fun JarvisTextField(
     }
 }
 
+private fun formatApiKeySlotLabel(slot: String): String = when (slot) {
+    "gemini_api_key" -> "Gemini API Key"
+    "groq_api_key" -> "Groq API Key"
+    "openrouter_api_key" -> "OpenRouter API Key"
+    "ollama_token" -> "Ollama Token (Optional)"
+    "github_pat" -> "GitHub Token"
+    "termux_bridge_token" -> "Termux Server Token"
+    "webhook_token" -> "Webhook Token"
+    else -> slot.replace('_', ' ').split(' ').filter { it.isNotBlank() }
+        .joinToString(" ") { it.replaceFirstChar { ch -> ch.uppercase() } }
+}

@@ -273,18 +273,18 @@ fun SecurityPrivacyScreen(
                     trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                         if (area.isManual) {
-                            Text(
-                                text = "✕",
-                                color = Color(config.textSecondary),
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
+                            androidx.compose.material3.Icon(
+                                imageVector = com.yamraj.real.core.design.YamrajIcons.Close,
+                                contentDescription = "Remove",
+                                tint = Color(config.textSecondary),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
                                     .clickable {
                                         ctrl.haptic(HapticKind.TICK)
                                         SecurityRegistry.removeManualTarget(context, area.id)
                                     }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .padding(8.dp)
+                                    .size(18.dp)
                             )
                         }
                         Switch(

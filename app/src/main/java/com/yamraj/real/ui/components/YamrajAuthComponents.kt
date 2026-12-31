@@ -320,7 +320,7 @@ fun YamrajPinPad(
                                         .clickable { ctrl.haptic(HapticKind.TICK); onBackspace() },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text("⌫", color = Color(config.textPrimary), fontSize = 20.sp, fontWeight = FontWeight.Medium)
+                                    androidx.compose.material3.Icon(imageVector = com.yamraj.real.core.design.YamrajIcons.Backspace, contentDescription = "Backspace", tint = Color(config.textPrimary), modifier = Modifier.size(22.dp))
                                 }
                             }
                             else -> {

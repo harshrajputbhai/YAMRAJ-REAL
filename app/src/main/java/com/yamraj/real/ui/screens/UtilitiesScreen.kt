@@ -165,7 +165,7 @@ fun TorchScreen(torch: TorchState, onToggle: () -> Unit, onSetLevel: (Int) -> Un
                         accentColor = activeColor
                     )
                 } else {
-                    Text("This device or One UI build exposes ON/OFF torch only.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
+                    Text("This device supports on/off flashlight only.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                 }
             }
             YamrajSectionCard {
@@ -324,7 +324,7 @@ fun ToolsScreen(onBack: () -> Unit, backLabel: String = "Settings") {
         })
         Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             YamrajSectionCard {
-                Row(verticalAlignment = Alignment.CenterVertically) { Icon(YamrajIcons.Cpu, null, tint = Color(config.accentColor), modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp)); Text("Device Info", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary)) }
+                Row(verticalAlignment = Alignment.CenterVertically) { com.yamraj.real.ui.components.YamrajIconBadge(YamrajIcons.Cpu, Color(config.accentColor), size = 32.dp, iconSize = 17.dp, cornerRadius = 9.dp); Spacer(Modifier.width(10.dp)); Text("Device Info", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary)) }
                 Spacer(Modifier.height(10.dp))
                 SpecRow("Model", specs.manufacturerModel); SpecDivider()
                 SpecRow("OS", specs.androidVersion); SpecDivider()
@@ -335,9 +335,9 @@ fun ToolsScreen(onBack: () -> Unit, backLabel: String = "Settings") {
                 SpecRow("RAM", specs.ramSummary); SpecDivider()
                 SpecRow("Storage", specs.storageSummary); SpecDivider()
                 SpecRow("Haptics Motor", motor.summary); SpecDivider()
-                SpecRow("AGSL Shaders", if (LiquidGlassEngine.supportsAgslShaders) "Supported" else "Fallback"); SpecDivider()
+                SpecRow("AGSL Shaders", if (LiquidGlassEngine.supportsAgslShaders) "Supported" else "Unavailable"); SpecDivider()
                 SpecRow("Safe-Boot Guard", if (crashCount == 0) "Healthy" else "$crashCount crash(es)"); SpecDivider()
-                SpecRow("Shizuku Slot", if (shizuku.installed) "v${shizuku.versionName}" else "Not installed")
+                SpecRow("Shizuku", if (shizuku.installed) "v${shizuku.versionName}" else "Not installed")
             }
 
             var showAddShortcutDialog by remember { mutableStateOf(false) }
@@ -425,7 +425,7 @@ fun ToolsScreen(onBack: () -> Unit, backLabel: String = "Settings") {
                                 persistShortcuts(customShortcuts.filterIndexed { i, _ -> i != idx })
                                 ctrl.notifyToast("Removed $label")
                             }) {
-                                Text("✕", color = Color(config.textSecondary))
+                                Icon(YamrajIcons.Close, contentDescription = "Remove", tint = Color(config.textSecondary), modifier = Modifier.size(18.dp))
                             }
                         }
                     }

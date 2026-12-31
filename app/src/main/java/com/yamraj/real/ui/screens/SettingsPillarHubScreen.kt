@@ -57,11 +57,11 @@ enum class SettingsPillar(
     val subtitle: String,
     val badge: String
 ) {
-    IDENTITY("identity", "Identity", "App title, navigation bar, and presets", "Brand"),
-    APPEARANCE("appearance", "Appearance", "Themes, colors, and visual style", "Visual"),
-    TYPOGRAPHY("typography", "Font & Display", "Manage fonts, text size, and spacing", "Fonts"),
-    MOTION("motion", "Sounds & Haptics", "Touch feedback, motion, and audio", "Physics"),
-    SECURITY("security", "Security", "Biometric Lock, Vault & Backup", "System")
+    IDENTITY("identity", "Identity", "App title, navigation bar, and status bar", "App"),
+    APPEARANCE("appearance", "Appearance", "Themes, colors, glass, and layout", "Theme"),
+    TYPOGRAPHY("typography", "Typography", "Fonts, text size, and spacing", "Text"),
+    MOTION("motion", "Motion & Sound", "Animations, sounds, and haptics", "Feel"),
+    SECURITY("security", "Security & Privacy", "App lock, vault, and encryption", "Privacy")
 }
 
 data class PillarStyleToken(
@@ -181,7 +181,7 @@ fun SettingsPillarHubScreen(
                         ) {
                             YamrajProtectedGate(
                     id = "settings_${pillar.name.lowercase()}",
-                    title = pillar.name.lowercase().replaceFirstChar { it.uppercase() },
+                    title = pillar.title,
                     subtitle = "Settings section",
                     defaultLocked = false
                 ) {
@@ -232,24 +232,18 @@ private fun SettingsPillarCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(style.accentColor.copy(alpha = 0.16f))
-            ) {
-                if (icon != null) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = pillar.title,
-                        tint = style.accentColor,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
+            if (icon != null) {
+                com.yamraj.real.ui.components.YamrajIconBadge(
+                    icon = icon,
+                    tint = style.accentColor,
+                    contentDescription = pillar.title,
+                    size = 40.dp,
+                    iconSize = 20.dp,
+                    cornerRadius = 12.dp
+                )
             }
             Text(
-                text = pillar.badge.uppercase(),
+                text = pillar.badge,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Medium,
                 color = style.accentColor,
