@@ -246,6 +246,121 @@ fun SettingsScreen(
                 .onFailure { ctrl.notifyToast("Export failed: ${it.message}") }
         }
     }
+    val bgExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val modJson = ModulePresetIO.extractModuleJson(config.toJson(), "background")
+            ModulePresetIO.writeJson(context, uri, modJson)
+                .onSuccess { ctrl.notifyToast("Background JSON exported") }
+                .onFailure { ctrl.notifyToast("Export failed: ${it.message}") }
+        }
+    }
+    val bgImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            ModulePresetIO.readJson(context, uri)
+                .onSuccess { incoming ->
+                    val merged = ModulePresetIO.mergeModuleJson(config.toJson(), incoming)
+                    ctrl.updateConfig { ThemeConfig.fromJson(merged) }
+                    ctrl.notifyToast("Background JSON imported")
+                }
+                .onFailure { ctrl.notifyToast("Import failed: ${it.message}") }
+        }
+    }
+    val paletteExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val modJson = ModulePresetIO.extractModuleJson(config.toJson(), "palette")
+            ModulePresetIO.writeJson(context, uri, modJson)
+                .onSuccess { ctrl.notifyToast("Palette JSON exported") }
+                .onFailure { ctrl.notifyToast("Export failed: ${it.message}") }
+        }
+    }
+    val paletteImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            ModulePresetIO.readJson(context, uri)
+                .onSuccess { incoming ->
+                    val merged = ModulePresetIO.mergeModuleJson(config.toJson(), incoming)
+                    ctrl.updateConfig { ThemeConfig.fromJson(merged) }
+                    ctrl.notifyToast("Palette JSON imported")
+                }
+                .onFailure { ctrl.notifyToast("Import failed: ${it.message}") }
+        }
+    }
+    val surfaceSetExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val modJson = ModulePresetIO.extractModuleJson(config.toJson(), "surface")
+            ModulePresetIO.writeJson(context, uri, modJson)
+                .onSuccess { ctrl.notifyToast("Surface JSON exported") }
+                .onFailure { ctrl.notifyToast("Export failed: ${it.message}") }
+        }
+    }
+    val surfaceSetImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            ModulePresetIO.readJson(context, uri)
+                .onSuccess { incoming ->
+                    val merged = ModulePresetIO.mergeModuleJson(config.toJson(), incoming)
+                    ctrl.updateConfig { ThemeConfig.fromJson(merged) }
+                    ctrl.notifyToast("Surface JSON imported")
+                }
+                .onFailure { ctrl.notifyToast("Import failed: ${it.message}") }
+        }
+    }
+    val layoutExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val modJson = ModulePresetIO.extractModuleJson(config.toJson(), "layout")
+            ModulePresetIO.writeJson(context, uri, modJson)
+                .onSuccess { ctrl.notifyToast("Layout JSON exported") }
+                .onFailure { ctrl.notifyToast("Export failed: ${it.message}") }
+        }
+    }
+    val layoutImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            ModulePresetIO.readJson(context, uri)
+                .onSuccess { incoming ->
+                    val merged = ModulePresetIO.mergeModuleJson(config.toJson(), incoming)
+                    ctrl.updateConfig { ThemeConfig.fromJson(merged) }
+                    ctrl.notifyToast("Layout JSON imported")
+                }
+                .onFailure { ctrl.notifyToast("Import failed: ${it.message}") }
+        }
+    }
+    val glowExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val modJson = ModulePresetIO.extractModuleJson(config.toJson(), "glow")
+            ModulePresetIO.writeJson(context, uri, modJson)
+                .onSuccess { ctrl.notifyToast("Glow JSON exported") }
+                .onFailure { ctrl.notifyToast("Export failed: ${it.message}") }
+        }
+    }
+    val glowImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            ModulePresetIO.readJson(context, uri)
+                .onSuccess { incoming ->
+                    val merged = ModulePresetIO.mergeModuleJson(config.toJson(), incoming)
+                    ctrl.updateConfig { ThemeConfig.fromJson(merged) }
+                    ctrl.notifyToast("Glow JSON imported")
+                }
+                .onFailure { ctrl.notifyToast("Import failed: ${it.message}") }
+        }
+    }
     val vfxImportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -802,6 +917,11 @@ YamrajSectionCard {
                 appearanceContent = {
 YamrajSectionCard {
                         Text("Background", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                        Spacer(Modifier.height(6.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            YamrajPrimaryButton(text = "Export", onClick = { bgExportLauncher.launch("yamraj_background.json") }, outlined = true, modifier = Modifier.weight(1f))
+YamrajPrimaryButton(text = "Import", onClick = { bgImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+                        }
                         Spacer(Modifier.height(10.dp))
                         YamrajSegmentedControl(BgMode.entries.map { it.label }, BgMode.entries.indexOf(config.bgMode), { idx -> ctrl.updateConfig { it.copy(bgMode = BgMode.entries[idx]) } })
                         if (config.bgMode == BgMode.GRADIENT_LINEAR) {
@@ -849,6 +969,11 @@ YamrajSectionCard {
                     YamrajSectionCard {
                         Text("Color Palette", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                         Spacer(Modifier.height(6.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            YamrajPrimaryButton(text = "Export", onClick = { paletteExportLauncher.launch("yamraj_palette.json") }, outlined = true, modifier = Modifier.weight(1f))
+YamrajPrimaryButton(text = "Import", onClick = { paletteImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.height(6.dp))
                         colorTokens.forEachIndexed { idx, spec ->
                             if (idx > 0) HorizontalDivider(color = Color(config.borderColor).copy(alpha = 0.42f))
                             Row(modifier = Modifier.fillMaxWidth().clickable { ctrl.haptic(HapticKind.TICK); activePicker = spec }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -888,6 +1013,11 @@ YamrajSectionCard {
 
 YamrajSectionCard {
                         Text("Material Style", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                        Spacer(Modifier.height(6.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            YamrajPrimaryButton(text = "Export", onClick = { surfaceSetExportLauncher.launch("yamraj_surface.json") }, outlined = true, modifier = Modifier.weight(1f))
+YamrajPrimaryButton(text = "Import", onClick = { surfaceSetImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+                        }
                         Spacer(Modifier.height(10.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             SurfaceMode.entries.forEach { mode -> YamrajChip(mode.label, config.surfaceMode == mode, { ctrl.updateConfig { it.copy(surfaceMode = mode) } }) }
@@ -898,6 +1028,11 @@ YamrajSectionCard {
                     }
                     YamrajSectionCard {
                         Text("Corner Radii & Spacing", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                        Spacer(Modifier.height(6.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            YamrajPrimaryButton(text = "Export", onClick = { layoutExportLauncher.launch("yamraj_layout.json") }, outlined = true, modifier = Modifier.weight(1f))
+YamrajPrimaryButton(text = "Import", onClick = { layoutImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+                        }
                         Spacer(Modifier.height(8.dp))
                         YamrajSlider(config.cardRadiusDp, { v -> ctrl.updateConfig { it.copy(cardRadiusDp = v) } }, valueRange = 6f..36f, label = "Cards & Sheets", valueLabel = "${config.cardRadiusDp.toInt()} dp")
                         YamrajSlider(config.dockRadiusDp, { v -> ctrl.updateConfig { it.copy(dockRadiusDp = v) } }, valueRange = 10f..40f, label = "Bottom 3-Tab Dock", valueLabel = "${config.dockRadiusDp.toInt()} dp")
@@ -908,6 +1043,11 @@ YamrajSectionCard {
                     }
                     YamrajSectionCard {
                         Text("Glow & Specular Rim", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                        Spacer(Modifier.height(6.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            YamrajPrimaryButton(text = "Export", onClick = { glowExportLauncher.launch("yamraj_glow.json") }, outlined = true, modifier = Modifier.weight(1f))
+YamrajPrimaryButton(text = "Import", onClick = { glowImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+                        }
                         Spacer(Modifier.height(8.dp))
                         YamrajSlider(config.glowIntensity, { v -> ctrl.updateConfig { it.copy(glowIntensity = v) } }, valueRange = 0f..0.85f, label = "Ambient Glow", valueLabel = "${(config.glowIntensity * 100).toInt()}%")
                         YamrajSlider(config.rimOpacity, { v -> ctrl.updateConfig { it.copy(rimOpacity = v) } }, valueRange = 0f..0.55f, label = "Specular Top Rim", valueLabel = "${(config.rimOpacity * 100).toInt()}%")

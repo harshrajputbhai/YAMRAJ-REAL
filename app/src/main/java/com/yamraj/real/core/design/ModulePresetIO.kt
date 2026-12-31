@@ -31,6 +31,10 @@ object ModulePresetIO {
             "haptics" -> listOf("haptic", "taptic", "detent", "motor", "pulse")
             "glass" -> listOf("glass", "blur", "shader", "agsl", "iridescence", "grain", "gputier", "dockopacity", "shimmer", "rim", "ripple")
             "surface" -> listOf("surface", "surfacemode", "material", "oled", "frosted", "wire")
+            "background" -> listOf("bgmode", "gradientangle", "wallpaper", "darkmode", "dim")
+            "palette" -> listOf("color", "hex", "accent", "danger", "textprimary", "textsecondary", "border", "gradientend", "cardsurface", "elevated")
+            "layout" -> listOf("radius", "corner", "padding", "stroke", "dockfloat", "compact", "switch", "spacing")
+            "glow" -> listOf("glow", "ambient", "specular", "rim")
             else -> emptyList()
         }
         val out = JSONObject()
