@@ -373,11 +373,15 @@ fun ToolsScreen(onBack: () -> Unit, backLabel: String = "Settings") {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("Safe System Shortcuts", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
-                    YamrajChip("+ Add", false) {
-                        newShortcutLabel = ""
-                        newShortcutAction = ""
-                        showAddShortcutDialog = true
-                    }
+                    YamrajPrimaryButton(
+                        text = "+ Add",
+                        onClick = {
+                            newShortcutLabel = ""
+                            newShortcutAction = ""
+                            showAddShortcutDialog = true
+                        },
+                        outlined = true
+                    )
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -468,10 +472,14 @@ fun ToolsScreen(onBack: () -> Unit, backLabel: String = "Settings") {
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 presets.forEach { (pLabel, pAction) ->
-                                    YamrajChip(pLabel, newShortcutAction == pAction) {
-                                        newShortcutLabel = pLabel
-                                        newShortcutAction = pAction
-                                    }
+                                    YamrajPrimaryButton(
+                                        text = pLabel,
+                                        onClick = {
+                                            newShortcutLabel = pLabel
+                                            newShortcutAction = pAction
+                                        },
+                                        outlined = newShortcutAction != pAction
+                                    )
                                 }
                             }
                             OutlinedTextField(
