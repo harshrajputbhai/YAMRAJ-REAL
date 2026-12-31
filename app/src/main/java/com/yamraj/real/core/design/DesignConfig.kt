@@ -980,7 +980,7 @@ data class ThemeConfig(
                         val ks = sd.keys()
                         while (ks.hasNext()) {
                             val k = ks.next().lowercase()
-                            put(k, sd.optDouble(k, wallpaperDim.toDouble()).toFloat().coerceIn(0f, 0.94f))
+                            put(k, sd.optDouble(k, fallback.wallpaperDim.toDouble()).toFloat().coerceIn(0f, 0.94f))
                         }
                     }
                 },
@@ -990,7 +990,7 @@ data class ThemeConfig(
                         val ks = sb.keys()
                         while (ks.hasNext()) {
                             val k = ks.next().lowercase()
-                            put(k, sb.optDouble(k, wallpaperBlurDp.toDouble()).toFloat().coerceIn(0f, 40f))
+                            put(k, sb.optDouble(k, fallback.wallpaperBlurDp.toDouble()).toFloat().coerceIn(0f, 40f))
                         }
                     }
                 },
