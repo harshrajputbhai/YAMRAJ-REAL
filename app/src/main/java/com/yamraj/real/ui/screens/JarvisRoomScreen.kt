@@ -601,12 +601,14 @@ fun JarvisRoomScreen(
                                     ) {
                                         Column(Modifier.weight(1f)) {
                                             Text("${p.priority}. ${p.name} [${p.tier.uppercase(Locale.US)}]", color = theme.textPrimary, fontSize = theme.bodySp.sp, fontWeight = FontWeight.SemiBold)
-                                            Text(
-                                                "${p.model} • ${if (hasKey) "Key Ready" else "Key Missing"}",
-                                                color = if (hasKey) theme.accentSuccess else theme.accentWarning,
-                                                fontSize = theme.chipSp.sp,
-                                                fontFamily = FontFamily.Monospace
-                                            )
+                                            if (p.apiKeySlot.isNotBlank() && hasKey && p.model.isNotBlank()) {
+                                    Text(
+                                        p.model,
+                                        color = theme.accentSuccess,
+                                        fontSize = theme.chipSp.sp,
+                                        fontFamily = FontFamily.Monospace
+                                    )
+                                }
                                         }
                                         Switch(
                                             checked = p.enabled,

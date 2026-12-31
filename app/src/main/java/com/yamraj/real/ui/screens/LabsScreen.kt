@@ -258,7 +258,7 @@ fun LabsScreen(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = "JARVIS Room",
+                            text = "JARVIS ROOM",
                             style = MaterialTheme.typography.titleMedium,
                             color = Color(config.textPrimary)
                         )
