@@ -209,12 +209,29 @@ fun YamrajSlider(
                     )
                 }
             }
-            if (dragging) drawCircle(accent.copy(alpha = 0.26f), tr + 6.dp.toPx(), Offset(cx, cy))
-            drawCircle(Color.White, tr, Offset(cx, cy))
-            if (!config.isDark) {
-                drawCircle(Color(0xFF0F172A).copy(alpha = 0.28f), tr, Offset(cx, cy), style = Stroke(1.dp.toPx()))
-            }
-            drawCircle(accent, tr * 0.42f, Offset(cx, cy))
+            if (dragging) drawCircle(accent.copy(alpha = 0.28f), tr + 7.dp.toPx(), Offset(cx, cy))
+            // Soft drop ring + glossy 3D droplet thumb
+            drawCircle(Color.Black.copy(alpha = 0.22f), tr + 1.2.dp.toPx(), Offset(cx, cy + 1.dp.toPx()))
+            drawCircle(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.White, Color(0xFFDCE4F0)),
+                    startY = cy - tr,
+                    endY = cy + tr
+                ),
+                radius = tr,
+                center = Offset(cx, cy)
+            )
+            drawCircle(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.White, Color.White.copy(alpha = 0.25f)),
+                    startY = cy - tr,
+                    endY = cy + tr
+                ),
+                radius = tr,
+                center = Offset(cx, cy),
+                style = Stroke(1.dp.toPx())
+            )
+            drawCircle(accent, tr * 0.38f, Offset(cx, cy))
         }
     }
 }

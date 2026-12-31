@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
@@ -32,8 +33,21 @@ fun YamrajIconBadge(
         modifier = modifier
             .size(size)
             .clip(shape)
-            .background(tint.copy(alpha = 0.14f))
-            .border(BorderStroke(1.dp, tint.copy(alpha = 0.24f)), shape)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(tint.copy(alpha = 0.26f), tint.copy(alpha = 0.10f))
+                ),
+                shape
+            )
+            .border(
+                BorderStroke(
+                    1.dp,
+                    Brush.verticalGradient(
+                        colors = listOf(Color.White.copy(alpha = 0.45f), tint.copy(alpha = 0.22f))
+                    )
+                ),
+                shape
+            )
     ) {
         Icon(
             imageVector = icon,

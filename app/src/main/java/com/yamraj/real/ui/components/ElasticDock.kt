@@ -56,6 +56,8 @@ import com.yamraj.real.core.design.LocalYamrajController
 import com.yamraj.real.core.design.SoundEvent
 import com.yamraj.real.core.design.ThemeConfig
 import com.yamraj.real.core.design.YamrajIcons
+import com.yamraj.real.core.design.glass.GlassVariant
+import com.yamraj.real.core.design.glass.LiquidGlassSurface
 import com.yamraj.real.core.design.yamrajSurface
 
 @Composable
@@ -98,6 +100,17 @@ fun ElasticDock(
                 bottom = config.layout.dockBottomOffsetDp.dp
             )
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(66.dp)
+        ) {
+            LiquidGlassSurface(
+                modifier = Modifier.matchParentSize(),
+                variant = GlassVariant.REGULAR,
+                tint = Color(config.surfaceElevated),
+                cornerRadius = config.dockRadiusDp.dp
+            ) {}
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
@@ -107,7 +120,7 @@ fun ElasticDock(
                     config = config,
                     shape = dockShape,
                     elevated = true,
-                    alphaFloor = config.glass.dockOpacity,
+                    alphaFloor = (config.glass.dockOpacity * 0.42f).coerceIn(0.18f, 0.55f),
                     enableAnimatedShimmer = true
                 )
                 .pointerInput(tabs.size) {
@@ -145,8 +158,28 @@ fun ElasticDock(
                     .width(slotW)
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(innerRadius))
-                    .background(accent.copy(alpha = 0.22f), RoundedCornerShape(innerRadius))
-                    .border(BorderStroke(1.dp, accent.copy(alpha = 0.68f)), RoundedCornerShape(innerRadius))
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                accent.copy(alpha = 0.34f),
+                                accent.copy(alpha = 0.14f)
+                            )
+                        ),
+                        RoundedCornerShape(innerRadius)
+                    )
+                    .border(
+                        BorderStroke(
+                            1.dp,
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.65f),
+                                    accent.copy(alpha = 0.55f),
+                                    Color.White.copy(alpha = 0.18f)
+                                )
+                            )
+                        ),
+                        RoundedCornerShape(innerRadius)
+                    )
             )
 
             Row(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
@@ -230,6 +263,7 @@ fun ElasticDock(
                     }
                 }
             }
+        }
         }
     }
 }

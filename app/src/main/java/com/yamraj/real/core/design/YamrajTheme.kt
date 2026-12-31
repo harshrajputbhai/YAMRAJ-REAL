@@ -54,6 +54,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.yamraj.real.core.design.tokens.AccessibilityTokens
+import com.yamraj.real.core.design.tokens.DesignTokens
+import com.yamraj.real.core.design.tokens.LocalDesignTokens
+import com.yamraj.real.core.design.tokens.LocalHaptics
+import com.yamraj.real.core.design.tokens.rememberHapticDispatcher
 import com.yamraj.real.core.hardware.findLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -194,11 +199,31 @@ fun YamrajRealTheme(
         )
     }
 
+    val hapticDispatcher = rememberHapticDispatcher()
+    val designTokens = remember(
+        config.isDark,
+        config.surfaceMode,
+        config.glass.cardOpacity,
+        config.motion.reduceMotion
+    ) {
+        DesignTokens(
+            isDark = config.isDark,
+            accessibility = AccessibilityTokens(
+                reduceTransparency = config.surfaceMode == SurfaceMode.OLED_SOLID,
+                increaseContrast = false,
+                reduceMotion = config.motion.reduceMotion
+            ),
+            glassTransparency = (1f - config.glass.cardOpacity).coerceIn(0f, 1f)
+        )
+    }
+
     CompositionLocalProvider(
         LocalDensity provides overrideDensity,
         LocalYamrajConfig provides config,
         LocalYamrajController provides controller,
-        LocalYamrajMonoFamily provides numericFamily
+        LocalYamrajMonoFamily provides numericFamily,
+        LocalDesignTokens provides designTokens,
+        LocalHaptics provides hapticDispatcher
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

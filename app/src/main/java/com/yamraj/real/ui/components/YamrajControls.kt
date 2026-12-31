@@ -58,6 +58,15 @@ import com.yamraj.real.core.design.LocalYamrajMonoFamily
 import com.yamraj.real.core.design.SoundEvent
 import com.yamraj.real.core.design.YamrajIcons
 import com.yamraj.real.core.design.yamrajPressScale
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import com.yamraj.real.core.design.glass.GlassVariant
+import com.yamraj.real.core.design.glass.LiquidGlassSurface
 import com.yamraj.real.core.design.yamrajSurface
 
 @Composable
@@ -142,26 +151,79 @@ fun YamrajSwitch(
         return
     }
 
-    val trackColor by animateColorAsState(if (checked) accent else Color(config.surfaceElevated), tween(config.motion.effectiveDuration(180)), label = "ios_sw_track")
-    val thumbOffset by animateDpAsState(if (checked) 22.dp else 3.dp, if (config.motion.reduceMotion) tween(60) else spring(0.78f, 520f), label = "ios_sw_thumb")
-    val borderCol = if (checked) accent.copy(alpha = 0.8f) else Color(config.borderColor)
-    val thumbBorder = if (config.isDark) Color.Black.copy(alpha = 0.16f) else Color(0xFF0F172A).copy(alpha = 0.24f)
+    val density = LocalDensity.current
+    val travelPx = with(density) { 21.dp.toPx() }.coerceAtLeast(1f)
+    var isDragging by remember { mutableStateOf(false) }
+    var dragFraction by remember { mutableFloatStateOf(if (checked) 1f else 0f) }
+    val updatedOnChange by rememberUpdatedState(onCheckedChange)
+    val updatedChecked by rememberUpdatedState(checked)
+
+    val trackColor by animateColorAsState(
+        if (if (isDragging) dragFraction >= 0.5f else checked) accent else Color(config.surfaceElevated),
+        tween(config.motion.effectiveDuration(180)),
+        label = "ios_sw_track"
+    )
+    val thumbFrac by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (isDragging) dragFraction else if (checked) 1f else 0f,
+        animationSpec = if (config.motion.reduceMotion) tween(60) else spring(0.76f, 520f),
+        label = "ios_sw_thumb_frac"
+    )
+    val stretchX by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (isDragging && !config.motion.reduceMotion) 1.16f else 1f,
+        animationSpec = if (config.motion.reduceMotion) tween(60) else spring(0.70f, 600f),
+        label = "ios_sw_stretch_x"
+    )
+    val borderCol = if (thumbFrac > 0.5f) {
+        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), accent.copy(alpha = 0.85f)))
+    } else {
+        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color(config.borderColor)))
+    }
+    val knobBrush = remember {
+        Brush.verticalGradient(listOf(Color.White, Color(0xFFE5EAF2)))
+    }
+    val knobRim = remember {
+        Brush.verticalGradient(listOf(Color.White, Color(0xFFCBD5E1).copy(alpha = 0.65f)))
+    }
 
     Box(
         modifier = modifier
-            .size(width = 50.dp, height = 29.dp)
+            .size(width = 52.dp, height = 31.dp)
             .clip(CircleShape)
             .background(trackColor, CircleShape)
             .border(BorderStroke(1.dp, borderCol), CircleShape)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onCheckedChange(!checked) },
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        isDragging = true
+                        dragFraction = if (updatedChecked) 1f else 0f
+                    },
+                    onHorizontalDrag = { _, dragAmount ->
+                        dragFraction = (dragFraction + dragAmount / travelPx).coerceIn(0f, 1f)
+                    },
+                    onDragCancel = { isDragging = false },
+                    onDragEnd = {
+                        isDragging = false
+                        val next = dragFraction >= 0.5f
+                        if (next != updatedChecked) updatedOnChange(next)
+                    }
+                )
+            }
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                onCheckedChange(!checked)
+            },
         contentAlignment = Alignment.CenterStart
     ) {
         Box(
             modifier = Modifier
-                .offset(x = thumbOffset)
-                .size(23.dp)
-                .background(Color.White, CircleShape)
-                .border(0.8.dp, thumbBorder, CircleShape)
+                .padding(start = 3.dp)
+                .graphicsLayer {
+                    translationX = thumbFrac * travelPx
+                    scaleX = stretchX
+                    scaleY = if (isDragging && !config.motion.reduceMotion) 0.94f else 1f
+                }
+                .size(25.dp)
+                .background(knobBrush, CircleShape)
+                .border(0.9.dp, knobRim, CircleShape)
         )
     }
 }
@@ -361,32 +423,36 @@ fun YamrajGlassBackButton(
 ) {
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
-    Row(
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    LiquidGlassSurface(
         modifier = modifier
-            .clip(CircleShape)
-            .background(Color(config.textPrimary).copy(alpha = 0.08f))
-            .border(1.dp, Color(config.textPrimary).copy(alpha = 0.14f), CircleShape)
-            .clickable {
+            .yamrajPressScale(pressed, config.motion)
+            .clickable(interactionSource = interaction, indication = null) {
                 ctrl.haptic(HapticKind.TICK)
                 ctrl.sound(SoundEvent.TICK)
                 onClick()
-            }
-            .padding(start = 10.dp, end = 14.dp, top = 7.dp, bottom = 7.dp),
-        verticalAlignment = Alignment.CenterVertically
+            },
+        variant = GlassVariant.REGULAR,
+        tint = Color(config.surfaceElevated),
+        cornerRadius = 999.dp,
+        contentPadding = PaddingValues(start = 10.dp, end = 14.dp, top = 7.dp, bottom = 7.dp)
     ) {
-        Icon(
-            YamrajIcons.Back,
-            contentDescription = label,
-            tint = Color(config.textPrimary),
-            modifier = Modifier.size(16.dp)
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = Color(config.textPrimary),
-            maxLines = 1
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                YamrajIcons.Back,
+                contentDescription = label,
+                tint = Color(config.textPrimary),
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = Color(config.textPrimary),
+                maxLines = 1
+            )
+        }
     }
 }
 

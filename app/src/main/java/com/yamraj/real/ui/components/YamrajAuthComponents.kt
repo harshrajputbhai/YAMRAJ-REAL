@@ -328,8 +328,27 @@ fun YamrajPinPad(
                                     modifier = Modifier
                                         .size(66.dp)
                                         .clip(CircleShape)
-                                        .background(Color(config.surfaceElevated).copy(alpha = 0.85f), CircleShape)
-                                        .border(BorderStroke(1.dp, Color(config.borderColor)), CircleShape)
+                                        .background(
+                                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                                colors = listOf(
+                                                    Color(config.surfaceElevated).copy(alpha = 0.92f),
+                                                    Color(config.surfaceColor).copy(alpha = 0.78f)
+                                                )
+                                            ),
+                                            CircleShape
+                                        )
+                                        .border(
+                                            BorderStroke(
+                                                1.dp,
+                                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                                    colors = listOf(
+                                                        Color.White.copy(alpha = if (config.isDark) 0.36f else 0.75f),
+                                                        Color(config.borderColor)
+                                                    )
+                                                )
+                                            ),
+                                            CircleShape
+                                        )
                                         .clickable {
                                             if (pin.length < 8) {
                                                 ctrl.haptic(HapticKind.TICK)
