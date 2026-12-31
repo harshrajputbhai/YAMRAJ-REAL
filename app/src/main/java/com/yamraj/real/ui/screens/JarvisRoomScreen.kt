@@ -495,13 +495,6 @@ fun JarvisRoomScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(
-                        text = "${config.label("screenSubtitle", "Command Core")} • $activeBrainLabel",
-                        color = theme.textSecondary,
-                        fontSize = theme.subtitleSp.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
             }
 
