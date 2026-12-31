@@ -219,39 +219,67 @@ object ThemeStore {
 
     fun importWallpaperFromUri(context: Context, uri: Uri): ImportResult<String> {
         return runCatching {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it, null, bounds)
-            } ?: return ImportResult.Error("Cannot open selected image")
+        val tmpFile = File.createTempFile("wp_pick_", ".tmp", context.cacheDir)
+        val copied = context.contentResolver.openInputStream(uri)?.use { input ->
+            tmpFile.outputStream().use { output -> input.copyTo(output) }
+            true
+        } ?: false
+        if (!copied || tmpFile.length() == 0L) {
+            tmpFile.delete()
+            return ImportResult.Error("Cannot open selected image")
+        }
 
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-                return ImportResult.Error("Invalid image format")
+        val bitmap: android.graphics.Bitmap = try {
+            val decodedModern = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                runCatching {
+                    val src = android.graphics.ImageDecoder.createSource(tmpFile)
+                    android.graphics.ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
+                        decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+                        val maxSide = max(info.size.width, info.size.height)
+                        if (maxSide > 1600) {
+                            val scale = 1600f / maxSide.toFloat()
+                            decoder.setTargetSize(
+                                (info.size.width * scale).toInt().coerceAtLeast(1),
+                                (info.size.height * scale).toInt().coerceAtLeast(1)
+                            )
+                        }
+                    }
+                }.getOrNull()
+            } else null
+
+            if (decodedModern != null) {
+                decodedModern
+            } else {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(tmpFile.absolutePath, bounds)
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                    return ImportResult.Error("Invalid or unsupported image format")
+                }
+                val maxDim = max(bounds.outWidth, bounds.outHeight)
+                var sample = 1
+                while (maxDim / sample > 1600) sample *= 2
+                val decodeOpts = BitmapFactory.Options().apply {
+                    inSampleSize = sample
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+                val rawBitmap = BitmapFactory.decodeFile(tmpFile.absolutePath, decodeOpts)
+                    ?: return ImportResult.Error("Failed to decode wallpaper")
+                val orientation = runCatching {
+                    ExifInterface(tmpFile.absolutePath).getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION,
+                        ExifInterface.ORIENTATION_NORMAL
+                    )
+                }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+                when (orientation) {
+                    ExifInterface.ORIENTATION_ROTATE_90 -> rotateBitmap(rawBitmap, 90f)
+                    ExifInterface.ORIENTATION_ROTATE_180 -> rotateBitmap(rawBitmap, 180f)
+                    ExifInterface.ORIENTATION_ROTATE_270 -> rotateBitmap(rawBitmap, 270f)
+                    else -> rawBitmap
+                }
             }
-
-            val maxDim = max(bounds.outWidth, bounds.outHeight)
-            var sample = 1
-            while (maxDim / sample > 1600) sample *= 2
-
-            val decodeOpts = BitmapFactory.Options().apply {
-                inSampleSize = sample
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-            }
-            val rawBitmap = context.contentResolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it, null, decodeOpts)
-            } ?: return ImportResult.Error("Failed to decode wallpaper")
-
-            val orientation = runCatching {
-                context.contentResolver.openInputStream(uri)?.use { ins ->
-                    ExifInterface(ins).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-                } ?: ExifInterface.ORIENTATION_NORMAL
-            }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
-
-            val bitmap = when (orientation) {
-                ExifInterface.ORIENTATION_ROTATE_90 -> rotateBitmap(rawBitmap, 90f)
-                ExifInterface.ORIENTATION_ROTATE_180 -> rotateBitmap(rawBitmap, 180f)
-                ExifInterface.ORIENTATION_ROTATE_270 -> rotateBitmap(rawBitmap, 270f)
-                else -> rawBitmap
-            }
+        } finally {
+            tmpFile.delete()
+        }
 
             val dir = File(context.filesDir, "yamraj_wallpapers").apply { mkdirs() }
             dir.listFiles()?.forEach { it.delete() }

@@ -930,7 +930,23 @@ YamrajPrimaryButton(text = "Import", onClick = { bgImportLauncher.launch(arrayOf
                         }
                         if (config.bgMode == BgMode.WALLPAPER) {
                             Spacer(Modifier.height(10.dp))
-                            YamrajPrimaryButton(if (config.wallpaperPath.isBlank()) "Choose Wallpaper" else "Change Wallpaper", { wallpaperPicker.launch(arrayOf("image/*")) }, icon = YamrajIcons.Image, outlined = true, modifier = Modifier.fillMaxWidth())
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        YamrajPrimaryButton(
+                            if (config.wallpaperPath.isBlank()) "Choose Wallpaper" else "Change Wallpaper",
+                            { wallpaperPicker.launch(arrayOf("image/*")) },
+                            icon = YamrajIcons.Image,
+                            outlined = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (config.wallpaperPath.isNotBlank()) {
+                            YamrajPrimaryButton(
+                                "Remove",
+                                { ctrl.updateConfig { it.copy(wallpaperPath = "", bgMode = BgMode.GRADIENT_RADIAL) } },
+                                outlined = true,
+                                modifier = Modifier.weight(0.55f)
+                            )
+                        }
+                    }
                             Spacer(Modifier.height(8.dp))
                             YamrajSlider(config.wallpaperDim, { d -> ctrl.updateConfig { it.copy(wallpaperDim = d) } }, valueRange = 0.15f..0.94f, label = "Wallpaper Dimming", valueLabel = "${(config.wallpaperDim * 100).toInt()}%")
                         }
