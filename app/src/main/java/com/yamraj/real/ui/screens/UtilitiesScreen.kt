@@ -1,4 +1,5 @@
 package com.yamraj.real.ui.screens
+import android.content.Intent
 import org.json.JSONObject
 import org.json.JSONArray
 import androidx.compose.material3.TextButton
@@ -428,15 +429,35 @@ fun ToolsScreen(onBack: () -> Unit, backLabel: String = "Settings") {
             }
 
             if (showAddShortcutDialog) {
-                val presets = listOf(
-                    "Wi-Fi" to Settings.ACTION_WIFI_SETTINGS,
-                    "Bluetooth" to Settings.ACTION_BLUETOOTH_SETTINGS,
-                    "Storage" to Settings.ACTION_INTERNAL_STORAGE_SETTINGS,
-                    "Battery" to Settings.ACTION_BATTERY_SAVER_SETTINGS,
-                    "Apps" to Settings.ACTION_APPLICATION_SETTINGS,
-                    "Location" to Settings.ACTION_LOCATION_SOURCE_SETTINGS,
-                    "Accessibility" to Settings.ACTION_ACCESSIBILITY_SETTINGS,
-                )
+                val presets = remember(context) {
+                    val pm = context.packageManager
+                    listOf(
+                        "Wi-Fi" to Settings.ACTION_WIFI_SETTINGS,
+                        "Mobile Data" to Settings.ACTION_DATA_ROAMING_SETTINGS,
+                        "Network" to Settings.ACTION_WIRELESS_SETTINGS,
+                        "Bluetooth" to Settings.ACTION_BLUETOOTH_SETTINGS,
+                        "NFC" to Settings.ACTION_NFC_SETTINGS,
+                        "VPN" to Settings.ACTION_VPN_SETTINGS,
+                        "Airplane Mode" to Settings.ACTION_AIRPLANE_MODE_SETTINGS,
+                        "Battery" to Settings.ACTION_BATTERY_SAVER_SETTINGS,
+                        "Storage" to Settings.ACTION_INTERNAL_STORAGE_SETTINGS,
+                        "Apps" to Settings.ACTION_APPLICATION_SETTINGS,
+                        "Notifications" to Settings.ACTION_ALL_APPS_NOTIFICATION_SETTINGS,
+                        "Location" to Settings.ACTION_LOCATION_SOURCE_SETTINGS,
+                        "Privacy" to Settings.ACTION_PRIVACY_SETTINGS,
+                        "Security" to Settings.ACTION_SECURITY_SETTINGS,
+                        "Accessibility" to Settings.ACTION_ACCESSIBILITY_SETTINGS,
+                        "Date & Time" to Settings.ACTION_DATE_SETTINGS,
+                        "Language" to Settings.ACTION_LOCALE_SETTINGS,
+                        "Keyboard" to Settings.ACTION_INPUT_METHOD_SETTINGS,
+                        "Cast" to Settings.ACTION_CAST_SETTINGS,
+                        "Print" to Settings.ACTION_PRINT_SETTINGS,
+                        "Default Apps" to Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS,
+                        "Device Info" to Settings.ACTION_DEVICE_INFO_SETTINGS,
+                    ).filter { (_, action) ->
+                        runCatching { pm.resolveActivity(Intent(action), 0) != null }.getOrDefault(false)
+                    }
+                }
                 AlertDialog(
                     onDismissRequest = { showAddShortcutDialog = false },
                     title = { Text("Add Custom Shortcut") },
