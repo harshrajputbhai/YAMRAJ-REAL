@@ -132,7 +132,18 @@ fun YamrajRealTheme(
         FontManager.buildTypography(fontFamily, config)
     }
 
-    val colorScheme = remember(config) {
+    val colorScheme = remember(
+        config.isDark,
+        config.bgColor,
+        config.surfaceColor,
+        config.surfaceElevated,
+        config.accentColor,
+        config.accentSecondary,
+        config.textPrimary,
+        config.textSecondary,
+        config.borderColor,
+        config.dangerColor
+    ) {
         val bg = Color(ThemeConfig.enforceOpaque(config.bgColor))
         val surface = Color(config.surfaceColor)
         val surfaceVar = Color(config.surfaceElevated)

@@ -1,5 +1,6 @@
 package com.yamraj.real.ui.components
 
+import android.os.SystemClock
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -18,8 +19,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,6 +44,9 @@ import com.yamraj.real.core.design.LocalYamrajConfig
 import com.yamraj.real.core.design.LocalYamrajController
 import com.yamraj.real.core.design.LocalYamrajMonoFamily
 import com.yamraj.real.core.design.SoundEvent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
@@ -59,6 +65,7 @@ fun YamrajSlider(
     val ctrl = LocalYamrajController.current
     val mono = LocalYamrajMonoFamily.current
     val density = LocalDensity.current
+    val feedbackScope = rememberCoroutineScope()
     val accent = accentColor ?: Color(config.accentColor)
     val trackBg = if (config.isDark) Color.White.copy(alpha = 0.16f) else Color(0xFF0F172A).copy(alpha = 0.14f)
     val dotTint = if (config.isDark) Color.White else Color(0xFF0F172A)
@@ -72,14 +79,27 @@ fun YamrajSlider(
 
     var widthPx by remember { mutableFloatStateOf(1f) }
     var dragging by remember { mutableStateOf(false) }
+    var dragValue by remember { mutableFloatStateOf(value) }
     var lastBucket by remember { mutableIntStateOf(-1) }
+    var lastEmitMs by remember { mutableLongStateOf(0L) }
+    var lastEmittedValue by remember { mutableFloatStateOf(value) }
 
+    val displayValue = if (dragging) dragValue else value
     val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
-    val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
+    val fraction = ((displayValue - valueRange.start) / span).coerceIn(0f, 1f)
 
     val thumbRadiusDp by animateDpAsState(if (dragging) 11.dp else 9.dp, spring(0.72f, 560f), label = "slider_thumb_r")
     val trackHeightDp by animateDpAsState(if (dragging) 10.dp else 7.dp, spring(0.78f, 520f), label = "slider_track_h")
     val padPx = with(density) { (9.dp * 0.65f).toPx() }
+
+    fun fireTickAsync() {
+        val doHaptic = currentScrollHaptics
+        val c = currentCtrl
+        feedbackScope.launch(Dispatchers.Default) {
+            if (doHaptic) c.haptic(HapticKind.SLIDER_TICK)
+            c.sound(SoundEvent.SLIDER)
+        }
+    }
 
     fun mapOffsetToValue(x: Float): Float {
         val range = currentRange
@@ -92,10 +112,21 @@ fun YamrajSlider(
         val bucket = if (st > 0) (snapped * st).roundToInt() else (snapped * 24f).roundToInt()
         if (bucket != lastBucket) {
             lastBucket = bucket
-            if (currentScrollHaptics) currentCtrl.haptic(HapticKind.SLIDER_TICK)
-            currentCtrl.sound(SoundEvent.SLIDER)
+            fireTickAsync()
         }
         return range.start + snapped * localSpan
+    }
+
+    fun emitLive(nextVal: Float, force: Boolean) {
+        val now = SystemClock.uptimeMillis()
+        val st = currentSteps
+        val localSpan = (currentRange.endInclusive - currentRange.start).coerceAtLeast(0.0001f)
+        val changedEnough = st > 0 || abs(nextVal - lastEmittedValue) >= localSpan * 0.002f
+        if (force || (changedEnough && now - lastEmitMs >= 16L)) {
+            lastEmitMs = now
+            lastEmittedValue = nextVal
+            currentOnValueChange(nextVal)
+        }
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -122,21 +153,36 @@ fun YamrajSlider(
                 .pointerInput(Unit) {
                     detectTapGestures { offset ->
                         lastBucket = -1
-                        currentOnValueChange(mapOffsetToValue(offset.x))
+                        val nextVal = mapOffsetToValue(offset.x)
+                        dragValue = nextVal
+                        emitLive(nextVal, force = true)
                         currentOnFinished?.invoke()
                     }
                 }
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures(
                         onDragStart = { offset ->
-                            dragging = true; lastBucket = -1
-                            currentOnValueChange(mapOffsetToValue(offset.x))
+                            dragging = true
+                            lastBucket = -1
+                            lastEmitMs = 0L
+                            val nextVal = mapOffsetToValue(offset.x)
+                            dragValue = nextVal
+                            emitLive(nextVal, force = true)
                         },
-                        onDragEnd = { dragging = false; currentOnFinished?.invoke() },
-                        onDragCancel = { dragging = false },
+                        onDragEnd = {
+                            emitLive(dragValue, force = true)
+                            dragging = false
+                            currentOnFinished?.invoke()
+                        },
+                        onDragCancel = {
+                            emitLive(dragValue, force = true)
+                            dragging = false
+                        },
                         onHorizontalDrag = { change, _ ->
                             change.consume()
-                            currentOnValueChange(mapOffsetToValue(change.position.x))
+                            val nextVal = mapOffsetToValue(change.position.x)
+                            dragValue = nextVal
+                            emitLive(nextVal, force = false)
                         }
                     )
                 }
