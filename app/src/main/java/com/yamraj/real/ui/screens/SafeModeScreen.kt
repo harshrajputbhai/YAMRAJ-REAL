@@ -48,7 +48,7 @@ fun SafeModeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF060908))
+            .background(Color.Transparent)
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
@@ -80,7 +80,7 @@ fun SafeModeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFF111815))
+                    .background(Color(0xFF111815).copy(alpha = 0.72f))
                     .padding(14.dp)
             ) {
                 Text("Last Crash (${state.lastCrashTime})", style = MaterialTheme.typography.labelLarge, color = Color(0xFFF59E0B))

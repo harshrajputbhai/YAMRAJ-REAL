@@ -973,6 +973,18 @@ YamrajPrimaryButton(text = "Import", onClick = { bgImportLauncher.launch(arrayOf
                             outlined = true,
                             modifier = Modifier.weight(1f)
                         )
+                if (config.wallpaperPath.isNotBlank()) {
+                    YamrajPrimaryButton(
+                        "Remove",
+                        {
+                            ctrl.replaceConfig(config.copy(wallpaperPath = ""))
+                            ctrl.notifyToast("Wallpaper removed")
+                        },
+                        icon = YamrajIcons.Delete,
+                        containerColor = Color(config.dangerColor),
+                        outlined = true
+                    )
+                }
                         if (config.wallpaperPath.isNotBlank()) {
                             YamrajPrimaryButton(
                                 "Remove",

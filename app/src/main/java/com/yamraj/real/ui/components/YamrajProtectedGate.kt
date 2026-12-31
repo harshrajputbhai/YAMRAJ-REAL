@@ -75,7 +75,7 @@ fun YamrajProtectedGate(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(config.bgColor)),
+                .background(Color.Transparent),
             contentAlignment = Alignment.Center
         ) {
             Column(

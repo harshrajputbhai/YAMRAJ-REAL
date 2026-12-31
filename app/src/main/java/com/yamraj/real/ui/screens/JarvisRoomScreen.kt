@@ -468,7 +468,7 @@ fun JarvisRoomScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(theme.bgCanvas)
+            .background(Color.Transparent)
             .statusBarsPadding()
     ) {
         Column(

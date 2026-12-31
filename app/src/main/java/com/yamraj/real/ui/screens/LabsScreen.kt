@@ -227,7 +227,7 @@ fun LabsScreen(
             else -> Column(
                 modifier = modifier
                     .fillMaxSize()
-                    .background(Color(0xFF0D1117))
+                    .background(Color.Transparent)
                     .navigationBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 20.dp)
                     .padding(bottom = dockClearance),
