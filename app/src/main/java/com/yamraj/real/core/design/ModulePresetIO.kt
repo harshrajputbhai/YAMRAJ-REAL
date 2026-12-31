@@ -29,6 +29,8 @@ object ModulePresetIO {
             "motion" -> listOf("motion", "duration", "bounce", "tilt", "reducemotion", "spring", "anim")
             "sfx" -> listOf("sfx", "sound", "click", "volume", "silent", "vibrate", "docktab")
             "haptics" -> listOf("haptic", "taptic", "detent", "motor", "pulse")
+            "glass" -> listOf("glass", "blur", "shader", "agsl", "iridescence", "grain", "gputier", "dockopacity", "shimmer", "rim", "ripple")
+            "surface" -> listOf("surface", "surfacemode", "material", "oled", "frosted", "wire")
             else -> emptyList()
         }
         val out = JSONObject()
