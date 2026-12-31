@@ -331,8 +331,7 @@ object ThemeStore {
         }
 
             val dir = File(context.filesDir, "yamraj_wallpapers").apply { mkdirs() }
-            dir.listFiles()?.forEach { it.delete() }
-            val outFile = File(dir, "bg_${System.currentTimeMillis()}.jpg")
+                val outFile = File(dir, "bg_${System.currentTimeMillis()}.jpg")
             FileOutputStream(outFile).use { out -> bitmap.compress(Bitmap.CompressFormat.JPEG, 88, out) }
             bitmap.recycle()
             ImportResult.Ok(outFile.absolutePath)
