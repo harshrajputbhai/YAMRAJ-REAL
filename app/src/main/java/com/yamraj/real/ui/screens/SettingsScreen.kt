@@ -236,6 +236,29 @@ fun SettingsScreen(
                 .onFailure { ctrl.notifyToast("Import failed: ${it.message}") }
         }
     }
+    val vfxExportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val modJson = ModulePresetIO.extractModuleJson(config.toJson(), "glass")
+            ModulePresetIO.writeJson(context, uri, modJson)
+                .onSuccess { ctrl.notifyToast("VFX JSON exported") }
+                .onFailure { ctrl.notifyToast("Export failed: ${it.message}") }
+        }
+    }
+    val vfxImportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            ModulePresetIO.readJson(context, uri)
+                .onSuccess { incoming ->
+                    val merged = ModulePresetIO.mergeModuleJson(config.toJson(), incoming)
+                    ctrl.updateConfig { ThemeConfig.fromJson(merged) }
+                    ctrl.notifyToast("VFX JSON imported")
+                }
+                .onFailure { ctrl.notifyToast("Import failed: ${it.message}") }
+        }
+    }
     val ymBundleExportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip")
     ) { uri ->
@@ -1019,6 +1042,11 @@ YamrajSectionCard(accentHighlight = config.glass.gpuTier == GpuTier.ULTRA) {
                         YamrajSlider(config.glass.shaderSpeed, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(shaderSpeed = v)) } }, valueRange = 0.1f..2.2f, label = "Shader Speed", valueLabel = String.format(Locale.US, "%.2fx", config.glass.shaderSpeed))
                         YamrajSlider(config.glass.iridescence, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(iridescence = v)) } }, valueRange = 0f..1f, label = "Iridescence", valueLabel = "${(config.glass.iridescence * 100).toInt()}%")
                         YamrajSlider(config.glass.grainOpacity, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(grainOpacity = v)) } }, valueRange = 0f..0.14f, label = "Grain", valueLabel = "${(config.glass.grainOpacity * 100).toInt()}%")
+            Spacer(Modifier.height(10.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                YamrajPrimaryButton(text = "Export", onClick = { vfxExportLauncher.launch("yamraj_vfx.json") }, outlined = true, modifier = Modifier.weight(1f))
+                YamrajPrimaryButton(text = "Import", onClick = { vfxImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+            }
             }
 
                     YamrajSectionCard {
