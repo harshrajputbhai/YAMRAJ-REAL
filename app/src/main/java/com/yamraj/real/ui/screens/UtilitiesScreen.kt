@@ -317,7 +317,7 @@ fun ToolsScreen(onBack: () -> Unit, backLabel: String = "Settings") {
             Box(
                 modifier = Modifier.size(38.dp).clip(CircleShape).background(Color(config.surfaceElevated), CircleShape)
                     .border(BorderStroke(1.dp, Color(config.borderColor)), CircleShape)
-                    .clickable { ctrl.haptic(HapticKind.TICK); refreshKey++ },
+                    .clickable { ctrl.haptic(HapticKind.TICK); refreshKey++; ctrl.notifyToast("Specs refreshed") },
                 contentAlignment = Alignment.Center
             ) { Icon(YamrajIcons.Refresh, "Refresh Specs", tint = Color(config.accentColor), modifier = Modifier.size(18.dp)) }
         })
