@@ -507,6 +507,13 @@ private fun YamrajAppRoot(
                 .fillMaxSize()
                 .displayCutoutPadding()
                 .let { mod -> if (shouldHideStatusBar) mod else mod.statusBarsPadding() }
+        if (com.yamraj.real.ui.components.LockBackdropState.activeCount.intValue > 0) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(config.bgColor).copy(alpha = 0.98f))
+            )
+        }
 
             Box(modifier = rootMod) {
                 val showMotionOverlay = config.anim.heroPreset.name !in setOf("OFF", "NONE") && (

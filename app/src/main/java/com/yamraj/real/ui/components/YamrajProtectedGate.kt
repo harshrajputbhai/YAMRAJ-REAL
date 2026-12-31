@@ -37,6 +37,10 @@ import com.yamraj.real.core.security.VaultCrypto
  * It auto-registers inside Settings -> Security & Privacy -> Protected Areas
  * and enforces the centralized App Lock credential live with zero rebuilds.
  */
+internal object LockBackdropState {
+    val activeCount = androidx.compose.runtime.mutableIntStateOf(0)
+}
+
 @Composable
 fun YamrajProtectedGate(
     id: String,
@@ -110,6 +114,10 @@ fun YamrajProtectedGate(
             }
         }
     } else {
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            LockBackdropState.activeCount.intValue += 1
+            onDispose { LockBackdropState.activeCount.intValue = (LockBackdropState.activeCount.intValue - 1).coerceAtLeast(0) }
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
