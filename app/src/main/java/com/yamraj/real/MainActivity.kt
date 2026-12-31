@@ -469,7 +469,7 @@ private fun YamrajAppRoot(
     }
 
     val activeScreenKey = when (val r = route) {
-        is AppRoute.Tab -> r.tab.name.lowercase()
+        is AppRoute.Tab -> if (r.tab == DockTabId.LABS && labsRoom == "jarvis") "jarvis_room" else r.tab.name.lowercase()
         else -> r::class.simpleName
             ?.replace(Regex("(?<!^)(?=[A-Z])"), "_")
             ?.lowercase()
