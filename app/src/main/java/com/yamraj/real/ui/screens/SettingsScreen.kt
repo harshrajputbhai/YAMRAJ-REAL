@@ -1430,16 +1430,6 @@ private fun ElementFontEditorBody(
     if (!override.useGlobalFont) {
         Spacer(Modifier.height(6.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            YamrajChip("Sans", override.fontSource == FontSourceType.SYSTEM_SANS, { onUpdate(override.copy(fontSource = FontSourceType.SYSTEM_SANS)) })
-            YamrajChip("Mono", override.fontSource == FontSourceType.SYSTEM_MONO, { onUpdate(override.copy(fontSource = FontSourceType.SYSTEM_MONO)) })
-            YamrajChip(if (bundledStatus.hasBundledPrimary) "Bundled" else "Bundled (N/A)", override.fontSource == FontSourceType.BUNDLED_INTER, {
-                if (bundledStatus.hasBundledPrimary) onUpdate(override.copy(fontSource = FontSourceType.BUNDLED_INTER))
-                else ctrl.notifyToast("Add nunito_*.ttf to res/font/ or import below")
-            })
-            YamrajChip(if (bundledStatus.hasBundledMono) "JB Mono" else "JB Mono (N/A)", override.fontSource == FontSourceType.BUNDLED_MONO, {
-                if (bundledStatus.hasBundledMono) onUpdate(override.copy(fontSource = FontSourceType.BUNDLED_MONO))
-                else ctrl.notifyToast("Add jetbrains_mono_regular.ttf to res/font/")
-            })
         }
         Spacer(Modifier.height(8.dp))
         YamrajPrimaryButton(
