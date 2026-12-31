@@ -386,12 +386,12 @@ fun LabsToolsScreen(
                     Icon(YamrajIcons.Code, null, tint = accent, modifier = Modifier.size(19.dp))
                     Spacer(Modifier.width(8.dp))
                     Text("Custom AGSL Shader Sandbox", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
-                    Spacer(Modifier.height(6.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        YamrajPrimaryButton(text = "Export .agsl", onClick = { agslExportLauncher.launch("custom_shader.agsl") }, outlined = true, modifier = Modifier.weight(1f))
-YamrajPrimaryButton(text = "Import .agsl", onClick = { agslImportLauncher.launch(arrayOf("*/*")) }, outlined = true, modifier = Modifier.weight(1f))
-                    }
                 }
+            Spacer(Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                YamrajPrimaryButton(text = "Export .agsl", onClick = { agslExportLauncher.launch("custom_shader.agsl") }, outlined = true, modifier = Modifier.weight(1f))
+                YamrajPrimaryButton(text = "Import .agsl", onClick = { agslImportLauncher.launch(arrayOf("text/plain", "application/octet-stream", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+            }
                 Spacer(Modifier.height(4.dp))
                 Text("Edit & compile live SkSL shaders on Android 13+. Uniforms parsed once on compile.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                 Spacer(Modifier.height(8.dp))
@@ -478,13 +478,13 @@ YamrajPrimaryButton(text = "Import", onClick = { sfxImportLauncher.launch(arrayO
             YamrajSectionCard {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Spring Playground", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
-                    Spacer(Modifier.height(6.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        YamrajPrimaryButton(text = "Export", onClick = { motionExportLauncher.launch("yamraj_motion.json") }, outlined = true, modifier = Modifier.weight(1f))
-YamrajPrimaryButton(text = "Import", onClick = { motionImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
-                    }
                     Text("${config.motion.effectiveDuration(360)}ms", style = FontManager.tabular(MaterialTheme.typography.labelMedium, mono), color = accent)
                 }
+            Spacer(Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                YamrajPrimaryButton(text = "Export", onClick = { motionExportLauncher.launch("yamraj_motion.json") }, outlined = true, modifier = Modifier.weight(1f))
+                YamrajPrimaryButton(text = "Import", onClick = { motionImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
+            }
                 Spacer(Modifier.height(8.dp))
                 BoxWithConstraints(
                     modifier = Modifier.fillMaxWidth().height(54.dp).clip(CircleShape).background(Color(config.surfaceElevated), CircleShape).border(BorderStroke(1.dp, Color(config.borderColor)), CircleShape)
