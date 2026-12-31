@@ -733,7 +733,7 @@ data class ThemeConfig(
             lineHeightMultiplier = lineHeightMultiplier,
             headerWeight = headerWeight,
             wallpaperPath = if (bgMode == BgMode.WALLPAPER && wallpaperPath.isNotBlank()) wallpaperPath else "",
-            bgMode = if (bgMode == BgMode.WALLPAPER && wallpaperPath.isNotBlank()) BgMode.WALLPAPER else preset.bgMode,
+            bgMode = if (bgMode == BgMode.WALLPAPER && (wallpaperPath.isNotBlank() || screenWallpapers.isNotEmpty())) BgMode.WALLPAPER else preset.bgMode,
             wallpaperDim = wallpaperDim,
             wallpaperBlurDp = wallpaperBlurDp,
             wallpaperFit = wallpaperFit,
@@ -913,7 +913,8 @@ data class ThemeConfig(
 
             val rawWpPath = obj.optString("wallpaperPath", "")
             val rawFontPath = obj.optString("importedFontPath", "")
-            val safeBgMode = if (bMode == BgMode.WALLPAPER && rawWpPath.isBlank()) BgMode.GRADIENT_RADIAL else bMode
+            val hasScreenWp = obj.optJSONObject("screenWallpapers")?.let { it.length() > 0 } == true
+            val safeBgMode = if (bMode == BgMode.WALLPAPER && rawWpPath.isBlank() && !hasScreenWp) BgMode.GRADIENT_RADIAL else bMode
             val safeFontSource = if (fSrc == FontSourceType.IMPORTED && rawFontPath.isBlank()) fallback.fontSource else fSrc
 
             return ThemeConfig(
