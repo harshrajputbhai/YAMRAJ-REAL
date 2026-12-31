@@ -59,18 +59,20 @@ import kotlin.math.sin
 
 @Composable
 private fun rememberLoopProgressState(active: Boolean, durationMs: Int): State<Float> {
-    val staticState = remember { mutableFloatStateOf(0.25f) }
-    if (!active) return staticState
-    val inf = rememberInfiniteTransition(label = "motion_stage_loop")
-    return inf.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMs.coerceAtLeast(300), easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "motion_stage_p"
-    )
+    val state = remember { mutableFloatStateOf(0.25f) }
+    val safeDurNs = (durationMs.coerceAtLeast(300) * 1_000_000L).toDouble()
+    androidx.compose.runtime.LaunchedEffect(active, durationMs) {
+        if (!active) return@LaunchedEffect
+        var startNs = 0L
+        while (true) {
+            androidx.compose.runtime.withFrameNanos { now ->
+                if (startNs == 0L) startNs = now
+                val elapsed = (now - startNs).toDouble()
+                state.floatValue = ((elapsed % safeDurNs) / safeDurNs).toFloat()
+            }
+        }
+    }
+    return state
 }
 
 @Composable
