@@ -973,20 +973,9 @@ YamrajPrimaryButton(text = "Import", onClick = { bgImportLauncher.launch(arrayOf
                             outlined = true,
                             modifier = Modifier.weight(1f)
                         )
-                if (config.wallpaperPath.isNotBlank()) {
+                        val hasTargetWp = if (wpTargetKey == "all") config.wallpaperPath.isNotBlank() else !config.screenWallpapers[wpTargetKey].isNullOrBlank()
+                if (hasTargetWp) {
                     YamrajPrimaryButton(
-                        "Remove",
-                        {
-                            ctrl.replaceConfig(config.copy(wallpaperPath = ""))
-                            ctrl.notifyToast("Wallpaper removed")
-                        },
-                        icon = YamrajIcons.Trash,
-                        containerColor = Color(config.dangerColor),
-                        outlined = true
-                    )
-                }
-                        if (config.wallpaperPath.isNotBlank()) {
-                            YamrajPrimaryButton(
                                 "Remove",
                                 { ctrl.updateConfig {
                                     if (wpTargetKey == "all") {
@@ -995,9 +984,11 @@ YamrajPrimaryButton(text = "Import", onClick = { bgImportLauncher.launch(arrayOf
                                         it.copy(screenWallpapers = it.screenWallpapers - wpTargetKey)
                                     }
                                 } },
-                                outlined = true,
-                                modifier = Modifier.weight(0.55f)
-                            )
+                                icon = YamrajIcons.Trash,
+                        containerColor = Color(config.dangerColor),
+                        outlined = true,
+                        modifier = Modifier.weight(0.55f)
+                    )
                         }
                     }
                             Spacer(Modifier.height(8.dp))
