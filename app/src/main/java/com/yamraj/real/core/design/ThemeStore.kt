@@ -73,6 +73,28 @@ object ThemeStore {
         val safe = config.sanitized()
         val prefs = context.getSharedPreferences(PREFS_NAME_V7, Context.MODE_PRIVATE)
         prefs.edit().putString(KEY_ACTIVE_CONFIG, safe.toJson(includeLocalPaths = true).toString()).apply()
+            pruneUnusedLiveWallpapers(context, config)
+    }
+
+    /**
+     * Deletes orphaned wallpaper_live_* files that are no longer referenced
+     * by the global wallpaperPath or any per-screen override.
+     */
+    private fun pruneUnusedLiveWallpapers(context: Context, config: ThemeConfig) {
+        val activePaths = buildSet {
+            if (config.wallpaperPath.isNotBlank()) add(File(config.wallpaperPath).canonicalPath)
+            config.screenWallpapers.values.forEach { path ->
+                if (path.isNotBlank()) add(File(path).canonicalPath)
+            }
+        }
+        context.filesDir.listFiles()?.forEach { file ->
+            if (file.isFile && file.name.startsWith("wallpaper_live_")) {
+                val canonical = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
+                if (canonical !in activePaths) {
+                    runCatching { file.delete() }
+                }
+            }
+        }
     }
 
     fun exportYmThemeJson(config: ThemeConfig): String {
