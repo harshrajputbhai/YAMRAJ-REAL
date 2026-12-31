@@ -1,4 +1,9 @@
 package com.yamraj.real.ui.screens
+import org.json.JSONObject
+import org.json.JSONArray
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.horizontalScroll
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -334,26 +339,45 @@ fun ToolsScreen(onBack: () -> Unit, backLabel: String = "Settings") {
                 SpecRow("Shizuku Slot", if (shizuku.installed) "v${shizuku.versionName}" else "Not installed")
             }
 
-            YamrajSectionCard {
-                Text("Hex ↔ RGB & Contrast Lab", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
-                Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(modifier = Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(Color(parsedColor)).border(BorderStroke(1.dp, if (config.isDark) Color.White.copy(alpha = 0.35f) else Color(0xFF0F172A).copy(alpha = 0.25f)), RoundedCornerShape(12.dp)))
-                    OutlinedTextField(value = hexInput, onValueChange = { hexInput = it.take(9) }, label = { Text("Hex") }, singleLine = true, modifier = Modifier.weight(1f), colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(config.accentColor), unfocusedBorderColor = Color(config.borderColor), focusedTextColor = Color(config.textPrimary), unfocusedTextColor = Color(config.textPrimary)))
+            var showAddShortcutDialog by remember { mutableStateOf(false) }
+            var newShortcutLabel by remember { mutableStateOf("") }
+            var newShortcutAction by remember { mutableStateOf("") }
+            val shortcutPrefs = remember(context) {
+                context.getSharedPreferences("yamraj_custom_shortcuts", Context.MODE_PRIVATE)
+            }
+            var customShortcuts by remember {
+                mutableStateOf(
+                    runCatching {
+                        val arr = JSONArray(shortcutPrefs.getString("items", "[]") ?: "[]")
+                        List(arr.length()) { i ->
+                            val o = arr.getJSONObject(i)
+                            o.getString("label") to o.getString("action")
+                        }
+                    }.getOrDefault(emptyList())
+                )
+            }
+            fun persistShortcuts(list: List<Pair<String, String>>) {
+                val arr = JSONArray()
+                list.forEach { (label, action) ->
+                    arr.put(JSONObject().put("label", label).put("action", action))
                 }
-                Spacer(Modifier.height(10.dp))
-                SpecRow("RGB", "rgb($r, $g, $b)"); SpecDivider()
-                SpecRow("Contrast vs Black", String.format(Locale.US, "%.2f : 1", ratioVsBlack))
-                Spacer(Modifier.height(10.dp))
-                YamrajPrimaryButton("Copy RGB String", {
-                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                    cm?.setPrimaryClip(ClipData.newPlainText("RGB", "rgb($r, $g, $b)"))
-                    ctrl.notifyToast("Copied rgb($r, $g, $b)")
-                }, icon = YamrajIcons.Copy, outlined = true, modifier = Modifier.fillMaxWidth())
+                shortcutPrefs.edit().putString("items", arr.toString()).apply()
+                customShortcuts = list
             }
 
             YamrajSectionCard {
-                Text("Safe System Shortcuts", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Safe System Shortcuts", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                    YamrajChip("+ Add", false) {
+                        newShortcutLabel = ""
+                        newShortcutAction = ""
+                        showAddShortcutDialog = true
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     YamrajPrimaryButton("Display", {
@@ -372,6 +396,100 @@ fun ToolsScreen(onBack: () -> Unit, backLabel: String = "Settings") {
                         if (!DeviceInspector.openSystemSettings(context, Settings.ACTION_APPLICATION_DETAILS_SETTINGS)) ctrl.notifyToast("App Info unavailable")
                     }, outlined = true, modifier = Modifier.weight(1f))
                 }
+                if (customShortcuts.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    SpecDivider()
+                    Spacer(Modifier.height(8.dp))
+                    customShortcuts.forEachIndexed { idx, (label, action) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            YamrajPrimaryButton(
+                                text = label,
+                                onClick = {
+                                    if (!DeviceInspector.openSystemSettings(context, action)) {
+                                        ctrl.notifyToast("Action unavailable: $label")
+                                    }
+                                },
+                                outlined = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(onClick = {
+                                persistShortcuts(customShortcuts.filterIndexed { i, _ -> i != idx })
+                                ctrl.notifyToast("Removed $label")
+                            }) {
+                                Text("✕", color = Color(config.textSecondary))
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (showAddShortcutDialog) {
+                val presets = listOf(
+                    "Wi-Fi" to Settings.ACTION_WIFI_SETTINGS,
+                    "Bluetooth" to Settings.ACTION_BLUETOOTH_SETTINGS,
+                    "Storage" to Settings.ACTION_INTERNAL_STORAGE_SETTINGS,
+                    "Battery" to Settings.ACTION_BATTERY_SAVER_SETTINGS,
+                    "Apps" to Settings.ACTION_APPLICATION_SETTINGS,
+                    "Location" to Settings.ACTION_LOCATION_SOURCE_SETTINGS,
+                    "Accessibility" to Settings.ACTION_ACCESSIBILITY_SETTINGS,
+                )
+                AlertDialog(
+                    onDismissRequest = { showAddShortcutDialog = false },
+                    title = { Text("Add Custom Shortcut") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                presets.forEach { (pLabel, pAction) ->
+                                    YamrajChip(pLabel, newShortcutAction == pAction) {
+                                        newShortcutLabel = pLabel
+                                        newShortcutAction = pAction
+                                    }
+                                }
+                            }
+                            OutlinedTextField(
+                                value = newShortcutLabel,
+                                onValueChange = { newShortcutLabel = it },
+                                label = { Text("Shortcut Name") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = newShortcutAction,
+                                onValueChange = { newShortcutAction = it.trim() },
+                                label = { Text("Settings Action (e.g. android.settings.WIFI_SETTINGS)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val lbl = newShortcutLabel.trim()
+                            val act = newShortcutAction.trim()
+                            if (lbl.isEmpty() || act.isEmpty()) {
+                                ctrl.notifyToast("Enter name and action")
+                            } else {
+                                persistShortcuts(customShortcuts + (lbl to act))
+                                showAddShortcutDialog = false
+                                ctrl.notifyToast("Added $lbl")
+                            }
+                        }) {
+                            Text("Save")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showAddShortcutDialog = false }) {
+                            Text("Cancel")
+                        }
+                    }
+                )
             }
         }
     }
