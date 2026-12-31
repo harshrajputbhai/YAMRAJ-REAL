@@ -316,11 +316,21 @@ fun YamrajRootBackground(
             ) {
                 val wp = wallpaperBitmap
                 if (config.bgMode == BgMode.WALLPAPER && wp != null) {
+                    val wpScale = when (config.wallpaperFit) {
+                        "fit" -> ContentScale.Fit
+                        "stretch" -> ContentScale.FillBounds
+                        else -> ContentScale.Crop
+                    }
+                    val wpMod = if (config.wallpaperBlurDp > 0.5f && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                        Modifier.fillMaxSize().blur(config.wallpaperBlurDp.dp)
+                    } else {
+                        Modifier.fillMaxSize()
+                    }
                     Image(
                         bitmap = wp,
                         contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                        contentScale = wpScale,
+                        modifier = wpMod
                     )
                 }
             }
@@ -338,8 +348,6 @@ fun YamrajRootBackground(
                             .background(Color(config.accentColor).copy(alpha = config.wallpaperTint.coerceIn(0f, 0.6f)))
                     )
                 }
-                if (false) Box(modifier = Modifier
-                )
             }
 
             // shaderClockState.value read ONLY in DrawScope -> zero tree recompositions!
