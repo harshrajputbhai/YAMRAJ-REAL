@@ -7,7 +7,7 @@ import java.net.URL
 
 object ModelDiscovery {
 
-    private fun httpGet(urlStr: String, bearerKey: String? = null, timeoutMs: Int = 5000): String? {
+    private fun httpGet(urlStr: String, bearerKey: String? = null, timeoutMs: Int = 6000): String? {
         return try {
             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
@@ -25,10 +25,11 @@ object ModelDiscovery {
         }
     }
 
-    fun pickBestGeminiModel(apiKey: String, fallback: String = "gemini-3.5-flash-lite"): String {
-        val body = httpGet("https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey") ?: return fallback
+    fun pickBestGeminiModel(apiKey: String, fallback: String = ""): String {
+        if (apiKey.isBlank()) return ""
+        val body = httpGet("https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey") ?: return ""
         return try {
-            val arr = JSONObject(body).optJSONArray("models") ?: return fallback
+            val arr = JSONObject(body).optJSONArray("models") ?: return ""
             val available = mutableListOf<String>()
             for (i in 0 until arr.length()) {
                 val obj = arr.getJSONObject(i)
@@ -42,19 +43,21 @@ object ModelDiscovery {
                     if (name.isNotBlank()) available.add(name)
                 }
             }
-            val prefs = listOf("gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-1.5-flash")
+            val prefs = listOf("gemini-2.5-pro", "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-1.5-pro", "gemini-1.5-flash")
             prefs.firstOrNull { p -> available.any { it.contains(p) } }?.let { p ->
                 available.first { it.contains(p) }
-            } ?: available.firstOrNull { it.contains("flash") } ?: available.firstOrNull() ?: fallback
+            } ?: available.firstOrNull { it.contains("pro") } ?: available.firstOrNull { it.contains("flash") } ?: available.firstOrNull() ?: ""
         } catch (_: Exception) {
-            fallback
+            ""
         }
     }
 
-    fun pickBestOpenAiStyleModel(baseUrl: String, apiKey: String?, fallback: String): String {
+    fun pickBestOpenAiStyleModel(baseUrl: String, apiKey: String?, fallback: String = ""): String {
         val cleanBase = baseUrl.trimEnd('/')
-        val url = if (cleanBase.contains("11434")) "$cleanBase/api/tags" else "$cleanBase/models"
-        val body = httpGet(url, apiKey) ?: return fallback
+        val isLocal = cleanBase.contains("11434")
+        if (!isLocal && apiKey.isNullOrBlank()) return ""
+        val url = if (isLocal) "$cleanBase/api/tags" else "$cleanBase/models"
+        val body = httpGet(url, if (isLocal) null else apiKey) ?: return ""
         return try {
             val root = JSONObject(body)
             val available = mutableListOf<String>()
@@ -65,11 +68,13 @@ object ModelDiscovery {
             } else if (models != null) {
                 for (i in 0 until models.length()) available.add(models.getJSONObject(i).optString("name"))
             }
-            available.firstOrNull { it.isNotBlank() && (it.contains("llama") || it.contains("free") || it.contains("deepseek") || it.contains("qwen")) }
-                ?: available.firstOrNull { it.isNotBlank() }
-                ?: fallback
+            val clean = available.filter { it.isNotBlank() }
+            val prefs = listOf("70b", "72b", "32b", "deepseek-r1", "deepseek", "llama-3.3", "llama-3.1", "qwen2.5", "free", "llama", "qwen")
+            prefs.firstOrNull { p -> clean.any { it.contains(p, ignoreCase = true) } }?.let { p ->
+                clean.first { it.contains(p, ignoreCase = true) }
+            } ?: clean.firstOrNull() ?: ""
         } catch (_: Exception) {
-            fallback
+            ""
         }
     }
 
@@ -83,7 +88,7 @@ object ModelDiscovery {
                 pickBestOpenAiStyleModel("https://openrouter.ai/api/v1", apiKey, currentModel)
             urlTemplate.contains("11434") ->
                 pickBestOpenAiStyleModel("http://127.0.0.1:11434", null, currentModel)
-            else -> currentModel
+            else -> ""
         }
     }
 }

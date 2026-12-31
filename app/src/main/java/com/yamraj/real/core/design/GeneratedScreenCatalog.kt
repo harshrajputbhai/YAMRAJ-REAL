@@ -15,7 +15,7 @@ object GeneratedScreenCatalog {
                 "appearance" to "Appearance",
         "battery" to "Battery",
         "identity" to "Identity",
-        "jarvis_room" to "Jarvis Room",
+        "jarvis_room" to "JARVIS ROOM",
         "labs_tools" to "Labs Tools",
         "motion" to "Motion",
         "network" to "Network",

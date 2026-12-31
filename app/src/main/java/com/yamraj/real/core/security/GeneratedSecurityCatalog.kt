@@ -4,7 +4,7 @@ package com.yamraj.real.core.security
 object GeneratedSecurityCatalog {
     val entries: List<ProtectedArea> = listOf(
         ProtectedArea(id = "battery", title = "Battery", subtitle = "Protected area", locked = false, isManual = false),
-        ProtectedArea(id = "jarvis_room", title = "Jarvis Room", subtitle = "API keystore & secure workspace", locked = false, isManual = false),
+        ProtectedArea(id = "jarvis_room", title = "JARVIS ROOM", subtitle = "API keystore & secure workspace", locked = false, isManual = false),
         ProtectedArea(id = "labs_tools", title = "Motion & Lab", subtitle = "Protected area", locked = false, isManual = false),
         ProtectedArea(id = "network", title = "Network", subtitle = "Protected area", locked = false, isManual = false),
         ProtectedArea(id = "notes", title = "Notes", subtitle = "Protected area", locked = false, isManual = false),

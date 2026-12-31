@@ -37,7 +37,7 @@
   },
   "labels": {
     "screenTitle": "JARVIS ROOM",
-    "screenSubtitle": "Agentic Command Core",
+    "screenSubtitle": "AI Assistant Workspace",
     "backGlyph": "←",
     "backContentDesc": "Back",
     "exportBundleLabel": "Export .zip",
@@ -66,12 +66,12 @@
     "vaultKeysLabel": "API Keys",
     "commandPlaceholder": "Goal, command, or prompt...",
     "searchPlaceholder": "Semantic search memory...",
-    "pinPromptTitle": "Zero-Trust Gate",
+    "pinPromptTitle": "Security Approval",
     "pinPromptHint": "Enter security PIN to approve action",
-    "hybridRouteLabel": "Hybrid Local-First",
+    "hybridRouteLabel": "Local First",
     "autoSpeakLabel": "Auto-Speak",
     "autoFailoverLabel": "Auto-Failover",
-    "agentLoopLabel": "Plan → Act → Verify",
+    "agentLoopLabel": "Assistant",
     "stateIdle": "IDLE",
     "stateListening": "LISTENING",
     "statePlanning": "PLANNING",
@@ -84,7 +84,7 @@
   "tabs": [
     {
       "id": "agent",
-      "title": "Agent Core",
+      "title": "Chat",
       "glyph": "◎",
       "enabled": true
     },
@@ -96,25 +96,25 @@
     },
     {
       "id": "mcp",
-      "title": "MCP & Hooks",
+      "title": "Tools & Webhooks",
       "glyph": "⌘",
       "enabled": true
     },
     {
       "id": "macros",
-      "title": "Macros",
+      "title": "Workflows",
       "glyph": "▸",
       "enabled": true
     },
     {
       "id": "memory",
-      "title": "Memory RAG",
+      "title": "Memory",
       "glyph": "◆",
       "enabled": true
     },
     {
       "id": "sentinel",
-      "title": "Sentinel",
+      "title": "Monitors",
       "glyph": "△",
       "enabled": true
     }
@@ -151,13 +151,13 @@
   "providers": [
     {
       "id": "gemini_primary",
-      "name": "Gemini Frontier",
+      "name": "Gemini",
       "tier": "cloud",
       "format": "gemini_rest",
       "urlTemplate": "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
       "authHeader": "x-goog-api-key",
       "authPrefix": "",
-      "model": "gemini-3.5-flash-lite",
+      "model": "",
       "apiKeySlot": "gemini_api_key",
       "timeoutMs": 18000,
       "priority": 1,
@@ -166,13 +166,13 @@
     },
     {
       "id": "groq_fast",
-      "name": "Groq Fast Cloud",
+      "name": "Groq",
       "tier": "cloud",
       "format": "openai_compat",
       "urlTemplate": "https://api.groq.com/openai/v1/chat/completions",
       "authHeader": "Authorization",
       "authPrefix": "Bearer ",
-      "model": "llama-3.3-70b-versatile",
+      "model": "",
       "apiKeySlot": "groq_api_key",
       "timeoutMs": 14000,
       "priority": 2,
@@ -181,13 +181,13 @@
     },
     {
       "id": "openrouter_backup",
-      "name": "OpenRouter Router",
+      "name": "OpenRouter",
       "tier": "cloud",
       "format": "openai_compat",
       "urlTemplate": "https://openrouter.ai/api/v1/chat/completions",
       "authHeader": "Authorization",
       "authPrefix": "Bearer ",
-      "model": "meta-llama/llama-3.3-70b-instruct:free",
+      "model": "",
       "apiKeySlot": "openrouter_api_key",
       "timeoutMs": 20000,
       "priority": 3,
@@ -196,13 +196,13 @@
     },
     {
       "id": "local_ollama",
-      "name": "Local Ollama Bridge",
+      "name": "Ollama (Local)",
       "tier": "local",
       "format": "openai_compat",
       "urlTemplate": "http://127.0.0.1:11434/v1/chat/completions",
       "authHeader": "Authorization",
       "authPrefix": "Bearer ",
-      "model": "qwen2.5:3b",
+      "model": "",
       "apiKeySlot": "ollama_token",
       "timeoutMs": 10000,
       "priority": 4,
@@ -211,7 +211,7 @@
     },
     {
       "id": "offline_core",
-      "name": "Offline Tactical Engine",
+      "name": "Offline Engine",
       "tier": "local",
       "format": "local_offline",
       "urlTemplate": "",
@@ -228,8 +228,8 @@
   "personas": [
     {
       "id": "stark_tactical",
-      "name": "Stark Tactical",
-      "badge": "HUD",
+      "name": "General Assistant",
+      "badge": "AI",
       "systemPrompt": "Respond concisely like a grounded tactical engineering copilot. Break complex goals into clear numbered Plan, Action, and Verification steps with risk tags."
     },
     {
@@ -348,7 +348,7 @@
   "macros": [
     {
       "id": "macro_diag_sweep",
-      "name": "Full HUD Diagnostics",
+      "name": "System Diagnostics",
       "trigger": "status check",
       "riskLevel": "LOW",
       "description": "Runs live telemetry sweep, checks Sentinel thresholds, and summarizes readiness.",
@@ -498,7 +498,7 @@
     {
       "id": "multi_agent_swarm",
       "name": "Multi-Agent Swarm Mode",
-      "badge": "PHASE 2",
+      "badge": "BETA",
       "description": "Runs Planner, Debugger/Auditor, and Verifier passes sequentially using active AI providers before presenting final output.",
       "riskLevel": "MEDIUM",
       "enabled": false,
@@ -510,7 +510,7 @@
     {
       "id": "self_healing_autopilot",
       "name": "Self-Healing Repo Autopilot",
-      "badge": "PHASE 2",
+      "badge": "BETA",
       "description": "Watches GitHub Actions runs, pulls failure summary, and drafts a root-cause patch proposal for user approval.",
       "riskLevel": "HIGH",
       "enabled": false,

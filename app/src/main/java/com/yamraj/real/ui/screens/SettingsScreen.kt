@@ -930,7 +930,7 @@ YamrajSectionCard {
                     Spacer(Modifier.height(8.dp))
                     YamrajPrimaryButton("Reset Visuals + Layout", {
                         ctrl.replaceConfig(config.applyVisualPreset(YamrajPresets.IosMidnight, preserveUserLayoutAndAssets = false))
-                        ctrl.notifyToast("Reset visuals + layout to iOS Midnight")
+                        ctrl.notifyToast("Reset visuals + layout to Midnight Glass")
                         showResetOptions = false
                     }, icon = YamrajIcons.Restore, outlined = true, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(8.dp))
@@ -992,7 +992,7 @@ YamrajPrimaryButton(text = "Import", onClick = { bgImportLauncher.launch(arrayOf
                         }
                     }
                             Spacer(Modifier.height(8.dp))
-                            YamrajSlider(config.wallpaperDim, { d -> ctrl.updateConfig { it.copy(wallpaperDim = d) } }, valueRange = 0.15f..0.94f, label = "Wallpaper Dimming", valueLabel = "${(config.wallpaperDim * 100).toInt()}%")
+                            YamrajSlider(config.wallpaperDim, { d -> ctrl.updateConfig { it.copy(wallpaperDim = d) } }, valueRange = 0f..0.94f, label = "Wallpaper Dimming", valueLabel = "${(config.wallpaperDim * 100).toInt()}%")
                     Spacer(Modifier.height(8.dp))
                     YamrajSlider(config.wallpaperBlurDp, { b -> ctrl.updateConfig { it.copy(wallpaperBlurDp = b) } }, valueRange = 0f..40f, label = "Wallpaper Blur", valueLabel = "${config.wallpaperBlurDp.toInt()} dp")
                     Spacer(Modifier.height(8.dp))
@@ -1115,9 +1115,9 @@ YamrajPrimaryButton(text = "Import", onClick = { layoutImportLauncher.launch(arr
                         }
                         Spacer(Modifier.height(8.dp))
                         YamrajSlider(config.cardRadiusDp, { v -> ctrl.updateConfig { it.copy(cardRadiusDp = v) } }, valueRange = 6f..36f, label = "Cards & Sheets", valueLabel = "${config.cardRadiusDp.toInt()} dp")
-                        YamrajSlider(config.dockRadiusDp, { v -> ctrl.updateConfig { it.copy(dockRadiusDp = v) } }, valueRange = 10f..40f, label = "Bottom 3-Tab Dock", valueLabel = "${config.dockRadiusDp.toInt()} dp")
+                        YamrajSlider(config.dockRadiusDp, { v -> ctrl.updateConfig { it.copy(dockRadiusDp = v) } }, valueRange = 10f..40f, label = "Navigation Bar", valueLabel = "${config.dockRadiusDp.toInt()} dp")
                         YamrajSlider(config.buttonRadiusDp, { v -> ctrl.updateConfig { it.copy(buttonRadiusDp = v) } }, valueRange = 6f..32f, label = "Buttons & Inputs", valueLabel = "${config.buttonRadiusDp.toInt()} dp")
-                        YamrajSlider(config.layout.dockBottomOffsetDp, { v -> ctrl.updateConfig { it.copy(layout = it.layout.copy(dockBottomOffsetDp = v)) } }, valueRange = 2f..28f, label = "Dock Float Offset", valueLabel = "${config.layout.dockBottomOffsetDp.toInt()} dp")
+                        YamrajSlider(config.layout.dockBottomOffsetDp, { v -> ctrl.updateConfig { it.copy(layout = it.layout.copy(dockBottomOffsetDp = v)) } }, valueRange = 2f..28f, label = "Navigation Bar Offset", valueLabel = "${config.layout.dockBottomOffsetDp.toInt()} dp")
                         YamrajSlider(config.layout.cardPaddingDp, { v -> ctrl.updateConfig { it.copy(layout = it.layout.copy(cardPaddingDp = v)) } }, valueRange = 10f..24f, label = "Card Padding", valueLabel = "${config.layout.cardPaddingDp.toInt()} dp")
                         YamrajSlider(config.layout.borderWidthDp, { v -> ctrl.updateConfig { it.copy(layout = it.layout.copy(borderWidthDp = v)) } }, valueRange = 0.5f..2.5f, label = "Border Stroke", valueLabel = String.format(Locale.US, "%.1f dp", config.layout.borderWidthDp))
                     }
@@ -1251,11 +1251,11 @@ YamrajSectionCard {
 YamrajSectionCard(accentHighlight = config.glass.gpuTier == GpuTier.ULTRA) {
                         Row(verticalAlignment = Alignment.CenterVertically) { Icon(YamrajIcons.Layers, null, tint = Color(config.accentColor), modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp)); Text("Visual Effects Quality", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary)) }
                         Spacer(Modifier.height(4.dp))
-                        Text("", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
+                        // Removed empty spacer text
                         Spacer(Modifier.height(10.dp))
                         YamrajSegmentedControl(GpuTier.entries.map { it.label }, GpuTier.entries.indexOf(config.glass.gpuTier), { idx -> ctrl.updateConfig { it.copy(glass = it.glass.copy(gpuTier = GpuTier.entries[idx])) } })
                         Spacer(Modifier.height(8.dp))
-                        Text("Blur: ${if (LiquidGlassEngine.supportsBackdropBlur) "API 31+ Active" else "Fallback"}  •  AGSL: ${if (LiquidGlassEngine.supportsAgslShaders) "API 33+ Active" else "Fallback"}", style = MaterialTheme.typography.labelSmall, color = Color(config.textMuted))
+                        Text("Blur: ${if (LiquidGlassEngine.supportsBackdropBlur) "Supported" else "Unavailable"}  •  AGSL: ${if (LiquidGlassEngine.supportsAgslShaders) "Supported" else "Unavailable"}", style = MaterialTheme.typography.labelSmall, color = Color(config.textMuted))
                         Spacer(Modifier.height(8.dp))
                         YamrajSlider(config.glass.backdropBlurDp, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(backdropBlurDp = v)) } }, valueRange = 0f..42f, label = "Blur Radius", valueLabel = "${config.glass.backdropBlurDp.toInt()} dp")
                         YamrajSlider(config.glass.shaderIntensity, { v -> ctrl.updateConfig { it.copy(glass = it.glass.copy(shaderIntensity = v)) } }, valueRange = 0f..0.85f, label = "Shader Intensity", valueLabel = "${(config.glass.shaderIntensity * 100).toInt()}%")
@@ -1402,7 +1402,7 @@ YamrajSectionCard(accentHighlight = config.glass.gpuTier == GpuTier.ULTRA) {
             containerColor = Color(config.surfaceElevated),
             title = { Text("Reset all theme defaults?", color = Color(config.textPrimary)) },
             text = { Text("Notes, Vault entries, assets and saved library themes remain untouched.", color = Color(config.textSecondary)) },
-            confirmButton = { TextButton(onClick = { showResetConfirm = false; ctrl.replaceConfig(YamrajPresets.IosMidnight); ctrl.notifyToast("Reset to iOS Midnight") }) { Text("Reset", color = Color(config.dangerColor)) } },
+            confirmButton = { TextButton(onClick = { showResetConfirm = false; ctrl.replaceConfig(YamrajPresets.IosMidnight); ctrl.notifyToast("Reset to Midnight Glass") }) { Text("Reset", color = Color(config.dangerColor)) } },
             dismissButton = { TextButton(onClick = { showResetConfirm = false }) { Text("Cancel", color = Color(config.textSecondary)) } }
         )
     }

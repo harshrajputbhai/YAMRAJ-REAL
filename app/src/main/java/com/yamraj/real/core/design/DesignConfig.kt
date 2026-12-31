@@ -25,7 +25,7 @@ enum class BgMode(val label: String) {
 enum class GpuTier(val label: String, val subtitle: String) {
     LITE("Lite", "Battery saver (M35 5G)"),
     BALANCED("Balanced", "Mesh blur + crisp sheen"),
-    ULTRA("Ultra", "Full AGSL + animated rim (S26 Ultra)")
+    ULTRA("Ultra", "Full shader and animated rim")
 }
 
 enum class ClickSoundStyle(val label: String) {
@@ -55,7 +55,7 @@ enum class MotionPreset(
 ) {
     SNAPPY("Snappy", 620f, 0.78f, 0.75f, 24, 0.96f),
     BALANCED("Balanced", 420f, 0.80f, 1.00f, 36, 0.95f),
-    IOS_FLUID("iOS Fluid", 340f, 0.86f, 1.08f, 42, 0.95f),
+    IOS_FLUID("Fluid Spring", 340f, 0.86f, 1.08f, 42, 0.95f),
     BOUNCY("Bouncy", 280f, 0.58f, 1.15f, 48, 0.92f),
     REDUCED("Reduced", 900f, 1.00f, 0.25f, 0, 0.985f)
 }
@@ -441,8 +441,8 @@ data class AnimConfig(
         overlayTarget = overlayTarget.uppercase().takeIf { it in setOf("OFF", "HOME", "ALL") } ?: "OFF",
         overlayPosX = overlayPosX.coerceIn(0f, 1f),
         overlayPosY = overlayPosY.coerceIn(0f, 1f),
-        overlaySizeDp = overlaySizeDp.coerceIn(24f, 1000f),
-            overlayHeightDp = overlayHeightDp.coerceIn(24f, 1200f),
+        overlaySizeDp = overlaySizeDp.coerceIn(24f, 800f),
+            overlayHeightDp = overlayHeightDp.coerceIn(24f, 1000f),
         overlayOpacity = overlayOpacity.coerceIn(0.05f, 1f)
     )
 
@@ -777,7 +777,7 @@ data class ThemeConfig(
         bgColor = enforceOpaque(bgColor),
         bgGradientEnd = enforceOpaque(bgGradientEnd),
         bgGradientAngle = ((bgGradientAngle % 360f) + 360f) % 360f,
-        wallpaperDim = wallpaperDim.coerceIn(0.15f, 0.94f),
+        wallpaperDim = wallpaperDim.coerceIn(0f, 0.94f),
         wallpaperBlurDp = wallpaperBlurDp.coerceIn(0f, 40f),
         wallpaperFit = wallpaperFit.lowercase().takeIf { it in listOf("crop", "fit", "stretch") } ?: "crop",
         wallpaperTint = wallpaperTint.coerceIn(0f, 0.6f),
@@ -990,7 +990,7 @@ data class ThemeConfig(
 object YamrajPresets {
     val CyberKernel = ThemeConfig(
         id = "cyber_kernel",
-        name = "Cyber Kernel",
+        name = "Dark OLED",
         isDark = true,
         surfaceMode = SurfaceMode.SOFT_GLASS,
         bgMode = BgMode.GRADIENT_RADIAL,
@@ -1089,7 +1089,7 @@ object YamrajPresets {
 
     val IosMidnight = ThemeConfig(
         id = "ios_midnight",
-        name = "iOS Midnight",
+        name = "Midnight Glass",
         isDark = true,
         surfaceMode = SurfaceMode.SOFT_GLASS,
         bgMode = BgMode.GRADIENT_LINEAR,

@@ -218,7 +218,7 @@ fun LabsScreen(
         when (activeRoom) {
             "jarvis" -> YamrajProtectedGate(
                 id = "jarvis_room",
-                title = "Jarvis Room",
+                title = "JARVIS ROOM",
                 subtitle = "API keystore & secure workspace",
                 defaultLocked = false
             ) {

@@ -263,7 +263,7 @@ object JarvisRouterEngine {
         JarvisBrainResult(
             ok = true,
             providerId = "offline_fallback",
-            providerName = "Offline Tactical Engine",
+            providerName = "Offline Engine",
             model = "local-deterministic-v1",
             text = fallbackReply,
             latencyMs = 1L,
@@ -388,7 +388,7 @@ object JarvisRouterEngine {
         }
         return buildString {
             append("[OFFLINE LOCAL ENGINE]\n")
-            append("1. PLAN: Analyzed goal locally (add cloud/Ollama API keys in 'API Keys' to unlock frontier models).\n")
+            append("1. PLAN: Analyzed goal locally (add cloud/Ollama API keys in 'API Keys' to enable cloud or local AI models).\n")
             if (macroMatch != null) {
                 append("2. MATCHED MACRO: ${macroMatch.name} (${macroMatch.steps.size} steps, risk=${macroMatch.riskLevel})\n")
             } else {
@@ -432,8 +432,8 @@ object JarvisRouterEngine {
             val conn = (java.net.URL(finalUrl).openConnection() as java.net.HttpURLConnection)
             try {
                 conn.requestMethod = "GET"
-                conn.connectTimeout = provider.timeoutMs.coerceIn(4000, 15000)
-                conn.readTimeout = provider.timeoutMs.coerceIn(4000, 15000)
+                conn.connectTimeout = provider.timeoutMs.coerceIn(2000, 30000)
+                conn.readTimeout = provider.timeoutMs.coerceIn(2000, 30000)
                 conn.setRequestProperty("Accept", "application/json")
                 if (provider.authHeader.isNotBlank() && apiKey.isNotBlank()) {
                     conn.setRequestProperty(provider.authHeader, provider.authPrefix + apiKey.trim())

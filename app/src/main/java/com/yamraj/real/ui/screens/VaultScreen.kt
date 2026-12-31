@@ -530,7 +530,7 @@ fun VaultScreen(
     if (showExportPassDialog) {
         PassphraseBackupDialog(
             title = "Encrypt .ymvault Backup",
-            subtitle = "PBKDF2 210k rounds + AES-256-GCM. Remember this passphrase for S26 Ultra restore.",
+            subtitle = "PBKDF2 210k rounds + AES-256-GCM. Save this passphrase to restore backups.",
             confirmMode = true,
             showMergeChoice = false,
             mergeOnRestore = true,

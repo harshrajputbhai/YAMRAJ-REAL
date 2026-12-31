@@ -114,7 +114,7 @@ half4 main(float2 fragCoord) {
 """.trimIndent()
         ),
         AgslTemplate(
-            name = "Cyber Grid",
+            name = "Fine Grid",
             code = """
 uniform float2 uRes;
 uniform float uTime;
@@ -136,7 +136,7 @@ half4 main(float2 fragCoord) {
 """.trimIndent()
         ),
         AgslTemplate(
-            name = "Neon Vignette",
+            name = "Edge Vignette",
             code = """
 uniform float2 uRes;
 uniform float uTime;

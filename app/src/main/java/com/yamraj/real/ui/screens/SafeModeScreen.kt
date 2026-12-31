@@ -107,7 +107,7 @@ fun SafeModeScreen(
         Spacer(Modifier.height(22.dp))
         SafeModeActionButton("Disable Custom AGSL & Use Lite GPU", Color(0xFF22C55E), Color(0xFF041208), onDisableShadersAndContinue)
         Spacer(Modifier.height(10.dp))
-        SafeModeActionButton("Reset Theme to Cyber Kernel OLED", Color(0xFF2563EB), Color.White, onResetThemeAndContinue)
+        SafeModeActionButton("Reset Theme to Dark OLED", Color(0xFF2563EB), Color.White, onResetThemeAndContinue)
         Spacer(Modifier.height(10.dp))
         SafeModeActionButton("Continue Without Changes", Color(0xFF1F2937), Color(0xFFE2E8F0), onContinueUnchanged)
     }

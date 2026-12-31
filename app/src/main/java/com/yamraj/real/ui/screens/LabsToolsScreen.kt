@@ -355,7 +355,7 @@ fun LabsToolsScreen(
                                         runCatching { shaderDraft = File(rec.filePath).readText(Charsets.UTF_8) }
                                         ctrl.notifyToast("Loaded ${rec.name} into AGSL Sandbox")
                                     } else {
-                                        ctrl.notifyToast("Rive stored (optional native player for v1.2+)")
+                                        ctrl.notifyToast("Rive stored (native player not included)")
                                     }
                                 }
                                 .padding(horizontal = 12.dp, vertical = 9.dp),
@@ -457,7 +457,7 @@ fun LabsToolsScreen(
 YamrajPrimaryButton(text = "Import", onClick = { sfxImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }, outlined = true, modifier = Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(4.dp))
-                Text("Synthesized 16-bit PCM clicks (44.1 kHz) synced with Taptic haptics", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
+                Text("Synthesized 16-bit PCM clicks (44.1 kHz) synced with device haptics", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
                 Spacer(Modifier.height(10.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ClickSoundStyle.entries.forEach { st ->
@@ -514,7 +514,7 @@ YamrajPrimaryButton(text = "Import", onClick = { sfxImportLauncher.launch(arrayO
             }
 
             YamrajSectionCard {
-                Text("Taptic Haptics Deck", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                Text("Haptic Feedback", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
                 Spacer(Modifier.height(6.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     YamrajPrimaryButton(text = "Export", onClick = { hapticsLabExportLauncher.launch("yamraj_haptics.json") }, outlined = true, modifier = Modifier.weight(1f))

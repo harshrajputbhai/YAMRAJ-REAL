@@ -189,7 +189,7 @@ fun YamrajSecretField(
                 3 -> accent
                 else -> Color(0xFF22C55E)
             }
-            val label = when (score) { 1 -> "Weak"; 2 -> "Fair"; 3 -> "Strong"; else -> "Fortress" }
+            val label = when (score) { 1 -> "Weak"; 2 -> "Fair"; 3 -> "Strong"; else -> "Very Strong" }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(
                     modifier = Modifier

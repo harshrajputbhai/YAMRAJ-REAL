@@ -324,7 +324,7 @@ fun ToolsScreen(onBack: () -> Unit, backLabel: String = "Settings") {
         })
         Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             YamrajSectionCard {
-                Row(verticalAlignment = Alignment.CenterVertically) { Icon(YamrajIcons.Cpu, null, tint = Color(config.accentColor), modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp)); Text("Device Telemetry", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary)) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Icon(YamrajIcons.Cpu, null, tint = Color(config.accentColor), modifier = Modifier.size(19.dp)); Spacer(Modifier.width(8.dp)); Text("Device Info", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary)) }
                 Spacer(Modifier.height(10.dp))
                 SpecRow("Model", specs.manufacturerModel); SpecDivider()
                 SpecRow("OS", specs.androidVersion); SpecDivider()

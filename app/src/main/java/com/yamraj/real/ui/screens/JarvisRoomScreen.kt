@@ -582,7 +582,7 @@ fun JarvisRoomScreen(
                         item {
                             JarvisCard(theme) {
                                 JarvisModuleHeader(
-                                    title = "Multi-Brain Failover Chain",
+                                    title = "AI Providers",
                                     theme = theme,
                                     onExport = { exportModule("providers") },
                                     onImport = { importModule("providers") }
@@ -654,7 +654,7 @@ fun JarvisRoomScreen(
                         item {
                             JarvisCard(theme) {
                                 JarvisModuleHeader(
-                                    title = "Stark HUD Telemetry",
+                                    title = "System Telemetry",
                                     theme = theme,
                                     onExport = { exportModule("telemetry") },
                                     onImport = { importModule("telemetry") }
@@ -671,7 +671,7 @@ fun JarvisRoomScreen(
                                 JarvisActionBtn("Refresh & Trim Cache Hint", theme.accentPrimary, theme, Modifier.fillMaxWidth()) {
                                     System.gc()
                                     telemetry = JarvisTelemetryCollector.collect(context)
-                                    toast("HUD refreshed (${telemetry.timestamp})")
+                                    toast("Telemetry refreshed (${telemetry.timestamp})")
                                 }
                             }
                         }
@@ -696,7 +696,7 @@ fun JarvisRoomScreen(
                         item {
                             JarvisCard(theme) {
                                 JarvisModuleHeader(
-                                    title = "MCP Tool Hub",
+                                    title = "External Tools",
                                     theme = theme,
                                     onExport = { exportModule("mcp") },
                                     onImport = { importModule("mcp") }
@@ -739,7 +739,7 @@ fun JarvisRoomScreen(
                         item {
                             JarvisCard(theme) {
                                 JarvisModuleHeader(
-                                    title = "Webhook Control Deck",
+                                    title = "Webhooks",
                                     theme = theme,
                                     onExport = { exportModule("webhooks") },
                                     onImport = { importModule("webhooks") }
@@ -787,7 +787,7 @@ fun JarvisRoomScreen(
                         item {
                             JarvisCard(theme) {
                                 JarvisModuleHeader(
-                                    title = "Automation Pipelines",
+                                    title = "Workflows",
                                     theme = theme,
                                     onExport = { exportModule("macros") },
                                     onImport = { importModule("macros") }
@@ -826,7 +826,7 @@ fun JarvisRoomScreen(
                             if (candidates.isNotEmpty()) {
                                 item {
                                     JarvisCard(theme, borderColor = theme.accentSuccess) {
-                                        Text("Auto-Skill Synthesizer Candidates", color = theme.accentSuccess, fontSize = theme.bodySp.sp, fontWeight = FontWeight.Bold)
+                                        Text("Suggested Workflows", color = theme.accentSuccess, fontSize = theme.bodySp.sp, fontWeight = FontWeight.Bold)
                                         Spacer(Modifier.height(6.dp))
                                         candidates.forEach { (cmd, cnt) ->
                                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
@@ -856,7 +856,7 @@ fun JarvisRoomScreen(
                         if (macroLog.isNotEmpty()) {
                             item {
                                 JarvisCard(theme) {
-                                    Text("Pipeline Execution Log", color = theme.accentPrimary, fontSize = theme.chipSp.sp, fontWeight = FontWeight.Bold)
+                                    Text("Workflow Log", color = theme.accentPrimary, fontSize = theme.chipSp.sp, fontWeight = FontWeight.Bold)
                                     Spacer(Modifier.height(6.dp))
                                     macroLog.forEach { ln ->
                                         Text(ln, color = theme.textSecondary, fontSize = theme.monoSp.sp, fontFamily = FontFamily.Monospace)
@@ -870,7 +870,7 @@ fun JarvisRoomScreen(
                         item {
                             JarvisCard(theme) {
                                 JarvisModuleHeader(
-                                    title = "Semantic Memory (Mini RAG)",
+                                    title = "Saved Memory",
                                     theme = theme,
                                     onExport = { exportModule("memory") },
                                     onImport = { importModule("memory") }
@@ -913,7 +913,7 @@ fun JarvisRoomScreen(
                         item {
                             JarvisCard(theme) {
                                 JarvisModuleHeader(
-                                    title = "Personas Library",
+                                    title = "Assistants",
                                     theme = theme,
                                     onExport = { exportModule("personas") },
                                     onImport = { importModule("personas") }
@@ -979,7 +979,7 @@ fun JarvisRoomScreen(
                         item {
                             JarvisCard(theme, borderColor = if (sentinelAlerts.isEmpty()) theme.accentSuccess else theme.accentDanger) {
                                 JarvisModuleHeader(
-                                    title = "Proactive Event Sentinel",
+                                    title = "Event Monitors",
                                     theme = theme,
                                     onExport = { exportModule("sentinel") },
                                     onImport = { importModule("sentinel") }
@@ -1016,7 +1016,7 @@ fun JarvisRoomScreen(
                         item {
                             JarvisCard(theme) {
                                 JarvisModuleHeader(
-                                    title = "Phase 2 Orchestration Slots",
+                                    title = "Experimental Features",
                                     theme = theme,
                                     onExport = { exportModule("phase2Slots") },
                                     onImport = { importModule("phase2Slots") }
@@ -1054,7 +1054,7 @@ fun JarvisRoomScreen(
                                     }
                                 }
                                 Spacer(Modifier.height(8.dp))
-                                Text("Zero-Trust Gate PIN (SHA-256 hashed)", color = theme.textSecondary, fontSize = theme.chipSp.sp)
+                                Text("Approval PIN", color = theme.textSecondary, fontSize = theme.chipSp.sp)
                                 Spacer(Modifier.height(4.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Box(Modifier.weight(1f)) {
@@ -1079,7 +1079,7 @@ fun JarvisRoomScreen(
                         }
                         item {
                             JarvisCard(theme) {
-                                Text("Hash-Chained Audit Ledger (${ledger.size})", color = theme.accentPrimary, fontSize = theme.bodySp.sp, fontWeight = FontWeight.Bold)
+                                Text("Activity Log (${ledger.size})", color = theme.accentPrimary, fontSize = theme.bodySp.sp, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(6.dp))
                                 ledger.take(20).forEach { e ->
                                     Text(
@@ -1105,7 +1105,7 @@ fun JarvisRoomScreen(
                 contentAlignment = Alignment.Center
             ) {
                 JarvisCard(theme, borderColor = theme.accentDanger) {
-                    Text("${config.label("pinPromptTitle", "Zero-Trust Gate")} • ${pending.riskLevel}", color = theme.accentDanger, fontSize = theme.titleSp.sp, fontWeight = FontWeight.Bold)
+                    Text("${config.label("pinPromptTitle", "Security Approval")} • ${pending.riskLevel}", color = theme.accentDanger, fontSize = theme.titleSp.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(6.dp))
                     Text(pending.title, color = theme.textPrimary, fontSize = theme.bodySp.sp, fontWeight = FontWeight.SemiBold)
                     Text(pending.summary, color = theme.textSecondary, fontSize = theme.chipSp.sp)

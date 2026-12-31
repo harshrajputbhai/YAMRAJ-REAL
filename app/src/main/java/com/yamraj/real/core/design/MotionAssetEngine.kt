@@ -73,7 +73,7 @@ object MotionAssetEngine {
         }
         val summary = when (format) {
             "JSON" -> inspectJsonAsset(file)
-            "RIV" -> "Rive binary stored (optional v1.1+ native player)"
+            "RIV" -> "Rive binary stored (native player not included)"
             else -> {
                 val res = runCatching {
                     LiquidGlassEngine.validateAndCompileCustomAgsl(file.readText(Charsets.UTF_8))

@@ -289,7 +289,7 @@ fun TileMicroInspectorSheet(
                     ctrl.updateConfig { cur ->
                         cur.copy(layout = cur.layout.copy(hiddenModules = (cur.layout.hiddenModules + key).distinct()))
                     }
-                    ctrl.notifyToast("Hidden (restore in Studio → Layout)")
+                    ctrl.notifyToast("Hidden (restore in Settings → Appearance)")
                     onDismiss()
                 }, icon = YamrajIcons.EyeOff, outlined = true, containerColor = Color(config.warningColor), modifier = Modifier.weight(0.9f))
             }

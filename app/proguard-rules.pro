@@ -1,4 +1,4 @@
-# YAMRAJ REAL v1.0.1 — Tight R8 / ProGuard Keep Rules
+# YAMRAJ REAL v1.2.0 — Tight R8 / ProGuard Keep Rules
 # Allows R8 to shrink and obfuscate core.security, core.db, and UI layers safely.
 
 -keepclassmembers enum com.yamraj.real.core.design.** {

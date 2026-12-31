@@ -20,7 +20,7 @@ def add_target(raw_name: str):
     if key in SKIP_KEYS:
         return
     if key not in found:
-        found[key] = to_label(clean)
+        found[key] = "JARVIS ROOM" if key == "jarvis_room" else to_label(clean)
 
 # 1. Scan all .kt files for AppRoute subclasses, *Destination enums & SettingsPillar
 route_obj_pat = re.compile(r'\b(?:data\s+object|object|data\s+class)\s+(\w+)(?:\([^)]*\))?\s*:\s*AppRoute\b')
