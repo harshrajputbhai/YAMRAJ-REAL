@@ -452,13 +452,6 @@ fun YamrajRootBackground(
                         .fillMaxSize()
                         .background(bgOpaque.copy(alpha = config.wallpaperDim.coerceIn(0f, 0.94f)))
                 )
-                if (config.wallpaperTint > 0.01f) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color(config.accentColor).copy(alpha = config.wallpaperTint.coerceIn(0f, 0.6f)))
-                    )
-                }
             }
 
             // shaderClockState.value read ONLY in DrawScope -> zero tree recompositions!

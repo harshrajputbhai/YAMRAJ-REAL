@@ -996,7 +996,6 @@ YamrajPrimaryButton(text = "Import", onClick = { bgImportLauncher.launch(arrayOf
                     Spacer(Modifier.height(8.dp))
                     YamrajSlider(config.wallpaperBlurDp, { b -> ctrl.updateConfig { it.copy(wallpaperBlurDp = b) } }, valueRange = 0f..40f, label = "Wallpaper Blur", valueLabel = "${config.wallpaperBlurDp.toInt()} dp")
                     Spacer(Modifier.height(8.dp))
-                    YamrajSlider(config.wallpaperTint, { tv -> ctrl.updateConfig { it.copy(wallpaperTint = tv) } }, valueRange = 0f..0.6f, label = "Accent Tint", valueLabel = "${(config.wallpaperTint * 100).toInt()}%")
                     Spacer(Modifier.height(8.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("crop" to "Crop", "fit" to "Fit", "stretch" to "Stretch").forEach { (key, lbl) ->
