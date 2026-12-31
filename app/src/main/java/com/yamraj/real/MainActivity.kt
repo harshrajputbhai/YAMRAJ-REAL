@@ -505,7 +505,6 @@ private fun YamrajAppRoot(
             }
             val rootMod = Modifier
                 .fillMaxSize()
-                .background(Color(config.bgColor))
                 .displayCutoutPadding()
                 .let { mod -> if (shouldHideStatusBar) mod else mod.statusBarsPadding() }
 
