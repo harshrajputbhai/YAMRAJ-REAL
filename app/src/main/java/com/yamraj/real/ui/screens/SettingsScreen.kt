@@ -844,26 +844,47 @@ YamrajSectionCard {
                                 }
                             }
                         }
-                        Spacer(Modifier.height(10.dp))
-                        YamrajPrimaryButton("Reset All + Layout", {
-                            ctrl.replaceConfig(config.applyVisualPreset(YamrajPresets.IosMidnight, preserveUserLayoutAndAssets = false))
-                            ctrl.notifyToast("Reset visuals + layout to iOS Midnight")
-                        }, icon = YamrajIcons.Restore, outlined = true, modifier = Modifier.fillMaxWidth())
                     }
 
-                    YamrajSectionCard {
-                        Text(".ympack.zip Full Portable Backup", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
-                        Spacer(Modifier.height(4.dp))
-                        Text("Bundles theme, Title/Dock fonts, wallpaper, custom SFX & assets.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
-                        Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            YamrajPrimaryButton("Export .zip", {
-                                val safe = config.name.lowercase(Locale.US).replace(Regex("[^a-z0-9]+"), "_").ifBlank { "yamraj" }
-                                exportPackLauncher.launch("$safe.ympack.zip")
-                            }, icon = YamrajIcons.Archive, modifier = Modifier.weight(1f))
-                            YamrajPrimaryButton("Import .zip", { importPackLauncher.launch(arrayOf("*/*")) }, icon = YamrajIcons.Download, outlined = true, modifier = Modifier.weight(1f))
-                        }
+            YamrajSectionCard {
+                var showJsonBackup by remember { mutableStateOf(false) }
+                Text("Backup & Share", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
+                Spacer(Modifier.height(4.dp))
+                Text("Full .ympack.zip bundle with theme, fonts, wallpaper, custom SFX & assets.", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    YamrajPrimaryButton("Export .zip", {
+                        val safe = config.name.lowercase(Locale.US).replace(Regex("[^a-z0-9]+"), "_").ifBlank { "yamraj" }
+                        exportPackLauncher.launch("$safe.ympack.zip")
+                    }, icon = YamrajIcons.Archive, modifier = Modifier.weight(1f))
+                    YamrajPrimaryButton("Import .zip", { importPackLauncher.launch(arrayOf("*/*")) }, icon = YamrajIcons.Download, outlined = true, modifier = Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(10.dp))
+                YamrajChip(
+                    label = if (showJsonBackup) "Hide JSON Options" else "Advanced (JSON)",
+                    selected = showJsonBackup,
+                    onClick = { showJsonBackup = !showJsonBackup }
+                )
+                if (showJsonBackup) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        YamrajPrimaryButton("Export JSON", {
+                            val safe = config.name.lowercase(Locale.US).replace(Regex("[^a-z0-9]+"), "_").ifBlank { "theme" }
+                            exportThemeLauncher.launch("$safe.ymtheme.json")
+                        }, icon = YamrajIcons.Upload, outlined = true, modifier = Modifier.weight(1f))
+                        YamrajPrimaryButton("Import JSON", { importThemeLauncher.launch(arrayOf("*/*")) }, icon = YamrajIcons.Download, outlined = true, modifier = Modifier.weight(1f))
                     }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        YamrajPrimaryButton("Copy JSON", {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            cm?.setPrimaryClip(ClipData.newPlainText("ymtheme", ThemeStore.exportYmThemeJson(config)))
+                            ctrl.notifyToast("Theme JSON copied")
+                        }, outlined = true, modifier = Modifier.weight(1f))
+                        YamrajPrimaryButton("Paste JSON", { showPasteImportDialog = true }, outlined = true, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
 
                     YamrajSectionCard {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -893,28 +914,32 @@ YamrajSectionCard {
                         }
                     }
 
-                    YamrajSectionCard {
-                        Text(".ymtheme JSON Quick Backup", style = MaterialTheme.typography.titleMedium, color = Color(config.textPrimary))
-                        Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            YamrajPrimaryButton("Export JSON", {
-                                val safe = config.name.lowercase(Locale.US).replace(Regex("[^a-z0-9]+"), "_").ifBlank { "theme" }
-                                exportThemeLauncher.launch("$safe.ymtheme.json")
-                            }, icon = YamrajIcons.Upload, outlined = true, modifier = Modifier.weight(1f))
-                            YamrajPrimaryButton("Import JSON", { importThemeLauncher.launch(arrayOf("*/*")) }, icon = YamrajIcons.Download, outlined = true, modifier = Modifier.weight(1f))
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            YamrajPrimaryButton("Copy JSON", {
-                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                cm?.setPrimaryClip(ClipData.newPlainText("ymtheme", ThemeStore.exportYmThemeJson(config)))
-                                ctrl.notifyToast("Theme JSON copied")
-                            }, outlined = true, modifier = Modifier.weight(1f))
-                            YamrajPrimaryButton("Paste JSON", { showPasteImportDialog = true }, outlined = true, modifier = Modifier.weight(1f))
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        YamrajPrimaryButton("Reset All Defaults", { showResetConfirm = true }, containerColor = Color(config.dangerColor), outlined = true, modifier = Modifier.fillMaxWidth())
-                    }
+            YamrajSectionCard {
+                var showResetOptions by remember { mutableStateOf(false) }
+                YamrajPrimaryButton(
+                    text = if (showResetOptions) "Close Reset Options" else "Reset",
+                    onClick = { showResetOptions = !showResetOptions },
+                    icon = YamrajIcons.Restore,
+                    containerColor = Color(config.dangerColor),
+                    outlined = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (showResetOptions) {
+                    Spacer(Modifier.height(10.dp))
+                    Text("Choose what to reset:", style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary))
+                    Spacer(Modifier.height(8.dp))
+                    YamrajPrimaryButton("Reset Visuals + Layout", {
+                        ctrl.replaceConfig(config.applyVisualPreset(YamrajPresets.IosMidnight, preserveUserLayoutAndAssets = false))
+                        ctrl.notifyToast("Reset visuals + layout to iOS Midnight")
+                        showResetOptions = false
+                    }, icon = YamrajIcons.Restore, outlined = true, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+                    YamrajPrimaryButton("Reset All Defaults", {
+                        showResetOptions = false
+                        showResetConfirm = true
+                    }, containerColor = Color(config.dangerColor), outlined = true, modifier = Modifier.fillMaxWidth())
+                }
+            }
                 },
                 appearanceContent = {
 YamrajSectionCard {
