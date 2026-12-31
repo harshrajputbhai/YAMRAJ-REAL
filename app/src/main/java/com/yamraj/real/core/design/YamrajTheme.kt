@@ -588,7 +588,7 @@ fun Modifier.yamrajSurface(
         SurfaceMode.MATERIAL_3 -> {
             val tonal = if (accentHighlight) {
                 accent.copy(alpha = if (config.isDark) 0.20f else 0.14f)
-            } else Color(ThemeConfig.enforceOpaque(baseArgb))
+            } else Color(ThemeConfig.enforceOpaque(baseArgb)).copy(alpha = max(alphaFloor, cardOp))
             this.clip(shape).background(tonal, shape).border(BorderStroke(borderWidth * 0.8f, resolvedBorder.copy(alpha = 0.58f)), shape)
         }
     }

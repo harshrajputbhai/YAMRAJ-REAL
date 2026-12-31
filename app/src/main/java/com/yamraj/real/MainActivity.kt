@@ -658,27 +658,29 @@ private fun YamrajAppRoot(
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
             
-                if (appLocked && VaultCrypto.isAppLockEnabled(context)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color(config.bgColor).copy(alpha = 0.99f))
-                            // Swallow touches so the dock and screen underneath can't be used.
-                            .pointerInput(Unit) { detectTapGestures { } },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        // Registered last, so system Back can't navigate behind the lock.
-                        BackHandler { (context.findActivity())?.moveTaskToBack(true) }
-                        YamrajAuthModal(
-                            isSetup = false,
-                            titleOverride = "Unlock App",
-                            showCancel = false,
-                            onAuthenticated = {
-                                AppSecuritySession.markAppUnlocked()
-                                appLocked = false
-                            }
-                        )
-                    }
+            }
+            if (appLocked && VaultCrypto.isAppLockEnabled(context)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color(config.bgColor))
+                        // Swallow touches so the dock and screen underneath can't be used.
+                        .pointerInput(Unit) { detectTapGestures { } }
+                        .displayCutoutPadding()
+                        .statusBarsPadding(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    // Registered last, so system Back can't navigate behind the lock.
+                    BackHandler { (context.findActivity())?.moveTaskToBack(true) }
+                    YamrajAuthModal(
+                        isSetup = false,
+                        titleOverride = "Unlock App",
+                        showCancel = false,
+                        onAuthenticated = {
+                            AppSecuritySession.markAppUnlocked()
+                            appLocked = false
+                        }
+                    )
                 }
             }
         }

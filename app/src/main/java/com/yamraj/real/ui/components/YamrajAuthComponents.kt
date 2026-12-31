@@ -752,7 +752,7 @@ fun YamrajAppLockOverlay(onUnlocked: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(config.bgColor).copy(alpha = 0.98f)),
+            .background(Color(config.bgColor)),
         contentAlignment = Alignment.Center
     ) {
         YamrajAuthModal(
