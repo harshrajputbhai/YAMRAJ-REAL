@@ -961,7 +961,27 @@ YamrajPrimaryButton(text = "Import", onClick = { bgImportLauncher.launch(arrayOf
                     }
                         }
                         Spacer(Modifier.height(8.dp))
-                        YamrajToggleRow("Dark Mode", config.isDark, { dark -> ctrl.updateConfig { it.copy(isDark = dark) } }, subtitle = "Use dark appearance throughout the app")
+                        YamrajToggleRow("Dark Mode", config.isDark, { dark -> ctrl.updateConfig { cur ->
+                                if (dark) cur.copy(
+                                    isDark = true,
+                                    bgColor = 0xFF05060AL.toInt(),
+                                    bgGradientEnd = 0xFF0E1320L.toInt(),
+                                    surfaceColor = 0xE2121620L.toInt(),
+                                    surfaceElevated = 0xF21B2030L.toInt(),
+                                    textPrimary = 0xFFFFFFFFL.toInt(),
+                                    textSecondary = 0xFF94A3B8L.toInt(),
+                                    borderColor = 0x42FFFFFFL.toInt()
+                                ) else cur.copy(
+                                    isDark = false,
+                                    bgColor = 0xFFF4F6FAL.toInt(),
+                                    bgGradientEnd = 0xFFE8EDF5L.toInt(),
+                                    surfaceColor = 0xE8FFFFFFL.toInt(),
+                                    surfaceElevated = 0xF5FFFFFFL.toInt(),
+                                    textPrimary = 0xFF0F172AL.toInt(),
+                                    textSecondary = 0xFF475569L.toInt(),
+                                    borderColor = 0x260F172AL.toInt()
+                                )
+                            } }, subtitle = "Use dark appearance throughout the app")
                     }
 
                 YamrajSectionCard {
