@@ -269,7 +269,7 @@ fun YamrajRootBackground(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { renderEffect = blurEffect }
+                    .graphicsLayer { renderEffect = if (config.bgMode == BgMode.WALLPAPER) null else blurEffect }
                     .drawBehind {
                         when (config.bgMode) {
                             BgMode.SOLID -> drawRect(bgOpaque)
