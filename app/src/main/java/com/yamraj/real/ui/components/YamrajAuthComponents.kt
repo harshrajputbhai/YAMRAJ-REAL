@@ -73,6 +73,7 @@ import com.yamraj.real.core.design.SoundEvent
 import com.yamraj.real.core.design.yamrajSurface
 import com.yamraj.real.core.security.AppLockMode
 import com.yamraj.real.core.security.VaultCrypto
+import com.yamraj.real.core.security.FastPinVerifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -519,6 +520,7 @@ fun YamrajAuthModal(
     var errorTrigger by remember { mutableIntStateOf(0) }
     var patternError by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<String?>(null) }
+    var checking by remember { mutableStateOf(false) }
 
     val bioStatus = remember { VaultCrypto.checkBiometricStatus(context) }
     val showBio = !isSetup && bioStatus.canPrompt && VaultCrypto.isFingerprintEnabled(context)
@@ -548,29 +550,51 @@ fun YamrajAuthModal(
     }
 
     fun handleUnlock(secret: String) {
-        val waitSec = VaultCrypto.remainingLockoutSeconds(context)
+        if (checking) return
+        val waitSec = FastPinVerifier.remainingLockoutSeconds(context)
+            .coerceAtLeast(VaultCrypto.remainingLockoutSeconds(context))
         if (waitSec > 0) {
             msg = "Locked for ${waitSec}s"
             errorTrigger++
             return
         }
+        checking = true
+        if (!FastPinVerifier.hasCachedTag(context)) {
+            msg = "Verifying..."
+        }
         scope.launch {
-            val ok = withContext(Dispatchers.Default) {
-                VaultCrypto.verifyAndUnlockWithCredential(context, secret)
-            }
-            if (ok) {
-                VaultCrypto.bindActiveDekToHardwareIfPossible(context)
-                ctrl.haptic(HapticKind.CLICK)
-                onAuthenticated()
-            } else {
-                val nw = VaultCrypto.remainingLockoutSeconds(context)
-                msg = if (nw > 0) "Too many attempts. Locked for ${nw}s" else "Incorrect ${activeMode.label}"
-                ctrl.haptic(HapticKind.WARNING)
-                pin = ""
-                patternError = true
-                errorTrigger++
-                delay(420)
-                patternError = false
+            try {
+                val res = FastPinVerifier.verifyAsync(context, secret) { raw ->
+                    VaultCrypto.verifyAndUnlockWithCredential(context, raw)
+                }
+                when (res) {
+                    FastPinVerifier.Result.Success -> {
+                        msg = null
+                        VaultCrypto.bindActiveDekToHardwareIfPossible(context)
+                        ctrl.haptic(HapticKind.CLICK)
+                        onAuthenticated()
+                    }
+                    FastPinVerifier.Result.WrongPin -> {
+                        msg = "Incorrect ${activeMode.label}"
+                        ctrl.haptic(HapticKind.WARNING)
+                        pin = ""
+                        patternError = true
+                        errorTrigger++
+                        delay(420)
+                        patternError = false
+                    }
+                    is FastPinVerifier.Result.LockedOut -> {
+                        msg = "Too many attempts. Locked for ${res.remainingSeconds}s"
+                        ctrl.haptic(HapticKind.WARNING)
+                        pin = ""
+                        patternError = true
+                        errorTrigger++
+                        delay(420)
+                        patternError = false
+                    }
+                }
+            } finally {
+                checking = false
             }
         }
     }
@@ -581,6 +605,7 @@ fun YamrajAuthModal(
                 VaultCrypto.setAppCredential(context, activeMode, secret)
             }
             if (ok) {
+                FastPinVerifier.cacheVerifiedPin(context, secret)
                 VaultCrypto.bindActiveDekToHardwareIfPossible(context)
                 ctrl.haptic(HapticKind.CLICK)
                 onAuthenticated()
