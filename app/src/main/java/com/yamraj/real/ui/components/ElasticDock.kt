@@ -157,30 +157,23 @@ fun ElasticDock(
                     .clip(RoundedCornerShape(innerRadius))
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(
-                                accent.copy(alpha = 0.42f),
-                                accent.copy(alpha = 0.14f)
-                            )
-                        ),
-                        RoundedCornerShape(innerRadius)
-                    )
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.36f),
-                                Color.Transparent
+                            colors = if (config.isDark) listOf(
+                                Color.White.copy(alpha = 0.22f),
+                                Color.White.copy(alpha = 0.08f)
+                            ) else listOf(
+                                Color.White.copy(alpha = 0.88f),
+                                Color.White.copy(alpha = 0.58f)
                             )
                         ),
                         RoundedCornerShape(innerRadius)
                     )
                     .border(
                         BorderStroke(
-                            1.dp,
+                            0.8.dp,
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.White.copy(alpha = 0.65f),
-                                    accent.copy(alpha = 0.55f),
-                                    Color.White.copy(alpha = 0.18f)
+                                    Color.White.copy(alpha = if (config.isDark) 0.42f else 0.90f),
+                                    Color.White.copy(alpha = if (config.isDark) 0.10f else 0.35f)
                                 )
                             )
                         ),
