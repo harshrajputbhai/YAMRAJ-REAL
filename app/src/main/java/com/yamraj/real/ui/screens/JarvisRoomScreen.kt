@@ -48,8 +48,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -104,6 +102,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 import java.util.UUID
+import com.yamraj.real.ui.components.GlassIconKey
+import com.yamraj.real.ui.components.YamrajSwitch
 
 @Composable
 fun JarvisRoomScreen(
@@ -549,7 +549,7 @@ fun JarvisRoomScreen(
                                 Spacer(Modifier.height(8.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                                     Text(config.label("hybridRouteLabel", "Hybrid Local-First"), color = theme.textSecondary, fontSize = theme.chipSp.sp, modifier = Modifier.weight(1f))
-                                    Switch(
+                                    YamrajSwitch(
                                         checked = config.hybridLocalFirst,
                                         onCheckedChange = { checked ->
                                             commitConfig(config.mutate { root ->
@@ -557,12 +557,12 @@ fun JarvisRoomScreen(
                                                 s.put("hybridLocalFirst", checked)
                                             })
                                         },
-                                        colors = SwitchDefaults.colors(checkedThumbColor = theme.bgCanvas, checkedTrackColor = theme.accentPrimary)
+                                        iconKey = GlassIconKey.Performance
                                     )
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                                     Text(config.label("autoSpeakLabel", "Auto-Speak"), color = theme.textSecondary, fontSize = theme.chipSp.sp, modifier = Modifier.weight(1f))
-                                    Switch(
+                                    YamrajSwitch(
                                         checked = config.voiceAutoSpeak,
                                         onCheckedChange = { checked ->
                                             commitConfig(config.mutate { root ->
@@ -570,7 +570,7 @@ fun JarvisRoomScreen(
                                                 v.put("autoSpeakReply", checked)
                                             })
                                         },
-                                        colors = SwitchDefaults.colors(checkedThumbColor = theme.bgCanvas, checkedTrackColor = theme.accentSuccess)
+                                        iconKey = GlassIconKey.Sound
                                     )
                                 }
                                 Spacer(Modifier.height(8.dp))
@@ -610,7 +610,7 @@ fun JarvisRoomScreen(
                                     )
                                 }
                                         }
-                                        Switch(
+                                        YamrajSwitch(
                                             checked = p.enabled,
                                             onCheckedChange = { en ->
                                                 commitConfig(config.mutate { root ->
@@ -621,7 +621,7 @@ fun JarvisRoomScreen(
                                                     }
                                                 })
                                             },
-                                            colors = SwitchDefaults.colors(checkedThumbColor = theme.bgCanvas, checkedTrackColor = theme.accentPrimary)
+                                            iconKey = if (p.tier.equals("local", ignoreCase = true)) GlassIconKey.Performance else GlassIconKey.Network
                                         )
                                     }
                                 }
@@ -1005,7 +1005,7 @@ fun JarvisRoomScreen(
                                 config.sentinelRules.forEach { rule ->
                                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                                         Text("${rule.name} (${rule.metric} ${rule.op} ${rule.threshold})", color = theme.textSecondary, fontSize = theme.chipSp.sp, modifier = Modifier.weight(1f))
-                                        Switch(
+                                        YamrajSwitch(
                                             checked = rule.enabled,
                                             onCheckedChange = { en ->
                                                 commitConfig(config.mutate { root ->
@@ -1016,7 +1016,7 @@ fun JarvisRoomScreen(
                                                     }
                                                 })
                                             },
-                                            colors = SwitchDefaults.colors(checkedThumbColor = theme.bgCanvas, checkedTrackColor = theme.accentPrimary)
+                                            iconKey = GlassIconKey.Shield
                                         )
                                     }
                                 }
@@ -1045,7 +1045,7 @@ fun JarvisRoomScreen(
                                                 Text("${slot.name} [${slot.badge}]", color = theme.textPrimary, fontSize = theme.bodySp.sp, fontWeight = FontWeight.SemiBold)
                                                 Text("Risk: ${slot.riskLevel}", color = theme.textMuted, fontSize = theme.chipSp.sp)
                                             }
-                                            Switch(
+                                            YamrajSwitch(
                                                 checked = slot.enabled,
                                                 onCheckedChange = { en ->
                                                     commitConfig(config.mutate { root ->
@@ -1056,7 +1056,7 @@ fun JarvisRoomScreen(
                                                         }
                                                     }, "SLOT_TOGGLE:${slot.id}=$en")
                                                 },
-                                                colors = SwitchDefaults.colors(checkedThumbColor = theme.bgCanvas, checkedTrackColor = theme.accentPrimary)
+                                                iconKey = GlassIconKey.resolve(slot.name).let { if (it == GlassIconKey.Generic) GlassIconKey.Tools else it }
                                             )
                                         }
                                         Text(slot.description, color = theme.textSecondary, fontSize = theme.chipSp.sp)

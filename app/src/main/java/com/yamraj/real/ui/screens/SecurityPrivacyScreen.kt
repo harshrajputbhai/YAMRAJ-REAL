@@ -26,8 +26,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,6 +62,8 @@ import com.yamraj.real.ui.components.VaultPinDialog
 import com.yamraj.real.ui.components.YamrajChip
 import com.yamraj.real.ui.components.YamrajGlassBackButton
 import com.yamraj.real.ui.components.YamrajPrimaryButton
+import com.yamraj.real.ui.components.GlassIconKey
+import com.yamraj.real.ui.components.YamrajSwitch
 
 private enum class AuthAction { NONE, SET_OR_CHANGE_LOCK, VERIFY_TURN_OFF }
 
@@ -152,7 +152,7 @@ fun SecurityPrivacyScreen(
                 title = "App Lock",
                 subtitle = if (appLockEnabled) "${lockMode.label} • $timeoutLabel" else if (hasCredential) "Off • ${lockMode.label} configured" else "Not set up",
                 trailing = {
-                    Switch(
+                    YamrajSwitch(
                         checked = appLockEnabled,
                         onCheckedChange = { wantOn ->
                             ctrl.haptic(HapticKind.TICK)
@@ -166,10 +166,7 @@ fun SecurityPrivacyScreen(
                                 authAction = AuthAction.VERIFY_TURN_OFF
                             }
                         },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = accent
-                        )
+                        iconKey = GlassIconKey.Lock
                     )
                 },
                 onClick = {
@@ -189,7 +186,7 @@ fun SecurityPrivacyScreen(
                 title = "Fingerprint Unlock",
                 subtitle = if (bioReady) "Hardware biometric only (no device PIN fallback)" else "No fingerprint enrolled on this device",
                 trailing = {
-                    Switch(
+                    YamrajSwitch(
                         checked = fpEnabled && bioReady,
                         enabled = bioReady,
                         onCheckedChange = { on ->
@@ -197,10 +194,7 @@ fun SecurityPrivacyScreen(
                             VaultCrypto.setFingerprintEnabled(context, on)
                             refreshState()
                         },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = accent
-                        )
+                        iconKey = GlassIconKey.Biometric
                     )
                 },
                 onClick = null
@@ -287,16 +281,13 @@ fun SecurityPrivacyScreen(
                                     .size(18.dp)
                             )
                         }
-                        Switch(
+                        YamrajSwitch(
                             checked = area.locked,
                             onCheckedChange = { on ->
                                 ctrl.haptic(HapticKind.TICK)
                                 SecurityRegistry.setAreaLocked(context, area.id, on)
                             },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = accent
-                            )
+                            iconKey = GlassIconKey.Lock
                         )
                     }
                     },
@@ -342,16 +333,13 @@ fun SecurityPrivacyScreen(
                 title = "Allow Screenshots",
                 subtitle = if (allowScreenshots) "Screenshots permitted across the app" else "Screen capture blocked (FLAG_SECURE)",
                 trailing = {
-                    Switch(
+                    YamrajSwitch(
                         checked = allowScreenshots,
                         onCheckedChange = { allow ->
                             ctrl.haptic(HapticKind.TICK)
                             SecurityRegistry.setAllowScreenshots(context, allow)
                         },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = accent
-                        )
+                        iconKey = GlassIconKey.MediaCapture
                     )
                 },
                 onClick = null
