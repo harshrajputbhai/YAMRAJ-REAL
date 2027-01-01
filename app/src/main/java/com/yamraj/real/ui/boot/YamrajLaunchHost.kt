@@ -142,7 +142,7 @@ fun YamrajLaunchHost(
             }
         }
 
-        if (stage == LaunchStage.LOCKED || (everEnteredLock && appLockEnabled && lockAlpha > 0.01f)) {
+        if (stage == LaunchStage.LOCKED || (!bootDone && appLockEnabled && !isAuthenticated) || (everEnteredLock && appLockEnabled && lockAlpha > 0.01f)) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -156,9 +156,7 @@ fun YamrajLaunchHost(
                     if (playingUnlockMorph) return@lockContent
                     val shouldMorph = playUnlockMorph
                     unlockedOnceThisColdStart = true
-                    if (shouldMorph) {
-                        playingUnlockMorph = true
-                    }
+                    playingUnlockMorph = false
                 }
             }
         }
@@ -170,14 +168,7 @@ fun YamrajLaunchHost(
                 onFinished = { bootDone = true }
             )
         }
-
-        if (stage == LaunchStage.UNLOCK_MORPH) {
-            AndroidToIosBootOverlay(
-                compact = true,
-                reduceMotion = false,
-                onFinished = { playingUnlockMorph = false }
-            )
-        }
+        // Compact unlock replay removed for seamless unlock -> Home transition
     }
 }
 
