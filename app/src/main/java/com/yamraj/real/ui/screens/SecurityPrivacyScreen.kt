@@ -64,6 +64,7 @@ import com.yamraj.real.ui.components.YamrajGlassBackButton
 import com.yamraj.real.ui.components.YamrajPrimaryButton
 import com.yamraj.real.ui.components.GlassIconKey
 import com.yamraj.real.ui.components.YamrajSwitch
+import com.yamraj.real.ui.boot.LaunchPrefs
 
 private enum class AuthAction { NONE, SET_OR_CHANGE_LOCK, VERIFY_TURN_OFF }
 
@@ -88,6 +89,7 @@ fun SecurityPrivacyScreen(
     var lockMode by remember { mutableStateOf(VaultCrypto.getLockMode(context)) }
     var timeoutMs by remember { mutableLongStateOf(VaultCrypto.getAppLockTimeoutMs(context)) }
     var fpEnabled by remember { mutableStateOf(VaultCrypto.isFingerprintEnabled(context)) }
+    var unlockAnimOn by remember { mutableStateOf(LaunchPrefs.isUnlockAnimationEnabled(context)) }
     val bioReady = remember { VaultCrypto.checkBiometricStatus(context).canPrompt }
 
     val areas by SecurityRegistry.areas.collectAsState()
@@ -193,6 +195,23 @@ fun SecurityPrivacyScreen(
                             ctrl.haptic(HapticKind.TICK)
                             VaultCrypto.setFingerprintEnabled(context, on)
                             refreshState()
+                        },
+                        iconKey = GlassIconKey.Biometric
+                    )
+                },
+                onClick = null
+            )
+            SecurityDivider()
+            SecurityNavRow(
+                title = "Unlock Animation",
+                subtitle = "Android-to-iOS morph glow when unlocking app",
+                trailing = {
+                    YamrajSwitch(
+                        checked = unlockAnimOn,
+                        onCheckedChange = { on ->
+                            ctrl.haptic(HapticKind.TICK)
+                            unlockAnimOn = on
+                            LaunchPrefs.setUnlockAnimationEnabled(context, on)
                         },
                         iconKey = GlassIconKey.Biometric
                     )

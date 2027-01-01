@@ -86,6 +86,8 @@ import com.yamraj.real.core.security.SecurityRegistry
 import com.yamraj.real.core.security.VaultCrypto
 import androidx.compose.runtime.collectAsState
 import com.yamraj.real.ui.components.YamrajAppLockOverlay
+import com.yamraj.real.ui.boot.LaunchPrefs
+import com.yamraj.real.ui.boot.YamrajLaunchHost
 import android.view.WindowManager
 import com.yamraj.real.core.hardware.findActivity
 import com.yamraj.real.ui.components.ElasticDock
@@ -235,6 +237,7 @@ class MainActivity : ComponentActivity() {
                 }
             } else {
                 YamrajAppRoot(
+                    isColdStart = (savedInstanceState == null),
                     initialConfig = startConfig,
                     db = db,
                     haptics = haptics,
@@ -298,6 +301,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun YamrajAppRoot(
+    isColdStart: Boolean,
     initialConfig: ThemeConfig,
     db: YamrajDb,
     haptics: HapticsEngine,
@@ -521,6 +525,37 @@ private fun YamrajAppRoot(
             )
         }
 
+            val unlockAnimEnabled = remember { LaunchPrefs.isUnlockAnimationEnabled(context) }
+            YamrajLaunchHost(
+                appLockEnabled = VaultCrypto.isAppLockEnabled(context),
+                isAuthenticated = !appLocked,
+                playBootIntroOnColdStart = isColdStart,
+                playUnlockMorph = unlockAnimEnabled,
+                reduceMotion = config.motion.reduceMotion,
+                lockContent = { onUnlockSuccess ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(config.bgColor))
+                            .pointerInput(Unit) { detectTapGestures { } }
+                            .displayCutoutPadding()
+                            .statusBarsPadding(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        BackHandler { (context.findActivity())?.moveTaskToBack(true) }
+                        YamrajAuthModal(
+                            isSetup = false,
+                            titleOverride = "Unlock App",
+                            showCancel = false,
+                            onAuthenticated = {
+                                AppSecuritySession.markAppUnlocked()
+                                onUnlockSuccess()
+                                appLocked = false
+                            }
+                        )
+                    }
+                },
+                homeContent = { _ ->
             Box(modifier = rootMod) {
                 val backdropState = LocalBackdropState.current
                 val contentCaptureLayer = rememberGraphicsLayer()
@@ -711,30 +746,8 @@ private fun YamrajAppRoot(
                 )
             
             }
-            if (appLocked && VaultCrypto.isAppLockEnabled(context)) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color(config.bgColor))
-                        // Swallow touches so the dock and screen underneath can't be used.
-                        .pointerInput(Unit) { detectTapGestures { } }
-                        .displayCutoutPadding()
-                        .statusBarsPadding(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    // Registered last, so system Back can't navigate behind the lock.
-                    BackHandler { (context.findActivity())?.moveTaskToBack(true) }
-                    YamrajAuthModal(
-                        isSetup = false,
-                        titleOverride = "Unlock App",
-                        showCancel = false,
-                        onAuthenticated = {
-                            AppSecuritySession.markAppUnlocked()
-                            appLocked = false
-                        }
-                    )
                 }
-            }
+            )
         }
     }
 }
