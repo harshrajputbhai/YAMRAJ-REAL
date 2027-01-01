@@ -521,10 +521,23 @@ fun YamrajAuthModal(
     var patternError by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf(false) }
+    var lockoutSeconds by remember { mutableIntStateOf(FastPinVerifier.remainingLockoutSeconds(context).coerceAtLeast(VaultCrypto.remainingLockoutSeconds(context))) }
+    var savedPinLen by remember { mutableIntStateOf(context.getSharedPreferences("yamraj_lock_meta", android.content.Context.MODE_PRIVATE).getInt("pin_len", 0)) }
     var unlockSuccess by remember { mutableStateOf(false) }
 
     val bioStatus = remember { VaultCrypto.checkBiometricStatus(context) }
     val showBio = !isSetup && bioStatus.canPrompt && VaultCrypto.isFingerprintEnabled(context)
+
+    LaunchedEffect(lockoutSeconds) {
+        if (lockoutSeconds > 0) {
+            pin = ""
+            password = ""
+            msg = "Try again in ${lockoutSeconds}s"
+            delay(1000L)
+            lockoutSeconds = FastPinVerifier.remainingLockoutSeconds(context).coerceAtLeast(VaultCrypto.remainingLockoutSeconds(context))
+            if (lockoutSeconds == 0) msg = null
+        }
+    }
 
     fun resetEntry() {
         pin = ""; confirmPin = ""; firstPattern = null; password = ""; confirmPass = ""; setupStep = 0; msg = null
@@ -555,6 +568,9 @@ fun YamrajAuthModal(
         val waitSec = FastPinVerifier.remainingLockoutSeconds(context)
             .coerceAtLeast(VaultCrypto.remainingLockoutSeconds(context))
         if (waitSec > 0) {
+            lockoutSeconds = waitSec.toInt()
+            pin = ""
+            password = ""
             msg = "Try again in ${waitSec}s"
             errorTrigger++
             return
@@ -573,18 +589,21 @@ fun YamrajAuthModal(
                         msg = null
                         VaultCrypto.bindActiveDekToHardwareIfPossible(context)
                         ctrl.haptic(HapticKind.CLICK)
-                        if (!isSetup && activeMode == AppLockMode.PIN) unlockSuccess = true else onAuthenticated()
+                        if (!isSetup && activeMode == AppLockMode.PIN) { context.getSharedPreferences("yamraj_lock_meta", android.content.Context.MODE_PRIVATE).edit().putInt("pin_len", secret.length).apply(); savedPinLen = secret.length; unlockSuccess = true } else onAuthenticated()
                     }
                     FastPinVerifier.Result.WrongPin -> {
                         msg = "Incorrect ${activeMode.label}"
                         ctrl.haptic(HapticKind.WARNING)
-                        pin = ""
                         patternError = true
                         errorTrigger++
                         delay(420)
+                        pin = ""
                         patternError = false
                     }
                     is FastPinVerifier.Result.LockedOut -> {
+                        lockoutSeconds = res.remainingSeconds.toInt()
+                        pin = ""
+                        password = ""
                         msg = "Try again in ${res.remainingSeconds}s"
                         ctrl.haptic(HapticKind.WARNING)
                         pin = ""
@@ -606,6 +625,7 @@ fun YamrajAuthModal(
                 VaultCrypto.setAppCredential(context, activeMode, secret)
             }
             if (ok) {
+                if (activeMode == AppLockMode.PIN) { context.getSharedPreferences("yamraj_lock_meta", android.content.Context.MODE_PRIVATE).edit().putInt("pin_len", secret.length).apply(); savedPinLen = secret.length }
                 FastPinVerifier.cacheVerifiedPin(context, secret)
                 VaultCrypto.bindActiveDekToHardwareIfPossible(context)
                 ctrl.haptic(HapticKind.CLICK)
@@ -617,31 +637,30 @@ fun YamrajAuthModal(
     }
 
     if (!isSetup && activeMode == AppLockMode.PIN) {
-        val pinLen = 4
+        val isUnknownLen = savedPinLen !in 4..8
+        val effectiveLen = if (isUnknownLen) 8 else savedPinLen
         NeumorphicShieldLockScreen(
             isDark = config.isDark,
-            pinLength = pinLen,
+            pinLength = effectiveLen,
             enteredPin = pin,
             accentColor = Color(config.accentColor),
             title = titleOverride ?: "Unlock App",
-            subtitle = msg ?: "Enter PIN",
+            subtitle = when {
+                lockoutSeconds > 0 -> "Try again in ${lockoutSeconds}s"
+                msg != null -> msg!!
+                else -> "Enter PIN"
+            },
             isError = patternError,
             isSuccess = unlockSuccess,
+            isVerifying = checking,
+            isLockedOut = lockoutSeconds > 0,
+            isUnknownLength = isUnknownLen,
             showBiometric = showBio,
             bottomClearance = if ((titleOverride ?: "").contains("Labs", ignoreCase = true) || (titleOverride ?: "").contains("Vault", ignoreCase = true)) 88.dp else 0.dp,
-            onDigit = { d ->
-                if (!checking && !unlockSuccess && pin.length < pinLen) {
-                    pin += d
-                    if (pin.length == pinLen) {
-                        handleUnlock(pin)
-                    }
-                }
-            },
-            onBackspace = {
-                if (!checking && !unlockSuccess && pin.isNotEmpty()) {
-                    pin = pin.dropLast(1)
-                }
-            },
+            onDigit = { d -> if (!checking && !unlockSuccess && lockoutSeconds == 0 && pin.length < effectiveLen) { pin += d; if (!isUnknownLen && pin.length == effectiveLen) handleUnlock(pin) } },
+            onBackspace = { if (!checking && !unlockSuccess && lockoutSeconds == 0 && pin.isNotEmpty()) pin = pin.dropLast(1) },
+            onClearAll = { if (!checking && !unlockSuccess && lockoutSeconds == 0) pin = "" },
+            onSubmitClick = { if (!checking && !unlockSuccess && lockoutSeconds == 0 && pin.length >= 4) handleUnlock(pin) },
             onBiometricClick = { if (!unlockSuccess) tryBiometric() },
             onFadeToBlackComplete = { onAuthenticated() }
         )
@@ -736,7 +755,7 @@ fun YamrajAuthModal(
                 )
                 if (showBio) {
                     Spacer(Modifier.height(12.dp))
-                    YamrajPrimaryButton("Use Fingerprint", { tryBiometric() }, icon = YamrajIcons.Fingerprint, outlined = true, modifier = Modifier.fillMaxWidth())
+                    YamrajPrimaryButton("Fingerprint", { tryBiometric() }, icon = YamrajIcons.Fingerprint, outlined = true, modifier = Modifier.fillMaxWidth())
                 }
             }
             AppLockMode.PASSWORD -> {
@@ -757,11 +776,11 @@ fun YamrajAuthModal(
                     YamrajSecretField(
                         value = password,
                         onValueChange = { password = it.take(64); msg = null },
-                        placeholder = "Enter Password"
+                        placeholder = "Enter password"
                     )
                     if (showBio) {
                         Spacer(Modifier.height(10.dp))
-                        YamrajPrimaryButton("Use Fingerprint", { tryBiometric() }, icon = YamrajIcons.Fingerprint, outlined = true, modifier = Modifier.fillMaxWidth())
+                        YamrajPrimaryButton("Fingerprint", { tryBiometric() }, icon = YamrajIcons.Fingerprint, outlined = true, modifier = Modifier.fillMaxWidth())
                     }
                 }
             }
