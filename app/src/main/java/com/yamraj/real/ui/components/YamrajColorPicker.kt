@@ -142,7 +142,7 @@ fun YamrajColorPickerDialog(
                 .fillMaxWidth()
                 .imePadding()
                 .padding(horizontal = 18.dp, vertical = 24.dp)
-                .yamrajSurface(config, shape = RoundedCornerShape(26.dp), elevated = true, alphaFloor = 0.96f)
+                .yamrajSurface(config, shape = RoundedCornerShape(26.dp), elevated = true, alphaFloor = 0f)
                 .verticalScroll(rememberScrollState())
                 .padding(18.dp)
         ) {

@@ -244,7 +244,7 @@ fun SecurityPrivacyScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 10.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Color(config.bgColor).copy(alpha = 0.45f))
+                    .background(Color(config.bgColor).copy(alpha = if (config.surfaceMode.name == "OLED_SOLID") 1f else config.glass.cardOpacity.coerceIn(0.05f, 1f)))
                     .border(BorderStroke(1.dp, Color(config.borderColor)), RoundedCornerShape(12.dp))
                     .padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -333,7 +333,7 @@ fun SecurityPrivacyScreen(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(Color(config.bgColor).copy(alpha = 0.55f))
+                            .background(Color(config.bgColor).copy(alpha = if (config.surfaceMode.name == "OLED_SOLID") 1f else config.glass.cardOpacity.coerceIn(0.05f, 1f)))
                             .border(BorderStroke(1.dp, Color(config.borderColor)), RoundedCornerShape(8.dp))
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
@@ -400,7 +400,7 @@ fun SecurityPrivacyScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .yamrajSurface(config, shape = RoundedCornerShape(22.dp), elevated = true, alphaFloor = 0.97f)
+                    .yamrajSurface(config, shape = RoundedCornerShape(22.dp), elevated = true, alphaFloor = 0f)
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -428,7 +428,7 @@ fun SecurityPrivacyScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .yamrajSurface(config, shape = RoundedCornerShape(22.dp), elevated = true, alphaFloor = 0.97f)
+                    .yamrajSurface(config, shape = RoundedCornerShape(22.dp), elevated = true, alphaFloor = 0f)
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -455,7 +455,7 @@ fun SecurityPrivacyScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(Color(config.bgColor).copy(alpha = if (alreadyAdded) 0.35f else 0.55f))
+                                        .background(Color(config.bgColor).copy(alpha = if (config.surfaceMode.name == "OLED_SOLID") 1f else (if (alreadyAdded) config.glass.cardOpacity * 0.7f else config.glass.cardOpacity).coerceIn(0.05f, 1f)))
                                         .border(
                                             BorderStroke(1.dp, if (alreadyAdded) accent.copy(alpha = 0.45f) else Color(config.borderColor)),
                                             RoundedCornerShape(12.dp)
@@ -495,7 +495,7 @@ fun SecurityPrivacyScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Color(config.bgColor).copy(alpha = 0.5f))
+                            .background(Color(config.bgColor).copy(alpha = if (config.surfaceMode.name == "OLED_SOLID") 1f else config.glass.cardOpacity.coerceIn(0.05f, 1f)))
                             .border(BorderStroke(1.dp, Color(config.borderColor)), RoundedCornerShape(12.dp))
                             .padding(12.dp)
                     )
@@ -509,7 +509,7 @@ fun SecurityPrivacyScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Color(config.bgColor).copy(alpha = 0.5f))
+                            .background(Color(config.bgColor).copy(alpha = if (config.surfaceMode.name == "OLED_SOLID") 1f else config.glass.cardOpacity.coerceIn(0.05f, 1f)))
                             .border(BorderStroke(1.dp, Color(config.borderColor)), RoundedCornerShape(12.dp))
                             .padding(12.dp)
                     )
@@ -538,7 +538,7 @@ fun SecurityPrivacyScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
-                    .yamrajSurface(config, shape = RoundedCornerShape(24.dp), elevated = true, alphaFloor = 0.97f)
+                    .yamrajSurface(config, shape = RoundedCornerShape(24.dp), elevated = true, alphaFloor = 0f)
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -568,7 +568,7 @@ fun SecurityPrivacyScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .yamrajSurface(config, shape = RoundedCornerShape(22.dp), elevated = true, alphaFloor = 0.97f)
+                    .yamrajSurface(config, shape = RoundedCornerShape(22.dp), elevated = true, alphaFloor = 0f)
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {

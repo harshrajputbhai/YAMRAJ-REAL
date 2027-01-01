@@ -661,7 +661,7 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(Color(config.bgColor).copy(alpha = 0.72f))
+                                .background(Color(config.bgColor).copy(alpha = if (config.surfaceMode.name == "OLED_SOLID") 1f else config.glass.cardOpacity.coerceIn(0.05f, 1f)))
                                 .border(BorderStroke(1.dp, Color(config.borderColor)), RoundedCornerShape(14.dp))
                                 .padding(vertical = 14.dp, horizontal = 12.dp),
                             contentAlignment = Alignment.Center
@@ -1337,7 +1337,7 @@ YamrajSectionCard {
     if (delTheme != null) {
         AlertDialog(
             onDismissRequest = { deleteThemeCandidate = null },
-            containerColor = Color(config.surfaceElevated),
+            containerColor = Color(config.surfaceElevated).copy(alpha = if (config.surfaceMode.name == "OLED_SOLID") 1f else config.glass.cardOpacity.coerceIn(0.05f, 1f)),
             title = { Text("Delete saved theme?", color = Color(config.textPrimary)) },
             text = { Text("Remove \"${delTheme.name}\" from local library?", color = Color(config.textSecondary)) },
             confirmButton = { TextButton(onClick = { deleteThemeCandidate = null; scope.launch { withContext(Dispatchers.IO) { db.deleteTheme(delTheme.id) }; reloadThemes() } }) { Text("Delete", color = Color(config.dangerColor)) } },
@@ -1358,7 +1358,7 @@ YamrajSectionCard {
     if (showResetConfirm) {
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
-            containerColor = Color(config.surfaceElevated),
+            containerColor = Color(config.surfaceElevated).copy(alpha = if (config.surfaceMode.name == "OLED_SOLID") 1f else config.glass.cardOpacity.coerceIn(0.05f, 1f)),
             title = { Text("Reset all theme defaults?", color = Color(config.textPrimary)) },
             text = { Text("Notes, Vault entries, assets and saved library themes remain untouched.", color = Color(config.textSecondary)) },
             confirmButton = { TextButton(onClick = { showResetConfirm = false; ctrl.replaceConfig(YamrajPresets.IosMidnight); ctrl.notifyToast("Reset to Midnight Glass") }) { Text("Reset", color = Color(config.dangerColor)) } },

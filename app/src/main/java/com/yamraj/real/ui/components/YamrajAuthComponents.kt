@@ -102,7 +102,7 @@ fun YamrajSecretField(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .background(Color(config.surfaceElevated).copy(alpha = 0.85f), shape)
+                .background(Color(config.surfaceElevated).copy(alpha = if (config.surfaceMode.name == "OLED_SOLID") 1f else config.glass.cardOpacity.coerceIn(0.05f, 1f)), shape)
                 .border(BorderStroke(if (focused) 1.4.dp else 1.dp, borderCol), shape)
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -411,7 +411,7 @@ fun YamrajPatternLock(
             .size(252.dp)
             .offset { IntOffset(shake.value.roundToInt(), 0) }
             .clip(RoundedCornerShape(24.dp))
-            .background(Color(config.surfaceElevated).copy(alpha = 0.55f), RoundedCornerShape(24.dp))
+            .background(Color(config.surfaceElevated).copy(alpha = if (config.surfaceMode.name == "OLED_SOLID") 1f else config.glass.cardOpacity.coerceIn(0.05f, 1f)), RoundedCornerShape(24.dp))
             .border(BorderStroke(1.dp, if (isError) accent.copy(alpha = 0.7f) else idleCol), RoundedCornerShape(24.dp))
             .onSizeChanged { boxSize = it }
             .pointerInput(Unit) {
@@ -620,7 +620,7 @@ fun YamrajAuthModal(
             .fillMaxWidth()
             .imePadding()
             .padding(horizontal = 16.dp, vertical = 20.dp)
-            .yamrajSurface(config, shape = RoundedCornerShape(28.dp), elevated = true, alphaFloor = 0.97f)
+            .yamrajSurface(config, shape = RoundedCornerShape(28.dp), elevated = true, alphaFloor = 0f)
             .verticalScroll(rememberScrollState())
             .padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally

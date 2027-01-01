@@ -564,7 +564,7 @@ fun VaultScreen(
         AlertDialog(
             onDismissRequest = { pendingExportWarning = null },
             properties = SECURE_ALERT_PROPS,
-            containerColor = Color(config.surfaceElevated),
+            containerColor = Color(config.surfaceElevated).copy(alpha = if (config.surfaceMode.name == "OLED_SOLID") 1f else config.glass.cardOpacity.coerceIn(0.05f, 1f)),
             title = { Text("Some entries skipped", color = Color(config.warningColor)) },
             text = {
                 Text(
@@ -688,7 +688,7 @@ fun VaultScreen(
         AlertDialog(
             onDismissRequest = { deleteCandidate = null },
             properties = SECURE_ALERT_PROPS,
-            containerColor = Color(config.surfaceElevated),
+            containerColor = Color(config.surfaceElevated).copy(alpha = if (config.surfaceMode.name == "OLED_SOLID") 1f else config.glass.cardOpacity.coerceIn(0.05f, 1f)),
             title = { Text("Delete secret?", color = Color(config.textPrimary)) },
             text = { Text("\"${pendingDel.title}\" will be wiped permanently.", color = Color(config.textSecondary)) },
             confirmButton = {
@@ -704,7 +704,7 @@ fun VaultScreen(
         AlertDialog(
             onDismissRequest = { showKeyResetConfirm = false },
             properties = SECURE_ALERT_PROPS,
-            containerColor = Color(config.surfaceElevated),
+            containerColor = Color(config.surfaceElevated).copy(alpha = if (config.surfaceMode.name == "OLED_SOLID") 1f else config.glass.cardOpacity.coerceIn(0.05f, 1f)),
             title = { Text("Reset Vault Key?", color = Color(config.dangerColor)) },
             text = { Text("This clears unreadable old encrypted rows and creates a fresh dual-wrapped DEK.", color = Color(config.textSecondary)) },
             confirmButton = {

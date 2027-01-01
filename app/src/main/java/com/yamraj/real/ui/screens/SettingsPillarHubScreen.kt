@@ -217,7 +217,7 @@ private fun SettingsPillarCard(
             .clickable(onClick = onClick),
         tint = if (config.isDark) Color(0xFF0F172A) else Color.White,
         cornerRadius = style.cornerRadius,
-        blurRadius = if (config.surfaceMode.name == "OLED_SOLID") 0.dp else 22.dp,
+        blurRadius = if (config.surfaceMode.name == "OLED_SOLID") 0.dp else config.glass.backdropBlurDp.dp,
         tintAlpha = config.glass.cardOpacity.coerceIn(0.05f, 1f),
         refractionDp = 10.dp,
         dispersion = 0.16f,

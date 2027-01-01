@@ -113,7 +113,7 @@ fun YamrajMorphSheet(
                         .imePadding()
                         .padding(start = 12.dp, end = 12.dp, bottom = (config.layout.dockBottomOffsetDp + 86f).dp)
                         .graphicsLayer { translationY = animOffsetY }
-                        .yamrajSurface(config, shape = shape, elevated = true, alphaFloor = 0.96f)
+                        .yamrajSurface(config, shape = shape, elevated = true, alphaFloor = 0f)
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                         .padding(horizontal = 18.dp, vertical = 14.dp)
                 ) {

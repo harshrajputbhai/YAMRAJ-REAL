@@ -215,7 +215,7 @@ fun NotesScreen(db: YamrajDb, onBack: () -> Unit,
     if (pendingDelete != null) {
         AlertDialog(
             onDismissRequest = { deleteCandidate = null },
-            containerColor = Color(config.surfaceElevated),
+            containerColor = Color(config.surfaceElevated).copy(alpha = if (config.surfaceMode.name == "OLED_SOLID") 1f else config.glass.cardOpacity.coerceIn(0.05f, 1f)),
             title = { Text("Delete note?", color = Color(config.textPrimary)) },
             text = { Text("\"${pendingDelete.title}\" will be permanently removed from local SQLite.", color = Color(config.textSecondary)) },
             confirmButton = { TextButton(onClick = { deleteCandidate = null; scope.launch { withContext(Dispatchers.IO) { db.deleteNote(pendingDelete.id) }; ctrl.notifyToast("Note deleted"); reload() } }) { Text("Delete", color = Color(config.dangerColor)) } },
@@ -244,7 +244,7 @@ private fun NoteEditorDialog(initial: NoteRecord?, onDismiss: () -> Unit, onSave
                 .fillMaxWidth()
                 .imePadding()
                 .padding(horizontal = 16.dp, vertical = 24.dp)
-                .yamrajSurface(config, shape = RoundedCornerShape(24.dp), elevated = true, alphaFloor = 0.96f)
+                .yamrajSurface(config, shape = RoundedCornerShape(24.dp), elevated = true, alphaFloor = 0f)
                 .verticalScroll(rememberScrollState())
                 .padding(18.dp)
         ) {

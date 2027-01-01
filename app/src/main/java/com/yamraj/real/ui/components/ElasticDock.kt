@@ -108,7 +108,7 @@ fun ElasticDock(
                 tint = Color(config.surfaceElevated),
                 cornerRadius = config.dockRadiusDp.dp,
                 blurRadius = if (config.surfaceMode.name == "OLED_SOLID") 0.dp else config.glass.backdropBlurDp.dp,
-                tintAlpha = if (config.isDark) 0.08f else 0.14f,
+                tintAlpha = config.glass.cardOpacity.coerceIn(0.05f, 1f),
                 refractionDp = 14.dp,
                 dispersion = 0.20f,
                 shadowElevation = 14.dp,
