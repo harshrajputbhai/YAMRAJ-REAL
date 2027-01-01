@@ -86,8 +86,8 @@ fun ElasticDock(
             .background(
                 Brush.verticalGradient(
                     0.0f to Color.Transparent,
-                    0.55f to bgOpaque.copy(alpha = 0.14f),
-                    1.0f to bgOpaque.copy(alpha = 0.30f)
+                    0.55f to bgOpaque.copy(alpha = 0.04f),
+                    1.0f to bgOpaque.copy(alpha = 0.10f)
                 )
             )
             .navigationBarsPadding()
@@ -107,10 +107,10 @@ fun ElasticDock(
                 modifier = Modifier.matchParentSize(),
                 tint = Color(config.surfaceElevated),
                 cornerRadius = config.dockRadiusDp.dp,
-                blurRadius = if (config.surfaceMode.name == "OLED_SOLID") 0.dp else 18.dp,
-                tintAlpha = if (config.isDark) 0.26f else 0.36f,
-                refractionDp = 10.dp,
-                dispersion = 0.14f,
+                blurRadius = if (config.surfaceMode.name == "OLED_SOLID") 0.dp else 22.dp,
+                tintAlpha = if (config.isDark) 0.16f else 0.24f,
+                refractionDp = 14.dp,
+                dispersion = 0.20f,
                 shadowElevation = 14.dp,
                 sampleContentLayer = true
             ) {}

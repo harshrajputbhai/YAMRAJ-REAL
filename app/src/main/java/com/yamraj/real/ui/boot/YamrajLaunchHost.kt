@@ -162,7 +162,7 @@ fun YamrajLaunchHost(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(Color.Transparent)
     ) {
         if (stage == LaunchStage.HOME || stage == LaunchStage.UNLOCK_MORPH || !appLockEnabled || isAuthenticated) {
             val blurMod = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && homeBlur > 0.dp && !reduceMotion) {

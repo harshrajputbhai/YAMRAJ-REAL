@@ -192,7 +192,7 @@ fun RealBackdropGlassSurface(
     val increaseContrast = tokens.accessibility.increaseContrast
 
     val resolvedTint = tint ?: tokens.glassBaseTint
-    val effectiveTintAlpha = if (reduceTransparency) 0.88f else tintAlpha.coerceIn(0.04f, 0.44f)
+    val effectiveTintAlpha = if (reduceTransparency) 0.88f else tintAlpha.coerceIn(0.04f, 0.34f)
     val radiusPx = with(density) { cornerRadius.toPx() }
     val blurPx = with(density) { blurRadius.toPx() }
     val refractPx = with(density) { refractionDp.toPx() }
@@ -226,17 +226,17 @@ fun RealBackdropGlassSurface(
     }
 
     val rimBrush = remember(tokens.isDark, increaseContrast) {
-        val top = if (tokens.isDark) Color.White.copy(alpha = if (increaseContrast) 0.78f else 0.56f) else Color.White.copy(alpha = 0.92f)
-        val mid = if (tokens.isDark) Color.White.copy(alpha = 0.14f) else Color(0xFF0F172A).copy(alpha = 0.10f)
-        val bot = if (tokens.isDark) Color.White.copy(alpha = if (increaseContrast) 0.44f else 0.28f) else Color(0xFF0F172A).copy(alpha = 0.18f)
+        val top = if (tokens.isDark) Color.White.copy(alpha = if (increaseContrast) 0.88f else 0.72f) else Color.White.copy(alpha = 0.96f)
+        val mid = if (tokens.isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.24f)
+        val bot = if (tokens.isDark) Color.White.copy(alpha = if (increaseContrast) 0.50f else 0.34f) else Color.White.copy(alpha = 0.45f)
         Brush.verticalGradient(listOf(top, mid, bot))
     }
 
     val fallbackBgBrush = remember(resolvedTint, effectiveTintAlpha) {
         Brush.verticalGradient(
             listOf(
-                resolvedTint.copy(alpha = (effectiveTintAlpha * 1.15f).coerceAtMost(0.95f)),
-                resolvedTint.copy(alpha = (effectiveTintAlpha * 0.85f).coerceAtMost(0.92f))
+                resolvedTint.copy(alpha = (effectiveTintAlpha * 1.10f).coerceAtMost(0.50f)),
+                resolvedTint.copy(alpha = (effectiveTintAlpha * 0.78f).coerceAtMost(0.38f))
             )
         )
     }
@@ -313,7 +313,7 @@ fun RealBackdropGlassSurface(
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .border(1.dp, rimBrush, shape)
+                .border(0.8.dp, rimBrush, shape)
         )
 
         Box(

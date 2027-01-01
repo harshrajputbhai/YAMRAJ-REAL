@@ -574,7 +574,7 @@ fun Modifier.yamrajSurface(
     shape: Shape = RoundedCornerShape(config.cardRadiusDp.dp),
     elevated: Boolean = false,
     accentHighlight: Boolean = false,
-    borderWidth: Dp = config.layout.borderWidthDp.dp,
+    borderWidth: Dp = config.layout.borderWidthDp.coerceAtMost(0.85f).dp,
     surfaceModeOverride: SurfaceMode? = null,
     accentOverride: Color? = null,
     alphaFloor: Float = 0f,
@@ -593,7 +593,7 @@ fun Modifier.yamrajSurface(
 
     val baseMod = when (mode) {
         SurfaceMode.OLED_SOLID -> {
-            val solidColor = Color(ThemeConfig.enforceOpaque(baseArgb)).copy(alpha = max(alphaFloor, cardOp))
+            val solidColor = Color(ThemeConfig.enforceOpaque(baseArgb)).copy(alpha = max(alphaFloor, config.glass.cardOpacity.coerceIn(0.05f, 1f)))
             this.clip(shape).background(solidColor, shape).border(BorderStroke(borderWidth, resolvedBorder), shape)
         }
         SurfaceMode.SOFT_GLASS -> {
@@ -610,37 +610,37 @@ fun Modifier.yamrajSurface(
             val bottomColor = baseColor.copy(alpha = botAlpha)
             val rimBrush = Brush.verticalGradient(
                 colors = listOf(
-                    if (accentHighlight) accent.copy(alpha = 0.80f) else rimContrast.copy(alpha = rimAlpha.coerceAtLeast(0.12f)),
-                    resolvedBorder.copy(alpha = 0.45f),
-                    rimContrast.copy(alpha = rimAlpha * 0.24f)
+                    if (accentHighlight) accent.copy(alpha = 0.82f) else Color.White.copy(alpha = if (config.isDark) rimAlpha.coerceAtLeast(0.30f).coerceAtMost(0.62f) else 0.78f),
+                    resolvedBorder.copy(alpha = if (config.isDark) 0.16f else 0.22f),
+                    rimContrast.copy(alpha = if (config.isDark) 0.20f else 0.14f)
                 )
             )
             this.clip(shape).background(Brush.verticalGradient(listOf(topColor, bottomColor)), shape).border(BorderStroke(borderWidth, rimBrush), shape)
         }
         SurfaceMode.FROSTED_GLASS -> {
-            val deepAlpha = max(alphaFloor, cardOp.coerceIn(0.05f, 0.97f))
+            val maxGlass = if (config.isDark) 0.44f else 0.50f
+            val deepAlpha = max(alphaFloor, (cardOp * (if (config.isDark) 0.88f else 0.72f)).coerceIn(0.10f, maxGlass))
             val topColor = if (accentHighlight) {
                 Color(
-                    red = baseColor.red * 0.76f + accent.red * 0.24f,
-                    green = baseColor.green * 0.76f + accent.green * 0.24f,
-                    blue = baseColor.blue * 0.76f + accent.blue * 0.24f,
-                    alpha = max(alphaFloor, (deepAlpha + 0.04f).coerceAtMost(0.98f))
+                    red = baseColor.red * 0.78f + accent.red * 0.22f,
+                    green = baseColor.green * 0.78f + accent.green * 0.22f,
+                    blue = baseColor.blue * 0.78f + accent.blue * 0.22f,
+                    alpha = max(alphaFloor, (deepAlpha + 0.04f).coerceAtMost(0.56f))
                 )
             } else baseColor.copy(alpha = deepAlpha)
-            val lowColor = Color(config.surfaceElevated).copy(alpha = max(alphaFloor, (deepAlpha + 0.06f).coerceAtMost(0.98f)))
-            val topWash = rimContrast.copy(alpha = (rimAlpha * 0.14f).coerceAtMost(0.08f))
-            val rimBrush = Brush.linearGradient(
+            val lowColor = Color(config.surfaceElevated).copy(alpha = max(alphaFloor, (deepAlpha * 0.78f).coerceAtMost(0.46f)))
+            val topWash = Color.White.copy(alpha = if (config.isDark) 0.14f else 0.42f)
+            val rimBrush = Brush.verticalGradient(
                 colors = listOf(
-                    rimContrast.copy(alpha = (rimAlpha * 0.92f).coerceAtMost(0.48f)),
-                    if (accentHighlight || accentOverride != null) accent.copy(alpha = 0.82f) else resolvedBorder,
-                    Color(config.accentSecondary).copy(alpha = (config.glass.iridescence * 0.34f).coerceAtMost(0.32f)),
-                    rimContrast.copy(alpha = (rimAlpha * 0.28f).coerceAtMost(0.22f))
+                    Color.White.copy(alpha = if (config.isDark) rimAlpha.coerceAtLeast(0.42f).coerceAtMost(0.72f) else 0.90f),
+                    if (accentHighlight || accentOverride != null) accent.copy(alpha = 0.70f) else rimContrast.copy(alpha = if (config.isDark) 0.14f else 0.18f),
+                    Color.White.copy(alpha = if (config.isDark) 0.24f else 0.34f)
                 )
             )
             this.clip(shape)
                 .background(Brush.verticalGradient(listOf(topColor, lowColor)), shape)
-                .background(Brush.verticalGradient(0f to topWash, 0.28f to Color.Transparent), shape)
-                .border(BorderStroke(borderWidth * 1.1f, rimBrush), shape)
+                .background(Brush.verticalGradient(0f to topWash, 0.34f to Color.Transparent), shape)
+                .border(BorderStroke(borderWidth, rimBrush), shape)
         }
         SurfaceMode.OUTLINE_ONLY -> {
             this.clip(shape)
