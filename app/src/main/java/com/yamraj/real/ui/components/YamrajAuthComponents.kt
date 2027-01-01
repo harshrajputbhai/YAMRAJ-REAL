@@ -521,6 +521,7 @@ fun YamrajAuthModal(
     var patternError by remember { mutableStateOf(false) }
     var msg by remember { mutableStateOf<String?>(null) }
     var checking by remember { mutableStateOf(false) }
+    var unlockSuccess by remember { mutableStateOf(false) }
 
     val bioStatus = remember { VaultCrypto.checkBiometricStatus(context) }
     val showBio = !isSetup && bioStatus.canPrompt && VaultCrypto.isFingerprintEnabled(context)
@@ -539,7 +540,7 @@ fun YamrajAuthModal(
                 when (val res = VaultCrypto.unlockOrInitWithHardwareAuth(context)) {
                     is com.yamraj.real.core.security.CryptoResult.Ok -> {
                         ctrl.sound(SoundEvent.CLICK)
-                        onAuthenticated()
+                        if (!isSetup && activeMode == AppLockMode.PIN) unlockSuccess = true else onAuthenticated()
                     }
                     is com.yamraj.real.core.security.CryptoResult.Error -> msg = res.message
                 }
@@ -572,7 +573,7 @@ fun YamrajAuthModal(
                         msg = null
                         VaultCrypto.bindActiveDekToHardwareIfPossible(context)
                         ctrl.haptic(HapticKind.CLICK)
-                        onAuthenticated()
+                        if (!isSetup && activeMode == AppLockMode.PIN) unlockSuccess = true else onAuthenticated()
                     }
                     FastPinVerifier.Result.WrongPin -> {
                         msg = "Incorrect ${activeMode.label}"
@@ -613,6 +614,37 @@ fun YamrajAuthModal(
                 msg = "Invalid ${activeMode.label}"
             }
         }
+    }
+
+    if (!isSetup && activeMode == AppLockMode.PIN) {
+        val pinLen = 4
+        NeumorphicShieldLockScreen(
+            isDark = config.isDark,
+            pinLength = pinLen,
+            enteredPin = pin,
+            accentColor = Color(config.accentColor),
+            title = titleOverride ?: "Unlock App",
+            subtitle = msg ?: "Enter your secure PIN",
+            isError = patternError,
+            isSuccess = unlockSuccess,
+            showBiometric = showBio,
+            onDigit = { d ->
+                if (!checking && !unlockSuccess && pin.length < pinLen) {
+                    pin += d
+                    if (pin.length == pinLen) {
+                        handleUnlock(pin)
+                    }
+                }
+            },
+            onBackspace = {
+                if (!checking && !unlockSuccess && pin.isNotEmpty()) {
+                    pin = pin.dropLast(1)
+                }
+            },
+            onBiometricClick = { if (!unlockSuccess) tryBiometric() },
+            onFadeToBlackComplete = { onAuthenticated() }
+        )
+        return
     }
 
     Column(
