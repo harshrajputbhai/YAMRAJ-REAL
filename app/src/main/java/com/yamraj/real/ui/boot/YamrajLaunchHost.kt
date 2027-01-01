@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,36 +89,75 @@ fun YamrajLaunchHost(
     val homeRevealed = stage == LaunchStage.HOME
     val lockVisible = (stage == LaunchStage.LOCKED || (!bootDone && appLockEnabled && !isAuthenticated))
 
-    val homeScale by animateFloatAsState(
-        targetValue = if (homeRevealed || reduceMotion) 1f else 1.045f,
-        animationSpec = if (reduceMotion) tween(140) else tween(320, easing = FastOutSlowInEasing),
-        label = "home_depth_scale"
-    )
-    val homeAlpha by animateFloatAsState(
-        targetValue = if (homeRevealed) 1f else 0f,
-        animationSpec = if (reduceMotion) tween(140) else tween(280, easing = FastOutSlowInEasing),
-        label = "home_depth_alpha"
-    )
-    val homeBlur by animateDpAsState(
-        targetValue = if (homeRevealed || reduceMotion) 0.dp else 14.dp,
-        animationSpec = tween(320, easing = FastOutSlowInEasing),
-        label = "home_depth_blur"
-    )
+    val premiumEase = remember { CubicBezierEasing(0.22f, 1f, 0.36f, 1f) }
 
-    val lockScale by animateFloatAsState(
-        targetValue = when (stage) {
-            LaunchStage.LOCKED -> 1f
-            LaunchStage.BOOT_INTRO -> 0.96f
-            else -> 0.94f
-        },
-        animationSpec = if (reduceMotion) tween(120) else tween(240, easing = FastOutSlowInEasing),
-        label = "lock_depth_scale"
-    )
-    val lockAlpha by animateFloatAsState(
-        targetValue = if (lockVisible) 1f else 0f,
-        animationSpec = if (reduceMotion) tween(120) else tween(220, easing = FastOutSlowInEasing),
-        label = "lock_depth_alpha"
-    )
+    // Home depth reveal (100% independent of system Animator scale)
+    val homeProgressState = remember { mutableFloatStateOf(if (homeRevealed) 1f else 0f) }
+    LaunchedEffect(homeRevealed, reduceMotion) {
+        val target = if (homeRevealed) 1f else 0f
+        val start = homeProgressState.floatValue
+        if (start == target) return@LaunchedEffect
+        val durMs = if (reduceMotion) 180f else 520f
+        var startNanos = -1L
+        while (true) {
+            val done = withFrameNanos { now ->
+                if (startNanos < 0L) startNanos = now
+                val frac = (((now - startNanos) / 1_000_000f) / durMs).coerceIn(0f, 1f)
+                homeProgressState.floatValue = start + (target - start) * premiumEase.transform(frac)
+                frac >= 1f
+            }
+            if (done) break
+        }
+    }
+    val hp = homeProgressState.floatValue
+    val homeScale = if (reduceMotion) 1f else (1.055f - 0.055f * hp)
+    val homeAlpha = hp
+    val homeBlur = if (reduceMotion) 0.dp else (16f * (1f - hp)).dp
+
+    // Lock screen depth transition (100% independent of system Animator scale)
+    val lockProgressState = remember { mutableFloatStateOf(if (lockVisible) 1f else 0f) }
+    LaunchedEffect(lockVisible, reduceMotion) {
+        val target = if (lockVisible) 1f else 0f
+        val start = lockProgressState.floatValue
+        if (start == target) return@LaunchedEffect
+        val durMs = if (reduceMotion) 150f else 420f
+        var startNanos = -1L
+        while (true) {
+            val done = withFrameNanos { now ->
+                if (startNanos < 0L) startNanos = now
+                val frac = (((now - startNanos) / 1_000_000f) / durMs).coerceIn(0f, 1f)
+                lockProgressState.floatValue = start + (target - start) * premiumEase.transform(frac)
+                frac >= 1f
+            }
+            if (done) break
+        }
+    }
+    val lp = lockProgressState.floatValue
+    val lockScale = if (reduceMotion) 1f else (0.93f + 0.07f * lp)
+    val lockAlpha = lp
+
+    // Smooth Boot Intro exit cross-dissolve (eliminates abrupt cut after boot finishes)
+    val bootOverlayProgress = remember { mutableFloatStateOf(1f) }
+    LaunchedEffect(bootDone, reduceMotion) {
+        if (!bootDone) {
+            bootOverlayProgress.floatValue = 1f
+            return@LaunchedEffect
+        }
+        val start = bootOverlayProgress.floatValue
+        if (start <= 0f) return@LaunchedEffect
+        val durMs = if (reduceMotion) 160f else 400f
+        var startNanos = -1L
+        while (true) {
+            val done = withFrameNanos { now ->
+                if (startNanos < 0L) startNanos = now
+                val frac = (((now - startNanos) / 1_000_000f) / durMs).coerceIn(0f, 1f)
+                bootOverlayProgress.floatValue = start * (1f - premiumEase.transform(frac))
+                frac >= 1f
+            }
+            if (done) break
+        }
+    }
+    val bp = bootOverlayProgress.floatValue
 
     Box(
         modifier = Modifier
@@ -161,12 +203,23 @@ fun YamrajLaunchHost(
             }
         }
 
-        if (stage == LaunchStage.BOOT_INTRO) {
-            AndroidToIosBootOverlay(
-                compact = false,
-                reduceMotion = false,
-                onFinished = { bootDone = true }
-            )
+        if (stage == LaunchStage.BOOT_INTRO || bp > 0.005f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = bp
+                        val zoom = 1f + (1f - bp) * 0.06f
+                        scaleX = zoom
+                        scaleY = zoom
+                    }
+            ) {
+                AndroidToIosBootOverlay(
+                    compact = false,
+                    reduceMotion = false,
+                    onFinished = { bootDone = true }
+                )
+            }
         }
         // Compact unlock replay removed for seamless unlock -> Home transition
     }
