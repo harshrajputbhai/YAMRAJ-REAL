@@ -84,7 +84,7 @@ fun YamrajLaunchHost(
     }
 
     val homeRevealed = stage == LaunchStage.HOME
-    val lockVisible = stage == LaunchStage.LOCKED
+    val lockVisible = (stage == LaunchStage.LOCKED || (!bootDone && appLockEnabled && !isAuthenticated))
 
     val homeScale by animateFloatAsState(
         targetValue = if (homeRevealed || reduceMotion) 1f else 1.045f,
@@ -122,7 +122,7 @@ fun YamrajLaunchHost(
             .fillMaxSize()
             .background(Color.Black)
     ) {
-        if (stage == LaunchStage.HOME || stage == LaunchStage.UNLOCK_MORPH || (bootDone && !appLockEnabled)) {
+        if (stage == LaunchStage.HOME || stage == LaunchStage.UNLOCK_MORPH || !appLockEnabled || isAuthenticated) {
             val blurMod = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && homeBlur > 0.dp && !reduceMotion) {
                 Modifier.blur(homeBlur)
             } else {
