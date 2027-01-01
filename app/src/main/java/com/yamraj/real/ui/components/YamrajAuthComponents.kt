@@ -667,6 +667,79 @@ fun YamrajAuthModal(
         return
     }
 
+    if (!isSetup && activeMode == AppLockMode.PATTERN) {
+        val tabClear = if ((titleOverride ?: "").contains("Labs", ignoreCase = true) || (titleOverride ?: "").contains("Vault", ignoreCase = true)) 88.dp else 0.dp
+        NeumorphicAuthShell(
+            isDark = config.isDark,
+            accentColor = Color(config.accentColor),
+            title = titleOverride ?: "Unlock App",
+            subtitle = when {
+                lockoutSeconds > 0 -> "Try again in ${lockoutSeconds}s"
+                msg != null -> msg!!
+                else -> "Draw pattern"
+            },
+            isError = patternError,
+            isLockedOut = lockoutSeconds > 0,
+            bottomClearance = tabClear
+        ) {
+            Box(modifier = Modifier.alpha(if (lockoutSeconds > 0) 0.45f else 1f)) {
+                YamrajPatternLock(
+                    isError = patternError,
+                    onPatternComplete = { pat ->
+                        if (checking || lockoutSeconds > 0) return@YamrajPatternLock
+                        if (pat.split("-").size < 4) {
+                            msg = "Connect at least 4 dots"
+                            patternError = true
+                            scope.launch { delay(380); patternError = false }
+                            return@YamrajPatternLock
+                        }
+                        msg = null
+                        handleUnlock(pat)
+                    }
+                )
+            }
+            if (showBio) {
+                Spacer(Modifier.height(14.dp))
+                NeumorphicBioButton(config.isDark, Color(config.accentColor)) { tryBiometric() }
+            }
+        }
+        return
+    }
+
+    if (!isSetup && activeMode == AppLockMode.PASSWORD) {
+        val tabClear = if ((titleOverride ?: "").contains("Labs", ignoreCase = true) || (titleOverride ?: "").contains("Vault", ignoreCase = true)) 88.dp else 0.dp
+        NeumorphicAuthShell(
+            isDark = config.isDark,
+            accentColor = Color(config.accentColor),
+            title = titleOverride ?: "Unlock App",
+            subtitle = when {
+                lockoutSeconds > 0 -> "Try again in ${lockoutSeconds}s"
+                msg != null -> msg!!
+                else -> "Enter password"
+            },
+            isError = patternError,
+            isLockedOut = lockoutSeconds > 0,
+            bottomClearance = tabClear
+        ) {
+            YamrajSecretField(
+                value = password,
+                onValueChange = { if (lockoutSeconds == 0) { password = it.take(64); msg = null } },
+                placeholder = "Enter password"
+            )
+            Spacer(Modifier.height(14.dp))
+            YamrajPrimaryButton(
+                text = if (checking) "Verifying..." else "Unlock",
+                onClick = { if (!checking && lockoutSeconds == 0 && password.isNotEmpty()) handleUnlock(password) },
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (showBio) {
+                Spacer(Modifier.height(12.dp))
+                NeumorphicBioButton(config.isDark, Color(config.accentColor)) { tryBiometric() }
+            }
+        }
+        return
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
