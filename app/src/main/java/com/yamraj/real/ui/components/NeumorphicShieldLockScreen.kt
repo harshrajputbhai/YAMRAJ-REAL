@@ -15,6 +15,7 @@ import android.view.View
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -57,8 +58,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -83,10 +86,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -96,6 +101,16 @@ import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+private val PremiumEaseOut = CubicBezierEasing(0.16f, 1.0f, 0.30f, 1.0f)
+private val PremiumEaseIn = CubicBezierEasing(0.40f, 0.0f, 0.20f, 1.0f)
+
+/**
+ * Unified full-screen soft-3D neumorphic PIN lock screen for the entire app
+ * (App Lock, Labs, Vault, Private Gates).
+ * - Official, concise system wording only.
+ * - Safe bottom clearance so floating bottom navigation never overlaps the keypad.
+ * - Silky Apple-grade entrance and theme-matched unlock dissolve (no black flash strip).
+ */
 @Composable
 fun NeumorphicShieldLockScreen(
     isDark: Boolean,
@@ -103,13 +118,14 @@ fun NeumorphicShieldLockScreen(
     enteredPin: String,
     accentColor: Color = Color(0xFF6366F1),
     title: String = "Unlock App",
-    subtitle: String = "Enter your secure PIN",
+    subtitle: String = "Enter PIN",
     isError: Boolean = false,
     isSuccess: Boolean = false,
     isVerifying: Boolean = false,
     isLockedOut: Boolean = false,
     isUnknownLength: Boolean = false,
     showBiometric: Boolean = true,
+    bottomClearance: Dp = 0.dp,
     onDigit: (String) -> Unit,
     onBackspace: () -> Unit,
     onClearAll: () -> Unit = {},
@@ -128,7 +144,34 @@ fun NeumorphicShieldLockScreen(
         onDispose { feedbackEngine.release() }
     }
 
-    // Match system status & nav bar icon contrast to lock screen theme
+    // Smooth entrance from splash/previous screen
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+
+    val entranceAlpha by animateFloatAsState(
+        targetValue = if (entered && !isSuccess) 1f else if (isSuccess) 0f else 0f,
+        animationSpec = if (isSuccess) {
+            tween(durationMillis = 280, delayMillis = 240, easing = PremiumEaseIn)
+        } else {
+            tween(durationMillis = 320, easing = PremiumEaseOut)
+        },
+        label = "lockAlpha"
+    )
+    val entranceScale by animateFloatAsState(
+        targetValue = when {
+            isSuccess -> 0.94f
+            entered -> 1f
+            else -> 1.03f
+        },
+        animationSpec = if (isSuccess) {
+            tween(durationMillis = 300, delayMillis = 220, easing = PremiumEaseIn)
+        } else {
+            tween(durationMillis = 360, easing = PremiumEaseOut)
+        },
+        label = "lockScale"
+    )
+
+    // System bars adapt smoothly to Light/Dark lock background
     DisposableEffect(isDark) {
         val window = context.findLockActivity()?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
@@ -166,23 +209,18 @@ fun NeumorphicShieldLockScreen(
         if (isError) {
             triggerHaptic(view, haptics, HapticKindLocal.REJECT)
             audioScope.launch(Dispatchers.Default) { feedbackEngine.playError() }
-            listOf(-20f, 20f, -14f, 14f, -8f, 8f, -3f, 0f).forEach { target ->
-                shakeOffset.animateTo(target, tween(38))
+            listOf(-18f, 18f, -13f, 13f, -7f, 7f, -3f, 0f).forEach { target ->
+                shakeOffset.animateTo(target, tween(36))
             }
         }
     }
 
-    // Success chime + confirm haptic + smooth 200ms fade-to-black
-    val fadeBlackAlpha by animateFloatAsState(
-        targetValue = if (isSuccess) 1f else 0f,
-        animationSpec = tween(durationMillis = 200, delayMillis = 280, easing = FastOutSlowInEasing),
-        label = "unlockFadeBlack"
-    )
+    // Success chime + confirm haptic + seamless theme-matched dissolve (no harsh black cut)
     LaunchedEffect(isSuccess) {
         if (isSuccess) {
             triggerHaptic(view, haptics, HapticKindLocal.CONFIRM)
             audioScope.launch(Dispatchers.Default) { feedbackEngine.playUnlock() }
-            delay(500L)
+            delay(460L)
             onFadeToBlackComplete()
         }
     }
@@ -194,11 +232,13 @@ fun NeumorphicShieldLockScreen(
         label = "shieldProgress"
     )
 
+    // Keep copy strictly concise & official
     val subtitleText = when {
         isSuccess -> "Unlocked"
         isVerifying -> "Verifying..."
-        isError && subtitle.isBlank() -> "Incorrect PIN. Try again"
-        else -> subtitle
+        isError && subtitle.isBlank() -> "Incorrect PIN"
+        subtitle.length > 42 -> "Enter PIN to enable Biometrics"
+        else -> subtitle.ifBlank { "Enter PIN" }
     }
     val subtitleColor = when {
         isSuccess -> Color(0xFF22C55E)
@@ -211,18 +251,23 @@ fun NeumorphicShieldLockScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .zIndex(99f)
             .background(Brush.linearGradient(listOf(bgTop, bgBottom)))
+            .alpha(if (isSuccess) entranceAlpha else 1f)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 20.dp),
+                .padding(horizontal = 20.dp)
+                .padding(top = 18.dp, bottom = 18.dp + bottomClearance)
+                .scale(entranceScale)
+                .alpha(if (isSuccess) 1f else entranceAlpha),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
 
             // 1. Shield + Glowing Circular Progress Ring
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -237,21 +282,24 @@ fun NeumorphicShieldLockScreen(
                     isDark = isDark
                 )
 
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(18.dp))
 
                 Text(
                     text = title,
                     color = textPrimary,
                     fontSize = 23.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.3).sp
+                    letterSpacing = (-0.3).sp,
+                    textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(5.dp))
                 Text(
                     text = subtitleText,
                     color = subtitleColor,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 24.dp)
                 )
             }
 
@@ -279,7 +327,6 @@ fun NeumorphicShieldLockScreen(
                     )
                 }
 
-                // Shown only once for pre-existing 6/8-digit PINs until first unlock saves length
                 AnimatedVisibility(
                     visible = isUnknownLength && enteredPin.length >= 4 && keyInputEnabled,
                     enter = fadeIn(tween(180)),
@@ -349,17 +396,6 @@ fun NeumorphicShieldLockScreen(
                 }
             )
         }
-
-        // Smooth fade-to-black veil before Android-to-iOS unlock morph
-        if (fadeBlackAlpha > 0f) {
-            val blockInteraction = remember { MutableInteractionSource() }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = fadeBlackAlpha))
-                    .clickable(interactionSource = blockInteraction, indication = null) {}
-            )
-        }
     }
 }
 
@@ -379,17 +415,17 @@ private fun ShieldProgressRing(
 
     val checkDraw by animateFloatAsState(
         targetValue = if (isSuccess) 1f else 0f,
-        animationSpec = tween(durationMillis = 270, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 250, easing = PremiumEaseOut),
         label = "checkDraw"
     )
     val badgeScale by animateFloatAsState(
-        targetValue = if (isSuccess) 1.07f else 1f,
-        animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (isSuccess) 1.08f else 1f,
+        animationSpec = spring(dampingRatio = 0.52f, stiffness = Spring.StiffnessMedium),
         label = "badgeScale"
     )
     val rippleProgress by animateFloatAsState(
         targetValue = if (isSuccess) 1f else 0f,
-        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 360, easing = PremiumEaseOut),
         label = "successRipple"
     )
 
@@ -420,9 +456,9 @@ private fun ShieldProgressRing(
 
         Box(
             modifier = Modifier
-                .size(126.dp)
+                .size(124.dp)
                 .neumorphicRaised(
-                    cornerRadius = 63.dp,
+                    cornerRadius = 62.dp,
                     isCircle = true,
                     lightShadow = lightShadow,
                     darkShadow = darkShadow,
@@ -444,7 +480,6 @@ private fun ShieldProgressRing(
                 if (progress > 0f) {
                     rotate(degrees = -90f) {
                         val sweep = 360f * progress
-                        // Soft bloom layer
                         drawArc(
                             color = ringColor.copy(alpha = (if (isDark) 0.28f else 0.16f) * activeAlpha),
                             startAngle = 0f,
@@ -452,7 +487,6 @@ private fun ShieldProgressRing(
                             useCenter = false,
                             style = Stroke(width = strokeW + 7.dp.toPx(), cap = StrokeCap.Round)
                         )
-                        // Seamless sweep gradient arc
                         drawArc(
                             brush = Brush.sweepGradient(
                                 0.0f to ringColor.copy(alpha = 0.60f * activeAlpha),
@@ -468,12 +502,11 @@ private fun ShieldProgressRing(
                 }
             }
 
-            // Inner raised disc + Shield / Animated Checkmark
             Box(
                 modifier = Modifier
-                    .size(76.dp)
+                    .size(74.dp)
                     .neumorphicRaised(
-                        cornerRadius = 38.dp,
+                        cornerRadius = 37.dp,
                         isCircle = true,
                         lightShadow = lightShadow,
                         darkShadow = darkShadow,
@@ -561,7 +594,6 @@ private fun PinBoxesRow(
     isError: Boolean,
     isDark: Boolean
 ) {
-    // Narrow-screen safe single-row compact sizing: 4, 6, and 8 digits all fit cleanly
     val boxSize = when {
         pinLength <= 4 -> 50.dp
         pinLength <= 6 -> 40.dp
@@ -707,12 +739,12 @@ private fun NeumorphicKeypad(
         modifier = modifier
             .fillMaxWidth()
             .alpha(if (dimmed) 0.45f else 1f),
-        verticalArrangement = Arrangement.spacedBy(13.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         rows.forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(13.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 row.forEach { (digit, letters) ->
                     NeumorphicKey(
@@ -748,10 +780,9 @@ private fun NeumorphicKeypad(
             }
         }
 
-        // Bottom row: Fingerprint | 0 | Backspace
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(13.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (showBiometric) {
                 NeumorphicKey(
@@ -767,7 +798,7 @@ private fun NeumorphicKeypad(
                     FingerprintVectorIcon(color = accent, modifier = Modifier.size(26.dp))
                 }
             } else {
-                Spacer(modifier = Modifier.weight(1f).height(62.dp))
+                Spacer(modifier = Modifier.weight(1f).height(60.dp))
             }
 
             NeumorphicKey(
@@ -835,7 +866,7 @@ private fun NeumorphicKey(
 
     Box(
         modifier = modifier
-            .height(62.dp)
+            .height(60.dp)
             .scale(scale)
             .neumorphicRaised(
                 cornerRadius = 18.dp,
@@ -889,7 +920,6 @@ private fun FingerprintVectorIcon(color: Color, modifier: Modifier = Modifier) {
             )
         }
 
-        // Core ridge + concentric broken biometric ridges
         drawLine(
             color = color,
             start = Offset(cx, cy - h * 0.08f),

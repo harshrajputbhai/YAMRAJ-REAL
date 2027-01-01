@@ -535,7 +535,7 @@ fun YamrajAuthModal(
         VaultCrypto.authenticateWithBiometrics(
             context = context,
             title = "Unlock YAMRAJ REAL",
-            subtitle = "Use fingerprint or App Lock",
+            subtitle = "Touch the fingerprint sensor",
             onSuccess = {
                 when (val res = VaultCrypto.unlockOrInitWithHardwareAuth(context)) {
                     is com.yamraj.real.core.security.CryptoResult.Ok -> {
@@ -545,7 +545,7 @@ fun YamrajAuthModal(
                     is com.yamraj.real.core.security.CryptoResult.Error -> msg = res.message
                 }
             },
-            onFallbackPin = { msg = "Enter your dedicated ${activeMode.label}" },
+            onFallbackPin = { msg = "Enter ${activeMode.label}" },
             onError = { msg = it }
         )
     }
@@ -555,7 +555,7 @@ fun YamrajAuthModal(
         val waitSec = FastPinVerifier.remainingLockoutSeconds(context)
             .coerceAtLeast(VaultCrypto.remainingLockoutSeconds(context))
         if (waitSec > 0) {
-            msg = "Locked for ${waitSec}s"
+            msg = "Try again in ${waitSec}s"
             errorTrigger++
             return
         }
@@ -585,7 +585,7 @@ fun YamrajAuthModal(
                         patternError = false
                     }
                     is FastPinVerifier.Result.LockedOut -> {
-                        msg = "Too many attempts. Locked for ${res.remainingSeconds}s"
+                        msg = "Try again in ${res.remainingSeconds}s"
                         ctrl.haptic(HapticKind.WARNING)
                         pin = ""
                         patternError = true
@@ -624,10 +624,11 @@ fun YamrajAuthModal(
             enteredPin = pin,
             accentColor = Color(config.accentColor),
             title = titleOverride ?: "Unlock App",
-            subtitle = msg ?: "Enter your secure PIN",
+            subtitle = msg ?: "Enter PIN",
             isError = patternError,
             isSuccess = unlockSuccess,
             showBiometric = showBio,
+            bottomClearance = if ((titleOverride ?: "").contains("Labs", ignoreCase = true) || (titleOverride ?: "").contains("Vault", ignoreCase = true)) 88.dp else 0.dp,
             onDigit = { d ->
                 if (!checking && !unlockSuccess && pin.length < pinLen) {
                     pin += d
@@ -667,7 +668,7 @@ fun YamrajAuthModal(
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = if (isSetup) "Separate from your phone screen lock" else "Encrypted local security gate",
+            text = if (isSetup) "Separate from your phone screen lock" else "Enter PIN",
             style = MaterialTheme.typography.bodySmall,
             color = Color(config.textSecondary),
             textAlign = TextAlign.Center
@@ -833,7 +834,7 @@ fun YamrajAppLockOverlay(onUnlocked: () -> Unit) {
     ) {
         YamrajAuthModal(
             isSetup = false,
-            titleOverride = "YAMRAJ REAL Locked",
+            titleOverride = "Unlock App",
             showCancel = false,
             onAuthenticated = onUnlocked
         )
