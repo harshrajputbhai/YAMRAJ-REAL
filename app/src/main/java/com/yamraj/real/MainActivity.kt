@@ -525,13 +525,13 @@ private fun YamrajAppRoot(
             )
         }
 
-            val unlockAnimEnabled = remember { LaunchPrefs.isUnlockAnimationEnabled(context) }
+            val unlockAnimEnabled = LaunchPrefs.isUnlockAnimationEnabled(context)
             YamrajLaunchHost(
                 appLockEnabled = VaultCrypto.isAppLockEnabled(context),
                 isAuthenticated = !appLocked,
-                playBootIntroOnColdStart = isColdStart,
+                playBootIntroOnColdStart = true,
                 playUnlockMorph = unlockAnimEnabled,
-                reduceMotion = config.motion.reduceMotion,
+                reduceMotion = false,
                 lockContent = { onUnlockSuccess ->
                     Box(
                         modifier = Modifier

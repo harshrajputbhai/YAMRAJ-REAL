@@ -154,7 +154,7 @@ fun YamrajLaunchHost(
             ) {
                 lockContent {
                     if (playingUnlockMorph) return@lockContent
-                    val shouldMorph = playUnlockMorph && !reduceMotion && !unlockedOnceThisColdStart
+                    val shouldMorph = playUnlockMorph
                     unlockedOnceThisColdStart = true
                     if (shouldMorph) {
                         playingUnlockMorph = true
@@ -166,7 +166,7 @@ fun YamrajLaunchHost(
         if (stage == LaunchStage.BOOT_INTRO) {
             AndroidToIosBootOverlay(
                 compact = false,
-                reduceMotion = reduceMotion,
+                reduceMotion = false,
                 onFinished = { bootDone = true }
             )
         }
@@ -174,7 +174,7 @@ fun YamrajLaunchHost(
         if (stage == LaunchStage.UNLOCK_MORPH) {
             AndroidToIosBootOverlay(
                 compact = true,
-                reduceMotion = reduceMotion,
+                reduceMotion = false,
                 onFinished = { playingUnlockMorph = false }
             )
         }
