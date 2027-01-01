@@ -584,7 +584,7 @@ fun Modifier.yamrajSurface(
     val mode = surfaceModeOverride ?: config.surfaceMode
     val baseArgb = if (elevated) config.surfaceElevated else config.surfaceColor
     val baseColor = Color(baseArgb)
-    val cardOp = config.glass.cardOpacity.coerceIn(0.05f, 1f)
+    val cardOp = config.glass.cardOpacity.coerceIn(0.06f, 0.48f)
     val rimAlpha = config.rimOpacity.coerceIn(0f, 0.55f)
     val rimContrast = if (config.isDark) Color.White else Color(0xFF0F172A)
     val accent = accentOverride ?: Color(config.accentColor)
@@ -597,8 +597,8 @@ fun Modifier.yamrajSurface(
             this.clip(shape).background(solidColor, shape).border(BorderStroke(borderWidth, resolvedBorder), shape)
         }
         SurfaceMode.SOFT_GLASS -> {
-            val topAlpha = max(alphaFloor, (cardOp * 1.00f).coerceIn(0.05f, 0.98f))
-            val botAlpha = max(alphaFloor, (cardOp * 0.90f).coerceIn(0.04f, 0.96f))
+            val topAlpha = max(alphaFloor, (cardOp * (if (config.isDark) 0.92f else 0.78f)).coerceIn(0.08f, 0.72f))
+            val botAlpha = max(alphaFloor, (cardOp * (if (config.isDark) 0.72f else 0.62f)).coerceIn(0.05f, 0.58f))
             val topColor = if (accentHighlight) {
                 Color(
                     red = baseColor.red * 0.78f + accent.red * 0.22f,

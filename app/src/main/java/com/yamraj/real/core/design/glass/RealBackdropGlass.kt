@@ -192,11 +192,11 @@ fun RealBackdropGlassSurface(
     val increaseContrast = tokens.accessibility.increaseContrast
 
     val resolvedTint = tint ?: tokens.glassBaseTint
-    val effectiveTintAlpha = if (reduceTransparency) 0.90f else tintAlpha.coerceIn(0.04f, 0.72f)
+    val effectiveTintAlpha = if (reduceTransparency) 0.88f else tintAlpha.coerceIn(0.04f, 0.44f)
     val radiusPx = with(density) { cornerRadius.toPx() }
     val blurPx = with(density) { blurRadius.toPx() }
     val refractPx = with(density) { refractionDp.toPx() }
-    val rimIntensity = if (increaseContrast) 0.78f else 0.52f
+    val rimIntensity = if (increaseContrast) 0.85f else 0.62f
 
     var size by remember { mutableStateOf(IntSize.Zero) }
     var myCoords: LayoutCoordinates? by remember { mutableStateOf(null) }
