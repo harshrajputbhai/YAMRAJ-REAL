@@ -244,15 +244,7 @@ fun RealBackdropGlassSurface(
     Box(
         modifier = modifier
             .then(
-                if (shadowElevation > 0.dp) {
-                    Modifier.shadow(
-                        elevation = shadowElevation,
-                        shape = shape,
-                        clip = false,
-                        ambientColor = Color.Black.copy(alpha = 0.42f),
-                        spotColor = Color.Black.copy(alpha = 0.52f)
-                    )
-                } else Modifier
+                Modifier
             )
             .clip(shape)
             .onSizeChanged { size = it }
