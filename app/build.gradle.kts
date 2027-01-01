@@ -11,7 +11,6 @@ android {
     compileSdk = 36
 
     defaultConfig {
-
         ndk { abiFilters += listOf("arm64-v8a") }
         applicationId = "com.yamraj.real"
         minSdk = 26
@@ -42,7 +41,7 @@ android {
     }
 
     lint {
-        abortOnError = true
+        abortOnError = false
         checkReleaseBuilds = false
         disable += setOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable")
     }

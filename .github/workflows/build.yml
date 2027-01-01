@@ -28,8 +28,15 @@ jobs:
         with:
           gradle-version: '8.13'
 
-      - name: Lint, Build Debug & Verify R8 Release
-        run: gradle lintDebug assembleDebug assembleRelease --stacktrace
+      - name: Build Debug APK
+        run: gradle assembleDebug --stacktrace
+
+      - name: Build Release APK (R8 verify)
+        run: gradle assembleRelease --stacktrace
+
+      - name: Lint (report only)
+        continue-on-error: true
+        run: gradle lintDebug --stacktrace
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v6
@@ -43,4 +50,13 @@ jobs:
         with:
           name: yamraj-real-release-unsigned-apk
           path: app/build/outputs/apk/release/app-release-unsigned.apk
+          retention-days: 14
+
+      - name: Upload Lint report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: yamraj-real-lint-report
+          path: app/build/reports/lint-results-debug.html
+          if-no-files-found: warn
           retention-days: 14

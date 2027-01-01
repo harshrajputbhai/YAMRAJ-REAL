@@ -7,27 +7,39 @@ import java.net.URL
 
 object ModelDiscovery {
 
-    private fun httpGet(urlStr: String, bearerKey: String? = null, timeoutMs: Int = 6000): String? {
+    private fun httpGet(
+        urlStr: String,
+        bearerKey: String? = null,
+        headers: Map<String, String> = emptyMap(),
+        timeoutMs: Int = 6000
+    ): String? {
+        var conn: HttpURLConnection? = null
         return try {
-            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = timeoutMs
                 readTimeout = timeoutMs
                 if (!bearerKey.isNullOrBlank()) {
                     setRequestProperty("Authorization", "Bearer $bearerKey")
                 }
+                headers.forEach { (k, v) -> setRequestProperty(k, v) }
             }
             if (conn.responseCode in 200..299) {
                 conn.inputStream.bufferedReader().use { it.readText() }
             } else null
         } catch (_: Exception) {
             null
+        } finally {
+            conn?.disconnect()
         }
     }
 
     fun pickBestGeminiModel(apiKey: String, fallback: String = ""): String {
         if (apiKey.isBlank()) return ""
-        val body = httpGet("https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey") ?: return ""
+        val body = httpGet(
+            "https://generativelanguage.googleapis.com/v1beta/models",
+            headers = mapOf("x-goog-api-key" to apiKey)
+        ) ?: return ""
         return try {
             val arr = JSONObject(body).optJSONArray("models") ?: return ""
             val available = mutableListOf<String>()
