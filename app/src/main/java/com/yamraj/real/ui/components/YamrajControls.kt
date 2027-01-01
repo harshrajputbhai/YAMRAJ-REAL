@@ -113,13 +113,26 @@ private fun resolveToggleIcons(title: String): Pair<ImageVector, ImageVector> {
     val t = title.lowercase()
     return when {
         "dark" in t || "night" in t || "theme" in t -> YamrajIcons.Moon to YamrajIcons.Sun
-        "sound" in t || "audio" in t || "mute" in t || "sfx" in t -> YamrajIcons.Volume to YamrajIcons.Close
-        "haptic" in t || "vibrat" in t -> YamrajIcons.Sparkle to YamrajIcons.Close
-        "lock" in t || "vault" in t || "secur" in t || "biometric" in t || "pin" in t -> YamrajIcons.Lock to YamrajIcons.Unlock
-        "screenshot" in t || "screen" in t || "capture" in t -> YamrajIcons.Image to YamrajIcons.EyeOff
-        "hide" in t || "privacy" in t || "status" in t || "show" in t -> YamrajIcons.Eye to YamrajIcons.EyeOff
-        "torch" in t || "flash" in t || "light" in t -> YamrajIcons.Torch to YamrajIcons.Close
-        "motion" in t || "anim" in t || "reduce" in t || "blur" in t || "glass" in t -> YamrajIcons.Layers to YamrajIcons.Close
+        "light" in t -> YamrajIcons.Sun to YamrajIcons.Moon
+        "battery" in t || "power" in t || "charge" in t || "saver" in t -> YamrajIcons.Battery to YamrajIcons.Battery
+        "font" in t || "text" in t || "type" in t || "typography" in t || "label" in t || "title" in t -> YamrajIcons.Type to YamrajIcons.Type
+        "sound" in t || "audio" in t || "mute" in t || "sfx" in t || "volume" in t -> YamrajIcons.Volume to YamrajIcons.Close
+        "haptic" in t || "vibrat" in t || "tick" in t || "feedback" in t -> YamrajIcons.Sparkle to YamrajIcons.Close
+        "biometric" in t || "fingerprint" in t -> YamrajIcons.Fingerprint to YamrajIcons.Lock
+        "lock" in t || "vault" in t || "secur" in t || "pin" in t || "auth" in t -> YamrajIcons.Lock to YamrajIcons.Unlock
+        "network" in t || "wifi" in t || "data" in t || "online" in t || "sync" in t -> YamrajIcons.Network to YamrajIcons.Close
+        "torch" in t || "flash" in t || "lamp" in t -> YamrajIcons.Torch to YamrajIcons.Close
+        "screenshot" in t || "capture" in t || "image" in t || "wall" in t || "photo" in t -> YamrajIcons.Image to YamrajIcons.EyeOff
+        "hide" in t || "privacy" in t || "status" in t || "show" in t || "visible" in t || "mask" in t -> YamrajIcons.Eye to YamrajIcons.EyeOff
+        "shield" in t || "protect" in t || "safe" in t || "guard" in t -> YamrajIcons.Shield to YamrajIcons.Warning
+        "motion" in t || "anim" in t || "reduce" in t || "blur" in t || "glass" in t || "effect" in t || "shimmer" in t || "ripple" in t -> YamrajIcons.Layers to YamrajIcons.Close
+        "cpu" in t || "perf" in t || "boost" in t || "fps" in t || "gpu" in t || "speed" in t -> YamrajIcons.Cpu to YamrajIcons.Close
+        "note" in t || "memo" in t || "doc" in t -> YamrajIcons.Notes to YamrajIcons.Close
+        "tool" in t || "debug" in t || "dev" in t || "compact" in t || "dense" in t -> YamrajIcons.Tools to YamrajIcons.Close
+        "save" in t || "auto" in t || "backup" in t || "export" in t -> YamrajIcons.Save to YamrajIcons.Close
+        "play" in t || "media" in t || "music" in t -> YamrajIcons.Play to YamrajIcons.Pause
+        "search" in t || "find" in t -> YamrajIcons.Search to YamrajIcons.Close
+        "code" in t || "json" in t || "schema" in t -> YamrajIcons.Code to YamrajIcons.Close
         else -> YamrajIcons.Check to YamrajIcons.Close
     }
 }
@@ -199,7 +212,7 @@ fun YamrajSwitch(
     }
 
     val density = LocalDensity.current
-    val travelPx = with(density) { 24.dp.toPx() }.coerceAtLeast(1f)
+    val travelPx = with(density) { 26.dp.toPx() }.coerceAtLeast(1f)
     var isDragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(if (checked) 1f else 0f) }
     val updatedOnChange by rememberUpdatedState(onCheckedChange)
@@ -207,47 +220,69 @@ fun YamrajSwitch(
 
     val visualOn = if (isDragging) dragFraction >= 0.5f else checked
     val trackColor by animateColorAsState(
-        if (visualOn) accent.copy(alpha = 0.72f) else if (config.isDark) Color.White.copy(alpha = 0.14f) else Color(0xFF0F172A).copy(alpha = 0.12f),
-        tween(config.motion.effectiveDuration(180)),
+        targetValue = when {
+            visualOn && config.isDark -> accent.copy(alpha = 0.34f)
+            visualOn -> accent.copy(alpha = 0.28f)
+            config.isDark -> Color(0xFF0A0F1A).copy(alpha = 0.62f)
+            else -> Color(0xFFCBD5E1).copy(alpha = 0.62f)
+        },
+        animationSpec = tween(config.motion.effectiveDuration(180)),
         label = "ios_sw_track"
     )
     val thumbFrac by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (isDragging) dragFraction else if (checked) 1f else 0f,
-        animationSpec = if (config.motion.reduceMotion) tween(60) else spring(0.72f, 520f),
+        animationSpec = if (config.motion.reduceMotion) tween(60) else spring(0.70f, 500f),
         label = "ios_sw_thumb_frac"
     )
     val stretchX by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (isDragging && !config.motion.reduceMotion) 1.24f else 1f,
-        animationSpec = if (config.motion.reduceMotion) tween(60) else spring(0.68f, 620f),
+        targetValue = if (isDragging && !config.motion.reduceMotion) 1.18f else 1f,
+        animationSpec = if (config.motion.reduceMotion) tween(60) else spring(0.68f, 580f),
         label = "ios_sw_stretch_x"
     )
     val iconRotate by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (visualOn) 0f else -28f,
-        animationSpec = if (config.motion.reduceMotion) tween(60) else spring(0.70f, 480f),
+        targetValue = if (visualOn) 0f else -22f,
+        animationSpec = if (config.motion.reduceMotion) tween(60) else spring(0.72f, 480f),
         label = "ios_sw_icon_rot"
     )
-    val borderCol = if (thumbFrac > 0.5f) {
-        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.72f), accent.copy(alpha = 0.85f)))
+    val trackRim = if (visualOn) {
+        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), accent.copy(alpha = 0.48f), Color.White.copy(alpha = 0.14f)))
     } else {
-        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), Color.White.copy(alpha = 0.14f)))
+        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.08f)))
     }
-    val knobBrush = remember(isDragging) {
-        if (isDragging) {
-            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.68f), Color.White.copy(alpha = 0.34f)))
+    // Always-on translucent 3D glass bubble dome (not an opaque flat white circle!)
+    val domeBrush = remember(isDragging, config.isDark) {
+        if (config.isDark) {
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = if (isDragging) 0.46f else 0.36f),
+                    Color.White.copy(alpha = if (isDragging) 0.14f else 0.10f),
+                    Color(0xFF94A3B8).copy(alpha = if (isDragging) 0.26f else 0.20f)
+                )
+            )
         } else {
-            Brush.verticalGradient(listOf(Color.White, Color(0xFFE5EAF2)))
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.90f),
+                    Color.White.copy(alpha = 0.56f),
+                    Color(0xFFE2E8F0).copy(alpha = 0.72f)
+                )
+            )
         }
     }
-    val knobRim = remember {
-        Brush.verticalGradient(listOf(Color.White, Color(0xFFCBD5E1).copy(alpha = 0.75f)))
+    val domeRim = remember {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.92f),
+                Color.White.copy(alpha = 0.24f),
+                Color.White.copy(alpha = 0.58f)
+            )
+        )
     }
 
+    // Outer Box is NOT clipped so the oversized 3D glass bubble floats slightly over the track
     Box(
         modifier = modifier
-            .size(width = 56.dp, height = 32.dp)
-            .clip(CircleShape)
-            .background(trackColor, CircleShape)
-            .border(BorderStroke(1.dp, borderCol), CircleShape)
+            .size(width = 58.dp, height = 34.dp)
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onDragStart = {
@@ -270,17 +305,28 @@ fun YamrajSwitch(
             },
         contentAlignment = Alignment.CenterStart
     ) {
+        // Inner matte glass capsule track
         Box(
             modifier = Modifier
-                .padding(start = 3.dp)
+                .fillMaxWidth()
+                .height(26.dp)
+                .background(trackColor, CircleShape)
+                .border(BorderStroke(0.9.dp, trackRim), CircleShape)
+        )
+        // Floating oversized 3D glass bubble thumb
+        Box(
+            modifier = Modifier
                 .graphicsLayer {
                     translationX = thumbFrac * travelPx
                     scaleX = stretchX
                     scaleY = if (isDragging && !config.motion.reduceMotion) 0.96f else 1f
+                    shadowElevation = if (isDragging) 14f else 9f
+                    shape = CircleShape
+                    clip = false
                 }
-                .size(26.dp)
-                .background(knobBrush, CircleShape)
-                .border(1.dp, knobRim, CircleShape),
+                .size(32.dp)
+                .background(domeBrush, CircleShape)
+                .border(1.1.dp, domeRim, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             val activeIcon = if (visualOn) checkedIcon else uncheckedIcon
@@ -288,9 +334,13 @@ fun YamrajSwitch(
                 Icon(
                     imageVector = activeIcon,
                     contentDescription = null,
-                    tint = if (visualOn) accent else Color(0xFF475569),
+                    tint = if (config.isDark) {
+                        if (visualOn) Color.White else Color.White.copy(alpha = 0.78f)
+                    } else {
+                        if (visualOn) accent else Color(0xFF334155)
+                    },
                     modifier = Modifier
-                        .size(14.dp)
+                        .size(15.dp)
                         .graphicsLayer {
                             scaleX = 1f / stretchX.coerceAtLeast(0.5f)
                             rotationZ = iconRotate
