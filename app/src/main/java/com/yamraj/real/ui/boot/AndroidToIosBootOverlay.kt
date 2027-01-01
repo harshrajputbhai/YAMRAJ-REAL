@@ -61,8 +61,8 @@ fun AndroidToIosBootOverlay(
     }
     val durationMs = when {
         reduceMotion -> 180f
-        compact -> 650f
-        else -> 1350f
+        compact -> 1050f
+        else -> 2200f
     }
     val progress = remember(compact, reduceMotion) {
         mutableFloatStateOf(startProgress)
