@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -52,27 +54,36 @@ fun AndroidToIosBootOverlay(
     coreColor: Color = Color.White
 ) {
     val latestFinish = rememberUpdatedState(onFinished)
+    val startProgress = when {
+        reduceMotion -> 0.84f
+        compact -> 0.56f
+        else -> 0f
+    }
+    val durationMs = when {
+        reduceMotion -> 180f
+        compact -> 650f
+        else -> 1350f
+    }
     val progress = remember(compact, reduceMotion) {
-        Animatable(if (compact && !reduceMotion) 0.56f else 0f)
+        mutableFloatStateOf(startProgress)
     }
 
     LaunchedEffect(compact, reduceMotion) {
-        when {
-            reduceMotion -> {
-                progress.snapTo(0.84f)
-                progress.animateTo(1f, tween(durationMillis = 180, easing = LinearEasing))
+        var startNanos = -1L
+        while (true) {
+            val done = withFrameNanos { now ->
+                if (startNanos < 0L) startNanos = now
+                val elapsedMs = (now - startNanos) / 1_000_000f
+                val frac = (elapsedMs / durationMs).coerceIn(0f, 1f)
+                progress.floatValue = startProgress + (1f - startProgress) * frac
+                frac >= 1f
             }
-            compact -> {
-                progress.animateTo(1f, tween(durationMillis = 650, easing = LinearEasing))
-            }
-            else -> {
-                progress.animateTo(1f, tween(durationMillis = 1350, easing = LinearEasing))
-            }
+            if (done) break
         }
         latestFinish.value()
     }
 
-    val t = progress.value
+    val t = progress.floatValue
     val enterScale = when {
         compact || reduceMotion -> 1f
         t < 0.18f -> lerpF(0.76f, 1.0f, easeOutCubic(seg(t, 0.00f, 0.18f)))
