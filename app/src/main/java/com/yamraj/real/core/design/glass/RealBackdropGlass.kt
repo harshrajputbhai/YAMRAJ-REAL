@@ -116,12 +116,12 @@ internal object RealBackdropAgslEngine {
             float sheen = clamp(1.0 - (coord.y / max(size.y, 1.0)), 0.0, 1.0);
             float innerGloss = sheen * sheen * 0.18;
 
-            float3 lifted = mix(refracted, float3(1.0), 0.08);
+            float3 lifted = mix(refracted, float3(1.0), 0.08 * sG.a);
             float3 glassRgb = mix(lifted, tintColor.rgb, clamp(tintAlpha, 0.0, 1.0));
             glassRgb += float3(rim + edgeLine + innerGloss);
             glassRgb = clamp(glassRgb, float3(0.0), float3(1.0));
 
-            float outAlpha = shapeAlpha;
+            float outAlpha = shapeAlpha * clamp(max(sG.a, tintAlpha), 0.0, 1.0);
             return half4(half3(glassRgb * outAlpha), half(outAlpha));
         }
     """
