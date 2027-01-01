@@ -317,7 +317,7 @@ data class GlassConfig(
     val cardEdgeShimmer: Boolean = true,
     val animatedRimSweep: Boolean = true,
     val touchRippleShine: Boolean = true,
-    val cardOpacity: Float = 0.55f
+    val cardOpacity: Float = 0.18f
 ) {
     fun sanitized(): GlassConfig = copy(
         backdropBlurDp = backdropBlurDp.coerceIn(0f, 42f),
@@ -357,7 +357,7 @@ data class GlassConfig(
                 gpuTier = tier,
                 backdropBlurDp = obj.optDouble("backdropBlurDp", 18.0).toFloat(),
                 dockOpacity = obj.optDouble("dockOpacity", 0.94).toFloat(),
-                cardOpacity = obj.optDouble("cardOpacity", 0.55).toFloat(),
+                cardOpacity = obj.optDouble("cardOpacity", 0.18).toFloat(),
                 agslShaderEnabled = obj.optBoolean("agslShaderEnabled", true),
                 customAgslEnabled = obj.optBoolean("customAgslEnabled", false),
                 customAgslCode = obj.optString("customAgslCode", ""),
