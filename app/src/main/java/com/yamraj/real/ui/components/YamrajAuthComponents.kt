@@ -687,7 +687,7 @@ fun YamrajAuthModal(
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = if (isSetup) "Separate from your phone screen lock" else "Enter PIN",
+            text = if (isSetup) "Separate from your phone screen lock" else when (activeMode) { AppLockMode.PIN -> "Enter PIN"; AppLockMode.PATTERN -> "Draw pattern"; AppLockMode.PASSWORD -> "Enter password" },
             style = MaterialTheme.typography.bodySmall,
             color = Color(config.textSecondary),
             textAlign = TextAlign.Center

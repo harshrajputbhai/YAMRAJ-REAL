@@ -257,7 +257,7 @@ object VaultCrypto {
                         Arrays.fill(current, 0.toByte())
                     }
                 } else {
-                    return CryptoResult.Error("Unlock once with your Vault PIN to link Biometrics to your existing keys")
+                    return CryptoResult.Error("Enter PIN to enable Biometrics")
                 }
             } else {
                 val dek = ByteArray(32).also { SecureRandom().nextBytes(it) }
