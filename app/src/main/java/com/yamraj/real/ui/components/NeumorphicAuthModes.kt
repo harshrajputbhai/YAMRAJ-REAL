@@ -35,6 +35,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -155,6 +158,8 @@ fun NeumorphicAuthShell(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val pal = rememberNeumorphicPalette(isDark)
+    val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val effectiveBottomClearance = if (isImeVisible) 0.dp else bottomClearance
     val isCompact = bottomClearance > 0.dp
 
     var entered by remember { mutableStateOf(false) }
@@ -216,7 +221,7 @@ fun NeumorphicAuthShell(
                 .padding(horizontal = 24.dp)
                 .padding(
                     top = if (isCompact) 14.dp else 24.dp,
-                    bottom = if (isCompact) 14.dp + bottomClearance else 28.dp
+                    bottom = if (isCompact) 16.dp + effectiveBottomClearance else 28.dp
                 )
                 .scale(scale)
                 .alpha(alpha),
@@ -352,11 +357,12 @@ fun NeumorphicAuthShell(
             )
 
             // Bottom circular Fingerprint button (hidden when disabled/unavailable)
-            if (onBiometricClick != null) {
+            if (onBiometricClick != null && !isImeVisible) {
+                Spacer(Modifier.height(10.dp))
                 NeumorphicFingerprintCircle(
                     isDark = isDark,
                     accentColor = accentColor,
-                    size = if (isCompact) 54.dp else 62.dp,
+                    size = if (isCompact) 68.dp else 74.dp,
                     onClick = onBiometricClick
                 )
             } else {
@@ -640,7 +646,7 @@ fun NeumorphicUnlockButton(
 fun NeumorphicFingerprintCircle(
     isDark: Boolean,
     accentColor: Color,
-    size: Dp = 60.dp,
+    size: Dp = 70.dp,
     onClick: () -> Unit
 ) {
     val pal = rememberNeumorphicPalette(isDark)
@@ -651,7 +657,8 @@ fun NeumorphicFingerprintCircle(
 
     Box(
         modifier = Modifier
-            .size(size)
+            .requiredSize(size)
+            .aspectRatio(1f)
             .scale(scale)
             .nmRaised(size / 2, true, pal, if (pressed) 2.dp else 6.dp, if (pressed) 4.dp else 12.dp)
             .clip(CircleShape)
@@ -667,7 +674,7 @@ fun NeumorphicFingerprintCircle(
             ),
         contentAlignment = Alignment.Center
     ) {
-        FingerprintVectorIcon(color = accentColor, modifier = Modifier.size(size * 0.44f))
+        FingerprintVectorIcon(color = accentColor, modifier = Modifier.size(size * 0.48f))
     }
 }
 
