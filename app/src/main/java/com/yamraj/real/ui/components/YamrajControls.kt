@@ -109,34 +109,6 @@ fun YamrajSectionCard(
     }
 }
 
-private fun resolveToggleIcons(title: String): Pair<ImageVector, ImageVector> {
-    val t = title.lowercase()
-    return when {
-        "dark" in t || "night" in t || "theme" in t -> YamrajIcons.Moon to YamrajIcons.Sun
-        "light" in t -> YamrajIcons.Sun to YamrajIcons.Moon
-        "battery" in t || "power" in t || "charge" in t || "saver" in t -> YamrajIcons.Battery to YamrajIcons.Battery
-        "font" in t || "text" in t || "type" in t || "typography" in t || "label" in t || "title" in t -> YamrajIcons.Type to YamrajIcons.Type
-        "sound" in t || "audio" in t || "mute" in t || "sfx" in t || "volume" in t -> YamrajIcons.Volume to YamrajIcons.Close
-        "haptic" in t || "vibrat" in t || "tick" in t || "feedback" in t -> YamrajIcons.Sparkle to YamrajIcons.Close
-        "biometric" in t || "fingerprint" in t -> YamrajIcons.Fingerprint to YamrajIcons.Lock
-        "lock" in t || "vault" in t || "secur" in t || "pin" in t || "auth" in t -> YamrajIcons.Lock to YamrajIcons.Unlock
-        "network" in t || "wifi" in t || "data" in t || "online" in t || "sync" in t -> YamrajIcons.Network to YamrajIcons.Close
-        "torch" in t || "flash" in t || "lamp" in t -> YamrajIcons.Torch to YamrajIcons.Close
-        "screenshot" in t || "capture" in t || "image" in t || "wall" in t || "photo" in t -> YamrajIcons.Image to YamrajIcons.EyeOff
-        "hide" in t || "privacy" in t || "status" in t || "show" in t || "visible" in t || "mask" in t -> YamrajIcons.Eye to YamrajIcons.EyeOff
-        "shield" in t || "protect" in t || "safe" in t || "guard" in t -> YamrajIcons.Shield to YamrajIcons.Warning
-        "motion" in t || "anim" in t || "reduce" in t || "blur" in t || "glass" in t || "effect" in t || "shimmer" in t || "ripple" in t -> YamrajIcons.Layers to YamrajIcons.Close
-        "cpu" in t || "perf" in t || "boost" in t || "fps" in t || "gpu" in t || "speed" in t -> YamrajIcons.Cpu to YamrajIcons.Close
-        "note" in t || "memo" in t || "doc" in t -> YamrajIcons.Notes to YamrajIcons.Close
-        "tool" in t || "debug" in t || "dev" in t || "compact" in t || "dense" in t -> YamrajIcons.Tools to YamrajIcons.Close
-        "save" in t || "auto" in t || "backup" in t || "export" in t -> YamrajIcons.Save to YamrajIcons.Close
-        "play" in t || "media" in t || "music" in t -> YamrajIcons.Play to YamrajIcons.Pause
-        "search" in t || "find" in t -> YamrajIcons.Search to YamrajIcons.Close
-        "code" in t || "json" in t || "schema" in t -> YamrajIcons.Code to YamrajIcons.Close
-        else -> YamrajIcons.Check to YamrajIcons.Close
-    }
-}
-
 @Composable
 fun YamrajToggleRow(
     title: String,
@@ -145,31 +117,49 @@ fun YamrajToggleRow(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     checkedIcon: ImageVector? = null,
-    uncheckedIcon: ImageVector? = null
+    uncheckedIcon: ImageVector? = null,
+    iconKey: GlassIconKey? = null,
+    hero: Boolean = false,
+    enabled: Boolean = true
 ) {
     val config = LocalYamrajConfig.current
     val ctrl = LocalYamrajController.current
-    val (autoOn, autoOff) = remember(title) { resolveToggleIcons(title) }
-    val onIcon = checkedIcon ?: autoOn
-    val offIcon = uncheckedIcon ?: autoOff
+    val resolvedKey = remember(title, iconKey) { GlassIconKey.resolve(title, iconKey) }
+    val useHero = hero || resolvedKey == GlassIconKey.ThemeDark || resolvedKey == GlassIconKey.ThemeLight
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(config.buttonRadiusDp.dp))
-            .clickable {
+            .clickable(enabled = enabled) {
                 ctrl.haptic(HapticKind.CLICK)
                 ctrl.sound(SoundEvent.CLICK)
                 onCheckedChange(!checked)
             }
-            .padding(vertical = 6.dp),
+            .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = Color(config.textPrimary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 4.dp, end = 10.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = Color(config.textPrimary),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
             if (!subtitle.isNullOrBlank()) {
                 Spacer(Modifier.height((2f + (config.lineHeightMultiplier - 1.2f) * 10f).coerceIn(0f, 16f).dp))
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color(config.textSecondary), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(config.textSecondary),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
         YamrajSwitch(
@@ -179,8 +169,11 @@ fun YamrajToggleRow(
                 ctrl.sound(SoundEvent.CLICK)
                 onCheckedChange(it)
             },
-            checkedIcon = onIcon,
-            uncheckedIcon = offIcon
+            checkedIcon = checkedIcon,
+            uncheckedIcon = uncheckedIcon,
+            iconKey = resolvedKey,
+            hero = useHero,
+            enabled = enabled
         )
     }
 }
@@ -190,8 +183,11 @@ fun YamrajSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    checkedIcon: ImageVector? = YamrajIcons.Check,
-    uncheckedIcon: ImageVector? = YamrajIcons.Close
+    checkedIcon: ImageVector? = null,
+    uncheckedIcon: ImageVector? = null,
+    iconKey: GlassIconKey = GlassIconKey.Generic,
+    hero: Boolean = false,
+    enabled: Boolean = true
 ) {
     val config = LocalYamrajConfig.current
     val accent = Color(config.accentColor)
@@ -199,6 +195,7 @@ fun YamrajSwitch(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
+            enabled = enabled,
             modifier = modifier,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color(ColorMath.bestOnColor(config.accentColor)),
@@ -211,144 +208,22 @@ fun YamrajSwitch(
         return
     }
 
-    val density = LocalDensity.current
-    val travelPx = with(density) { 26.dp.toPx() }.coerceAtLeast(1f)
-    var isDragging by remember { mutableStateOf(false) }
-    var dragFraction by remember { mutableFloatStateOf(if (checked) 1f else 0f) }
-    val updatedOnChange by rememberUpdatedState(onCheckedChange)
-    val updatedChecked by rememberUpdatedState(checked)
-
-    val visualOn = if (isDragging) dragFraction >= 0.5f else checked
-    val trackColor by animateColorAsState(
-        targetValue = when {
-            visualOn && config.isDark -> accent.copy(alpha = 0.34f)
-            visualOn -> accent.copy(alpha = 0.28f)
-            config.isDark -> Color(0xFF0A0F1A).copy(alpha = 0.62f)
-            else -> Color(0xFFCBD5E1).copy(alpha = 0.62f)
-        },
-        animationSpec = tween(config.motion.effectiveDuration(180)),
-        label = "ios_sw_track"
+    GlassToggle(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier,
+        enabled = enabled,
+        hero = hero,
+        iconKey = iconKey,
+        checkedIcon = checkedIcon,
+        uncheckedIcon = uncheckedIcon,
+        isDark = config.isDark,
+        oledSolid = config.surfaceMode.name == "OLED_SOLID",
+        accent = accent,
+        reduceMotion = config.motion.reduceMotion,
+        dampingRatio = config.motion.dampingRatio,
+        stiffness = config.motion.stiffness
     )
-    val thumbFrac by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (isDragging) dragFraction else if (checked) 1f else 0f,
-        animationSpec = if (config.motion.reduceMotion) tween(60) else spring(0.70f, 500f),
-        label = "ios_sw_thumb_frac"
-    )
-    val stretchX by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (isDragging && !config.motion.reduceMotion) 1.18f else 1f,
-        animationSpec = if (config.motion.reduceMotion) tween(60) else spring(0.68f, 580f),
-        label = "ios_sw_stretch_x"
-    )
-    val iconRotate by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (visualOn) 0f else -22f,
-        animationSpec = if (config.motion.reduceMotion) tween(60) else spring(0.72f, 480f),
-        label = "ios_sw_icon_rot"
-    )
-    val trackRim = if (visualOn) {
-        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), accent.copy(alpha = 0.48f), Color.White.copy(alpha = 0.14f)))
-    } else {
-        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.08f)))
-    }
-    // Always-on translucent 3D glass bubble dome (not an opaque flat white circle!)
-    val domeBrush = remember(isDragging, config.isDark) {
-        if (config.isDark) {
-            Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = if (isDragging) 0.46f else 0.36f),
-                    Color.White.copy(alpha = if (isDragging) 0.14f else 0.10f),
-                    Color(0xFF94A3B8).copy(alpha = if (isDragging) 0.26f else 0.20f)
-                )
-            )
-        } else {
-            Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.90f),
-                    Color.White.copy(alpha = 0.56f),
-                    Color(0xFFE2E8F0).copy(alpha = 0.72f)
-                )
-            )
-        }
-    }
-    val domeRim = remember {
-        Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = 0.92f),
-                Color.White.copy(alpha = 0.24f),
-                Color.White.copy(alpha = 0.58f)
-            )
-        )
-    }
-
-    // Outer Box is NOT clipped so the oversized 3D glass bubble floats slightly over the track
-    Box(
-        modifier = modifier
-            .size(width = 58.dp, height = 34.dp)
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures(
-                    onDragStart = {
-                        isDragging = true
-                        dragFraction = if (updatedChecked) 1f else 0f
-                    },
-                    onHorizontalDrag = { _, dragAmount ->
-                        dragFraction = (dragFraction + dragAmount / travelPx).coerceIn(0f, 1f)
-                    },
-                    onDragCancel = { isDragging = false },
-                    onDragEnd = {
-                        isDragging = false
-                        val next = dragFraction >= 0.5f
-                        if (next != updatedChecked) updatedOnChange(next)
-                    }
-                )
-            }
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                onCheckedChange(!checked)
-            },
-        contentAlignment = Alignment.CenterStart
-    ) {
-        // Inner matte glass capsule track
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(26.dp)
-                .background(trackColor, CircleShape)
-                .border(BorderStroke(0.9.dp, trackRim), CircleShape)
-        )
-        // Floating oversized 3D glass bubble thumb
-        Box(
-            modifier = Modifier
-                .graphicsLayer {
-                    translationX = thumbFrac * travelPx
-                    scaleX = stretchX
-                    scaleY = if (isDragging && !config.motion.reduceMotion) 0.96f else 1f
-                    shadowElevation = if (isDragging) 14f else 9f
-                    shape = CircleShape
-                    clip = false
-                }
-                .size(32.dp)
-                .background(domeBrush, CircleShape)
-                .border(1.1.dp, domeRim, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            val activeIcon = if (visualOn) checkedIcon else uncheckedIcon
-            if (activeIcon != null) {
-                Icon(
-                    imageVector = activeIcon,
-                    contentDescription = null,
-                    tint = if (config.isDark) {
-                        if (visualOn) Color.White else Color.White.copy(alpha = 0.78f)
-                    } else {
-                        if (visualOn) accent else Color(0xFF334155)
-                    },
-                    modifier = Modifier
-                        .size(15.dp)
-                        .graphicsLayer {
-                            scaleX = 1f / stretchX.coerceAtLeast(0.5f)
-                            rotationZ = iconRotate
-                        }
-                )
-            }
-        }
-    }
 }
 
 @Composable
