@@ -338,8 +338,8 @@ fun LabsToolsScreen(
                         unfocusedBorderColor = Color(config.borderColor),
                         focusedTextColor = Color(config.textPrimary),
                         unfocusedTextColor = Color(config.textPrimary),
-                        focusedContainerColor = Color(config.bgColor).copy(alpha = 0.72f),
-                        unfocusedContainerColor = Color(config.bgColor).copy(alpha = 0.65f)
+                        focusedContainerColor = Color(config.bgColor).copy(alpha = if (config.surfaceMode.name == "OLED_SOLID") 1f else config.glass.cardOpacity.coerceIn(0.05f, 1f)),
+                        unfocusedContainerColor = Color(config.bgColor).copy(alpha = if (config.surfaceMode.name == "OLED_SOLID") 1f else config.glass.cardOpacity.coerceIn(0.05f, 1f))
                     )
                 )
                 if (!shaderStatus.isNullOrBlank()) {

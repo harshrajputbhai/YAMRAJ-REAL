@@ -498,7 +498,7 @@ fun VaultScreen(
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
-                            Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(config.bgColor).copy(alpha = 0.72f)).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                            Box(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(config.bgColor).copy(alpha = if (config.surfaceMode.name == "OLED_SOLID") 1f else config.glass.cardOpacity.coerceIn(0.05f, 1f))).padding(horizontal = 10.dp, vertical = 8.dp)) {
                                 Text(
                                     text = when {
                                         unreadable -> "Cannot decrypt with current key"

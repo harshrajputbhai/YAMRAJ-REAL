@@ -595,7 +595,7 @@ fun JarvisRoomScreen(
                                             .fillMaxWidth()
                                             .padding(vertical = 4.dp)
                                             .clip(RoundedCornerShape(10.dp))
-                                            .background(theme.bgElevated)
+                                            .background(theme.bgElevated.copy(alpha = 0.28f))
                                             .padding(horizontal = 10.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -799,7 +799,7 @@ fun JarvisRoomScreen(
                                             .fillMaxWidth()
                                             .padding(vertical = 4.dp)
                                             .clip(RoundedCornerShape(12.dp))
-                                            .background(theme.bgElevated)
+                                            .background(theme.bgElevated.copy(alpha = 0.28f))
                                             .border(1.dp, theme.borderSubtle, RoundedCornerShape(12.dp))
                                             .padding(10.dp)
                                     ) {
@@ -1037,7 +1037,7 @@ fun JarvisRoomScreen(
                                             .fillMaxWidth()
                                             .padding(vertical = 4.dp)
                                             .clip(RoundedCornerShape(12.dp))
-                                            .background(theme.bgElevated)
+                                            .background(theme.bgElevated.copy(alpha = 0.28f))
                                             .padding(10.dp)
                                     ) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1110,7 +1110,7 @@ fun JarvisRoomScreen(
         val pending = pendingApproval
         if (pending != null) {
             Box(
-                modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.78f)).padding(20.dp),
+                modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f)).padding(20.dp),
                 contentAlignment = Alignment.Center
             ) {
                 JarvisCard(theme, borderColor = theme.accentDanger) {
@@ -1121,7 +1121,7 @@ fun JarvisRoomScreen(
                     Spacer(Modifier.height(8.dp))
                     Box(
                         Modifier.fillMaxWidth().heightIn(max = 180.dp).clip(RoundedCornerShape(10.dp))
-                            .background(theme.bgInput).padding(10.dp).verticalScroll(rememberScrollState())
+                            .background(theme.bgInput.copy(alpha = 0.24f)).padding(10.dp).verticalScroll(rememberScrollState())
                     ) {
                         Text(pending.previewPayload, color = theme.textPrimary, fontSize = theme.monoSp.sp, fontFamily = FontFamily.Monospace)
                     }
@@ -1153,7 +1153,7 @@ fun JarvisRoomScreen(
         // Raw Live JSON Config Editor Overlay (Zero-rebuild hot-reload)
         if (showJsonModal) {
             Box(
-                modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.85f)).padding(14.dp),
+                modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)).padding(14.dp),
                 contentAlignment = Alignment.Center
             ) {
                 JarvisCard(theme, alphaFloor = 0f, borderColor = theme.accentPrimary) {
@@ -1172,7 +1172,7 @@ fun JarvisRoomScreen(
                     Spacer(Modifier.height(8.dp))
                     Box(
                         Modifier.fillMaxWidth().height(340.dp).clip(RoundedCornerShape(10.dp))
-                            .background(theme.bgInput).border(1.dp, theme.borderSubtle, RoundedCornerShape(10.dp))
+                            .background(theme.bgInput.copy(alpha = 0.24f)).border(1.dp, theme.borderSubtle, RoundedCornerShape(10.dp))
                             .padding(10.dp).verticalScroll(rememberScrollState())
                     ) {
                         BasicTextField(
@@ -1207,7 +1207,7 @@ fun JarvisRoomScreen(
                 mutableStateOf(slots.associateWith { JarvisKeyVault.getSecret(context, it) })
             }
             Box(
-                modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.85f)).padding(14.dp),
+                modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.42f)).padding(14.dp),
                 contentAlignment = Alignment.Center
             ) {
                 JarvisCard(theme, alphaFloor = 0f, borderColor = theme.accentWarning) {
@@ -1374,7 +1374,7 @@ private fun McpToolCard(
     onRun: () -> Unit
 ) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(theme.bgElevated)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(theme.bgElevated.copy(alpha = 0.28f))
             .border(1.dp, theme.borderSubtle, RoundedCornerShape(12.dp)).padding(10.dp)
     ) {
         Text("${tool.name} [${tool.protocol.uppercase(Locale.US)} • ${tool.riskLevel}]", color = theme.textPrimary, fontSize = theme.bodySp.sp, fontWeight = FontWeight.Bold)
@@ -1398,7 +1398,7 @@ private fun WebhookCard(
     onRun: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(theme.bgElevated)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(theme.bgElevated.copy(alpha = 0.28f))
             .border(1.dp, theme.borderSubtle, RoundedCornerShape(12.dp)).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1418,7 +1418,7 @@ private fun TelemetryRow(label: String, value: String, frac: Double, tint: Color
             Text(value, color = theme.textPrimary, fontSize = theme.monoSp.sp, fontFamily = FontFamily.Monospace)
         }
         Spacer(Modifier.height(4.dp))
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(999.dp)).background(theme.bgInput)) {
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(999.dp)).background(theme.bgInput.copy(alpha = 0.24f))) {
             Box(Modifier.fillMaxWidth(frac.toFloat().coerceIn(0.02f, 1f)).height(6.dp).clip(RoundedCornerShape(999.dp)).background(tint))
         }
     }
@@ -1529,7 +1529,7 @@ private fun JarvisTextField(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(theme.bgInput)
+            .background(theme.bgInput.copy(alpha = 0.24f))
             .border(1.dp, theme.borderSubtle, RoundedCornerShape(10.dp))
             .padding(horizontal = 10.dp, vertical = 9.dp)
     ) {
