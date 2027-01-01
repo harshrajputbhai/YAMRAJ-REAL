@@ -669,6 +669,7 @@ fun YamrajAuthModal(
     }
 
     if (!isSetup && activeMode == AppLockMode.PATTERN) {
+        var patCount by remember { mutableIntStateOf(0) }
         val tabClear = if ((titleOverride ?: "").contains("Labs", ignoreCase = true) || (titleOverride ?: "").contains("Vault", ignoreCase = true)) 88.dp else 0.dp
         NeumorphicAuthShell(
             isDark = config.isDark,
@@ -679,30 +680,32 @@ fun YamrajAuthModal(
                 msg != null -> msg!!
                 else -> "Draw pattern"
             },
+            progress = (patCount / 4f).coerceIn(0f, 1f),
             isError = patternError,
+            isSuccess = unlockSuccess,
+            isVerifying = checking,
             isLockedOut = lockoutSeconds > 0,
-            bottomClearance = tabClear
+            bottomClearance = tabClear,
+            onBiometricClick = if (showBio) ({ if (!unlockSuccess) tryBiometric() }) else null
         ) {
-            Box(modifier = Modifier.alpha(if (lockoutSeconds > 0) 0.45f else 1f)) {
-                YamrajPatternLock(
-                    isError = patternError,
-                    onPatternComplete = { pat ->
-                        if (checking || lockoutSeconds > 0) return@YamrajPatternLock
-                        if (pat.split("-").size < 4) {
-                            msg = "Connect at least 4 dots"
-                            patternError = true
-                            scope.launch { delay(380); patternError = false }
-                            return@YamrajPatternLock
-                        }
-                        msg = null
-                        handleUnlock(pat)
+            NeumorphicPatternPad(
+                isDark = config.isDark,
+                accentColor = Color(config.accentColor),
+                isError = patternError,
+                enabled = !checking && !unlockSuccess && lockoutSeconds == 0,
+                onProgressChange = { patCount = it },
+                onPatternComplete = { pat ->
+                    if (checking || unlockSuccess || lockoutSeconds > 0) return@NeumorphicPatternPad
+                    if (pat.split("-").size < 4) {
+                        msg = "Connect at least 4 dots"
+                        patternError = true
+                        scope.launch { delay(380); patternError = false }
+                        return@NeumorphicPatternPad
                     }
-                )
-            }
-            if (showBio) {
-                Spacer(Modifier.height(14.dp))
-                NeumorphicBioButton(config.isDark, Color(config.accentColor)) { tryBiometric() }
-            }
+                    msg = null
+                    handleUnlock(pat)
+                }
+            )
         }
         return
     }
@@ -718,25 +721,31 @@ fun YamrajAuthModal(
                 msg != null -> msg!!
                 else -> "Enter password"
             },
+            progress = (password.length / 8f).coerceIn(0f, 1f),
             isError = patternError,
+            isSuccess = unlockSuccess,
+            isVerifying = checking,
             isLockedOut = lockoutSeconds > 0,
-            bottomClearance = tabClear
+            bottomClearance = tabClear,
+            onBiometricClick = if (showBio) ({ if (!unlockSuccess) tryBiometric() }) else null
         ) {
-            YamrajSecretField(
+            NeumorphicPasswordField(
+                isDark = config.isDark,
+                accentColor = Color(config.accentColor),
                 value = password,
-                onValueChange = { if (lockoutSeconds == 0) { password = it.take(64); msg = null } },
-                placeholder = "Enter password"
+                placeholder = "Enter password",
+                enabled = !checking && !unlockSuccess && lockoutSeconds == 0,
+                onValueChange = { password = it.take(64); msg = null },
+                onSubmit = { if (!checking && !unlockSuccess && lockoutSeconds == 0 && password.isNotEmpty()) handleUnlock(password) }
             )
             Spacer(Modifier.height(14.dp))
-            YamrajPrimaryButton(
+            NeumorphicUnlockButton(
+                isDark = config.isDark,
+                accentColor = Color(config.accentColor),
                 text = if (checking) "Verifying..." else "Unlock",
-                onClick = { if (!checking && lockoutSeconds == 0 && password.isNotEmpty()) handleUnlock(password) },
-                modifier = Modifier.fillMaxWidth()
+                enabled = !checking && !unlockSuccess && lockoutSeconds == 0 && password.isNotEmpty(),
+                onClick = { handleUnlock(password) }
             )
-            if (showBio) {
-                Spacer(Modifier.height(12.dp))
-                NeumorphicBioButton(config.isDark, Color(config.accentColor)) { tryBiometric() }
-            }
         }
         return
     }
