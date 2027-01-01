@@ -704,11 +704,11 @@ fun YamrajAuthModal(
             },
             footerContent = if (showBio) {
                 {
-                    NeumorphicFingerprintKeycap(
+                    NeumorphicFingerprintPill(
                         isDark = config.isDark,
                         accentColor = Color(config.accentColor),
-                        width = if (tabClear > 0.dp) 68.dp else 72.dp,
-                        height = if (tabClear > 0.dp) 58.dp else 62.dp,
+                        label = YamrajLockCopy.FINGERPRINT,
+                        height = if (tabClear > 0.dp) 54.dp else 58.dp,
                         cornerRadius = 18.dp,
                         onClick = { if (!unlockSuccess && !checking) tryBiometric() }
                     )

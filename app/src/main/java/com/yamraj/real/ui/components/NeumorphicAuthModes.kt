@@ -924,7 +924,7 @@ fun NeumorphicPatternPad(
             }
 
             // Draw 3x3 deeply concave circular wells and orb nodes
-            val wellR = innerW * 0.108f
+            val wellR = innerW * 0.088f
             for (i in 0..8) {
                 val c = centerOf(i)
                 val isActive = i in displayed && lineAlpha > 0.05f
@@ -955,7 +955,7 @@ fun NeumorphicPatternPad(
                 } else {
                     drawCircle(
                         color = if (isDark) Color(0xFF7B8394).copy(alpha = 0.72f) else Color(0xFF8B95A8),
-                        radius = wellR * 0.22f,
+                        radius = wellR * 0.25f,
                         center = c
                     )
                 }
@@ -1212,6 +1212,69 @@ fun NeumorphicFingerprintKeycap(
                 .size(28.dp)
                 .offset(y = dip)
         )
+    }
+}
+
+
+@Composable
+fun NeumorphicFingerprintPill(
+    isDark: Boolean,
+    accentColor: Color,
+    label: String = YamrajLockCopy.FINGERPRINT,
+    height: Dp = 56.dp,
+    cornerRadius: Dp = 18.dp,
+    onClick: () -> Unit
+) {
+    val pal = rememberNeumorphicPalette(isDark)
+    val context = LocalContext.current
+    val view = LocalView.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        if (pressed) 0.96f else 1f,
+        spring(stiffness = Spring.StiffnessHigh),
+        label = "fpPillScale"
+    )
+    val dip by animateDpAsState(
+        if (pressed) 1.5.dp else 0.dp,
+        spring(stiffness = Spring.StiffnessHigh),
+        label = "fpPillDip"
+    )
+    val shape = RoundedCornerShape(cornerRadius)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth(0.76f)
+            .widthIn(max = 280.dp)
+            .height(height)
+            .scale(scale)
+            .nmRaised(cornerRadius, false, pal, if (pressed) 2.dp else 6.dp, if (pressed) 5.dp else 12.dp)
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(pal.keySurfaceTop, pal.keySurfaceBottom)))
+            .border(1.dp, Brush.verticalGradient(listOf(pal.rimTop, pal.rimBottom)), shape)
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = {
+                    YamrajLockFeedback.press(view, context, withSound = true)
+                    onClick()
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            modifier = Modifier.offset(y = dip),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            PinMatchedFingerprintIcon(color = accentColor, modifier = Modifier.size(26.dp))
+            Text(
+                text = label,
+                color = pal.textPrimary,
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
     }
 }
 
