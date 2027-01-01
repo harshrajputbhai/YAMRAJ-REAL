@@ -448,7 +448,7 @@ fun GlassToggle(
             )
 
             // 3. Built-in semantic monoline vector icon (never stretches during squash!)
-            if (!hasCustomVector) {
+            if (false && !hasCustomVector) {
                 val iconSize = if (hero) 17.dp.toPx() else 13.5.dp.toPx()
                 if (t > 0.01f) {
                     drawSemanticIcon(iconKey, true, cx, cy, iconSize, onIconInk.copy(alpha = onIconInk.alpha * t))
@@ -460,7 +460,7 @@ fun GlassToggle(
         }
 
         // Optional custom ImageVector icons (tracks dome center via GPU-only graphicsLayer)
-        if (hasCustomVector) {
+        if (false && hasCustomVector) {
             if (checkedIcon != null) {
                 Icon(
                     imageVector = checkedIcon,

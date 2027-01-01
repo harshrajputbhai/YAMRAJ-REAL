@@ -231,10 +231,19 @@ fun YamrajSlider(
             val usableW = (size.width - pad * 2f).coerceAtLeast(1f)
             val cx = pad + fraction * usableW
 
-            drawRoundRect(trackBg, Offset(pad, cy - th / 2f), Size(usableW, th), CornerRadius(th / 2f, th / 2f))
+            val trackCorner = CornerRadius(th / 2f, th / 2f)
+            drawRoundRect(trackBg, Offset(pad, cy - th / 2f), Size(usableW, th), trackCorner)
+            // Subtle hairline rim on frosted track
+            drawRoundRect(
+                brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.30f))),
+                topLeft = Offset(pad, cy - th / 2f),
+                size = Size(usableW, th),
+                cornerRadius = trackCorner,
+                style = Stroke(width = 0.8.dp.toPx())
+            )
             val activeW = (cx - pad).coerceAtLeast(0f)
             if (activeW > 1f) {
-                drawRoundRect(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.80f), accent)), Offset(pad, cy - th / 2f), Size(activeW, th), CornerRadius(th / 2f, th / 2f))
+                drawRoundRect(Brush.horizontalGradient(listOf(accent.copy(alpha = 0.78f), accent)), Offset(pad, cy - th / 2f), Size(activeW, th), trackCorner)
             }
             if (steps in 2..12) {
                 for (s in 0..steps) {
@@ -246,29 +255,48 @@ fun YamrajSlider(
                     )
                 }
             }
-            if (dragging) drawCircle(accent.copy(alpha = 0.28f), tr + 7.dp.toPx(), Offset(cx, cy))
-            // Soft drop ring + glossy 3D droplet thumb
-            drawCircle(Color.Black.copy(alpha = 0.22f), tr + 1.2.dp.toPx(), Offset(cx, cy + 1.dp.toPx()))
-            drawCircle(
-                brush = Brush.verticalGradient(
-                    colors = listOf(Color.White, Color(0xFFDCE4F0)),
-                    startY = cy - tr,
-                    endY = cy + tr
-                ),
-                radius = tr,
-                center = Offset(cx, cy)
+            val knobW = if (dragging) tr * 2.95f else tr * 2.35f
+            val knobH = if (dragging) tr * 2.15f else tr * 1.90f
+            val knobTL = Offset(cx - knobW / 2f, cy - knobH / 2f)
+            val knobSize = Size(knobW, knobH)
+            val knobCorner = CornerRadius(knobH / 2f, knobH / 2f)
+            if (dragging) {
+                drawRoundRect(
+                    color = accent.copy(alpha = 0.24f),
+                    topLeft = Offset(knobTL.x - 5.dp.toPx(), knobTL.y - 5.dp.toPx()),
+                    size = Size(knobW + 10.dp.toPx(), knobH + 10.dp.toPx()),
+                    cornerRadius = CornerRadius((knobH + 10.dp.toPx()) / 2f, (knobH + 10.dp.toPx()) / 2f)
+                )
+            }
+            // Drop shadow + translucent Liquid Glass capsule knob
+            drawRoundRect(
+                color = Color.Black.copy(alpha = 0.28f),
+                topLeft = Offset(knobTL.x, knobTL.y + 1.5.dp.toPx()),
+                size = knobSize,
+                cornerRadius = knobCorner
             )
-            drawCircle(
+            drawRoundRect(
                 brush = Brush.verticalGradient(
-                    colors = listOf(Color.White, Color.White.copy(alpha = 0.25f)),
-                    startY = cy - tr,
-                    endY = cy + tr
+                    colors = if (dragging) listOf(Color.White.copy(alpha = 0.56f), Color.White.copy(alpha = 0.22f))
+                    else listOf(Color.White.copy(alpha = 0.96f), Color(0xFFE4EAF3).copy(alpha = 0.88f)),
+                    startY = knobTL.y,
+                    endY = knobTL.y + knobH
                 ),
-                radius = tr,
-                center = Offset(cx, cy),
-                style = Stroke(1.dp.toPx())
+                topLeft = knobTL,
+                size = knobSize,
+                cornerRadius = knobCorner
             )
-            drawCircle(accent, tr * 0.38f, Offset(cx, cy))
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.92f), Color.White.copy(alpha = 0.30f)),
+                    startY = knobTL.y,
+                    endY = knobTL.y + knobH
+                ),
+                topLeft = knobTL,
+                size = knobSize,
+                cornerRadius = knobCorner,
+                style = Stroke(width = 1.dp.toPx())
+            )
         }
         }
     }
