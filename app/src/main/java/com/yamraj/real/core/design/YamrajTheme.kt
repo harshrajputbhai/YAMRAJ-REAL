@@ -584,7 +584,7 @@ fun Modifier.yamrajSurface(
     val mode = surfaceModeOverride ?: config.surfaceMode
     val baseArgb = if (elevated) config.surfaceElevated else config.surfaceColor
     val baseColor = Color(baseArgb)
-    val cardOp = config.glass.cardOpacity.coerceIn(0.06f, 0.48f)
+    val cardOp = config.glass.cardOpacity.coerceIn(0.05f, 1f)
     val rimAlpha = config.rimOpacity.coerceIn(0f, 0.55f)
     val rimContrast = if (config.isDark) Color.White else Color(0xFF0F172A)
     val accent = accentOverride ?: Color(config.accentColor)
@@ -597,8 +597,8 @@ fun Modifier.yamrajSurface(
             this.clip(shape).background(solidColor, shape).border(BorderStroke(borderWidth, resolvedBorder), shape)
         }
         SurfaceMode.SOFT_GLASS -> {
-            val topAlpha = max(alphaFloor, (cardOp * (if (config.isDark) 0.92f else 0.78f)).coerceIn(0.08f, 0.72f))
-            val botAlpha = max(alphaFloor, (cardOp * (if (config.isDark) 0.72f else 0.62f)).coerceIn(0.05f, 0.58f))
+            val topAlpha = max(alphaFloor, (cardOp * (if (config.isDark) 0.92f else 0.78f)).coerceIn(0.08f, 0.94f))
+            val botAlpha = max(alphaFloor, (cardOp * (if (config.isDark) 0.72f else 0.62f)).coerceIn(0.05f, 0.90f))
             val topColor = if (accentHighlight) {
                 Color(
                     red = baseColor.red * 0.78f + accent.red * 0.22f,
@@ -611,24 +611,24 @@ fun Modifier.yamrajSurface(
             val rimBrush = Brush.verticalGradient(
                 colors = listOf(
                     if (accentHighlight) accent.copy(alpha = 0.82f) else Color.White.copy(alpha = if (config.isDark) rimAlpha.coerceAtLeast(0.30f).coerceAtMost(0.62f) else 0.78f),
-                    resolvedBorder.copy(alpha = if (config.isDark) 0.16f else 0.22f),
+                    resolvedBorder.copy(alpha = if (config.isDark) 0.34f else 0.30f),
                     rimContrast.copy(alpha = if (config.isDark) 0.20f else 0.14f)
                 )
             )
             this.clip(shape).background(Brush.verticalGradient(listOf(topColor, bottomColor)), shape).border(BorderStroke(borderWidth, rimBrush), shape)
         }
         SurfaceMode.FROSTED_GLASS -> {
-            val maxGlass = if (config.isDark) 0.44f else 0.50f
+            val maxGlass = if (config.isDark) 0.92f else 0.94f
             val deepAlpha = max(alphaFloor, (cardOp * (if (config.isDark) 0.88f else 0.72f)).coerceIn(0.10f, maxGlass))
             val topColor = if (accentHighlight) {
                 Color(
                     red = baseColor.red * 0.78f + accent.red * 0.22f,
                     green = baseColor.green * 0.78f + accent.green * 0.22f,
                     blue = baseColor.blue * 0.78f + accent.blue * 0.22f,
-                    alpha = max(alphaFloor, (deepAlpha + 0.04f).coerceAtMost(0.56f))
+                    alpha = max(alphaFloor, (deepAlpha + 0.04f).coerceAtMost(0.94f))
                 )
             } else baseColor.copy(alpha = deepAlpha)
-            val lowColor = Color(config.surfaceElevated).copy(alpha = max(alphaFloor, (deepAlpha * 0.78f).coerceAtMost(0.46f)))
+            val lowColor = Color(config.surfaceElevated).copy(alpha = max(alphaFloor, (deepAlpha * 0.78f).coerceAtMost(0.90f)))
             val topWash = Color.White.copy(alpha = if (config.isDark) 0.14f else 0.42f)
             val rimBrush = Brush.verticalGradient(
                 colors = listOf(

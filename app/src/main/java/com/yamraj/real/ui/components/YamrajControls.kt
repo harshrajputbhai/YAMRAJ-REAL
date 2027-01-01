@@ -86,15 +86,15 @@ fun YamrajSectionCard(
     }
     // Keep glass frosted and readable even if Card Opacity slider is dragged very low (e.g. 5%)
     val alpha = if (config.isDark) {
-        config.glass.cardOpacity.coerceIn(0.14f, 0.48f)
+        config.glass.cardOpacity.coerceIn(0.05f, 1f)
     } else {
-        config.glass.cardOpacity.coerceIn(0.28f, 0.62f)
+        config.glass.cardOpacity.coerceIn(0.05f, 1f)
     }
     RealBackdropGlassSurface(
         modifier = modifier.fillMaxWidth(),
         tint = baseTint,
         cornerRadius = config.cardRadiusDp.dp,
-        blurRadius = if (isSolid) 0.dp else 22.dp,
+        blurRadius = if (isSolid) 0.dp else config.glass.backdropBlurDp.dp,
         tintAlpha = if (isSolid) 0.90f else alpha,
         refractionDp = if (isSolid) 0.dp else 9.dp,
         dispersion = 0.14f,
@@ -547,7 +547,7 @@ fun YamrajStatPill(
         modifier = modifier,
         tint = if (config.isDark) Color(0xFF1E293B) else Color.White,
         cornerRadius = 16.dp,
-        blurRadius = if (config.surfaceMode.name == "OLED_SOLID") 0.dp else 18.dp,
+        blurRadius = if (config.surfaceMode.name == "OLED_SOLID") 0.dp else config.glass.backdropBlurDp.dp,
         tintAlpha = if (config.isDark) 0.18f else 0.34f,
         refractionDp = 6.dp,
         shadowElevation = 6.dp,
