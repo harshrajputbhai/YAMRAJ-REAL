@@ -525,6 +525,7 @@ fun YamrajAuthModal(
     var lockoutSeconds by remember { mutableIntStateOf(FastPinVerifier.remainingLockoutSeconds(context).coerceAtLeast(VaultCrypto.remainingLockoutSeconds(context))) }
     var savedPinLen by remember { mutableIntStateOf(context.getSharedPreferences("yamraj_lock_meta", android.content.Context.MODE_PRIVATE).getInt("pin_len", 0)) }
     var unlockSuccess by remember { mutableStateOf(false) }
+    LaunchedEffect(activeMode, isSetup) { unlockSuccess = false }
 
     val bioStatus = remember { VaultCrypto.checkBiometricStatus(context) }
     val showBio = !isSetup && bioStatus.canPrompt && VaultCrypto.isFingerprintEnabled(context)
@@ -590,7 +591,10 @@ fun YamrajAuthModal(
                         msg = null
                         VaultCrypto.bindActiveDekToHardwareIfPossible(context)
                         ctrl.haptic(HapticKind.CLICK)
-                        if (!isSetup && activeMode == AppLockMode.PIN) { context.getSharedPreferences("yamraj_lock_meta", android.content.Context.MODE_PRIVATE).edit().putInt("pin_len", secret.length).apply(); savedPinLen = secret.length; unlockSuccess = true } else onAuthenticated()
+                        if (!isSetup) {
+                        if (activeMode == AppLockMode.PIN) { context.getSharedPreferences("yamraj_lock_meta", android.content.Context.MODE_PRIVATE).edit().putInt("pin_len", secret.length).apply(); savedPinLen = secret.length }
+                        unlockSuccess = true
+                    } else onAuthenticated()
                     }
                     FastPinVerifier.Result.WrongPin -> {
                         msg = "Incorrect ${activeMode.label}"
@@ -649,7 +653,7 @@ fun YamrajAuthModal(
             subtitle = when {
                 lockoutSeconds > 0 -> "Try again in ${lockoutSeconds}s"
                 msg != null -> msg!!
-                else -> "Enter PIN"
+                else -> YamrajLockCopy.ENTER_PIN
             },
             isError = patternError,
             isSuccess = unlockSuccess,
@@ -670,15 +674,24 @@ fun YamrajAuthModal(
 
     if (!isSetup && activeMode == AppLockMode.PATTERN) {
         var patCount by remember { mutableIntStateOf(0) }
-        val tabClear = if ((titleOverride ?: "").contains("Labs", ignoreCase = true) || (titleOverride ?: "").contains("Vault", ignoreCase = true)) 88.dp else 0.dp
+        val titleText = titleOverride ?: YamrajLockCopy.UNLOCK_APP
+        val isTabLock = titleText.contains("Labs", ignoreCase = true) ||
+            titleText.contains("Vault", ignoreCase = true) ||
+            titleText.contains("Jarvis", ignoreCase = true) ||
+            titleText.contains("Notes", ignoreCase = true) ||
+            titleText.contains("Tools", ignoreCase = true) ||
+            titleText.contains("Network", ignoreCase = true) ||
+            titleText.contains("Battery", ignoreCase = true) ||
+            titleText.contains("Torch", ignoreCase = true)
+        val tabClear = if (isTabLock) 88.dp else 0.dp
         NeumorphicAuthShell(
             isDark = config.isDark,
             accentColor = Color(config.accentColor),
-            title = titleOverride ?: "Unlock App",
+            title = titleText,
             subtitle = when {
-                lockoutSeconds > 0 -> "Try again in ${lockoutSeconds}s"
+                lockoutSeconds > 0 -> YamrajLockCopy.retryIn(lockoutSeconds)
                 msg != null -> msg!!
-                else -> "Draw pattern"
+                else -> YamrajLockCopy.DRAW_PATTERN
             },
             progress = (patCount / 4f).coerceIn(0f, 1f),
             isError = patternError,
@@ -686,20 +699,36 @@ fun YamrajAuthModal(
             isVerifying = checking,
             isLockedOut = lockoutSeconds > 0,
             bottomClearance = tabClear,
-            onBiometricClick = if (showBio) ({ if (!unlockSuccess) tryBiometric() }) else null
+            onUnlockTransitionComplete = {
+                onAuthenticated()
+            },
+            footerContent = if (showBio) {
+                {
+                    NeumorphicFingerprintKeycap(
+                        isDark = config.isDark,
+                        accentColor = Color(config.accentColor),
+                        width = if (tabClear > 0.dp) 68.dp else 72.dp,
+                        height = if (tabClear > 0.dp) 58.dp else 62.dp,
+                        cornerRadius = 18.dp,
+                        onClick = { if (!unlockSuccess && !checking) tryBiometric() }
+                    )
+                }
+            } else null
         ) {
             NeumorphicPatternPad(
                 isDark = config.isDark,
                 accentColor = Color(config.accentColor),
                 isError = patternError,
+                isSuccess = unlockSuccess,
                 enabled = !checking && !unlockSuccess && lockoutSeconds == 0,
+                indexOffset = 0,
                 onProgressChange = { patCount = it },
                 onPatternComplete = { pat ->
                     if (checking || unlockSuccess || lockoutSeconds > 0) return@NeumorphicPatternPad
                     if (pat.split("-").size < 4) {
-                        msg = "Connect at least 4 dots"
+                        msg = YamrajLockCopy.PATTERN_TOO_SHORT
                         patternError = true
-                        scope.launch { delay(380); patternError = false }
+                        scope.launch { delay(420); patternError = false }
                         return@NeumorphicPatternPad
                     }
                     msg = null
@@ -711,15 +740,24 @@ fun YamrajAuthModal(
     }
 
     if (!isSetup && activeMode == AppLockMode.PASSWORD) {
-        val tabClear = if ((titleOverride ?: "").contains("Labs", ignoreCase = true) || (titleOverride ?: "").contains("Vault", ignoreCase = true)) 88.dp else 0.dp
+        val titleText = titleOverride ?: YamrajLockCopy.UNLOCK_APP
+        val isTabLock = titleText.contains("Labs", ignoreCase = true) ||
+            titleText.contains("Vault", ignoreCase = true) ||
+            titleText.contains("Jarvis", ignoreCase = true) ||
+            titleText.contains("Notes", ignoreCase = true) ||
+            titleText.contains("Tools", ignoreCase = true) ||
+            titleText.contains("Network", ignoreCase = true) ||
+            titleText.contains("Battery", ignoreCase = true) ||
+            titleText.contains("Torch", ignoreCase = true)
+        val tabClear = if (isTabLock) 88.dp else 0.dp
         NeumorphicAuthShell(
             isDark = config.isDark,
             accentColor = Color(config.accentColor),
-            title = titleOverride ?: "Unlock App",
+            title = titleText,
             subtitle = when {
-                lockoutSeconds > 0 -> "Try again in ${lockoutSeconds}s"
+                lockoutSeconds > 0 -> YamrajLockCopy.retryIn(lockoutSeconds)
                 msg != null -> msg!!
-                else -> "Enter password"
+                else -> YamrajLockCopy.ENTER_PASSWORD
             },
             progress = (password.length / 8f).coerceIn(0f, 1f),
             isError = patternError,
@@ -727,24 +765,36 @@ fun YamrajAuthModal(
             isVerifying = checking,
             isLockedOut = lockoutSeconds > 0,
             bottomClearance = tabClear,
-            onBiometricClick = if (showBio) ({ if (!unlockSuccess) tryBiometric() }) else null
+            onUnlockTransitionComplete = {
+                onAuthenticated()
+            }
         ) {
             NeumorphicPasswordField(
                 isDark = config.isDark,
                 accentColor = Color(config.accentColor),
                 value = password,
-                placeholder = "Enter password",
+                placeholder = YamrajLockCopy.ENTER_PASSWORD,
                 enabled = !checking && !unlockSuccess && lockoutSeconds == 0,
                 onValueChange = { password = it.take(64); msg = null },
-                onSubmit = { if (!checking && !unlockSuccess && lockoutSeconds == 0 && password.isNotEmpty()) handleUnlock(password) }
+                onSubmit = {
+                    if (!checking && !unlockSuccess && lockoutSeconds == 0 && password.isNotEmpty()) {
+                        handleUnlock(password)
+                    }
+                }
             )
             Spacer(Modifier.height(14.dp))
-            NeumorphicUnlockButton(
+            NeumorphicPasswordActionRow(
                 isDark = config.isDark,
                 accentColor = Color(config.accentColor),
-                text = if (checking) "Verifying..." else "Unlock",
-                enabled = !checking && !unlockSuccess && lockoutSeconds == 0 && password.isNotEmpty(),
-                onClick = { handleUnlock(password) }
+                unlockText = if (checking) YamrajLockCopy.VERIFYING else YamrajLockCopy.UNLOCK,
+                unlockEnabled = !checking && !unlockSuccess && lockoutSeconds == 0 && password.isNotEmpty(),
+                showBiometric = showBio,
+                onBiometricClick = { if (!unlockSuccess && !checking) tryBiometric() },
+                onUnlockClick = {
+                    if (!checking && !unlockSuccess && lockoutSeconds == 0 && password.isNotEmpty()) {
+                        handleUnlock(password)
+                    }
+                }
             )
         }
         return
