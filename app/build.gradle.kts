@@ -70,4 +70,5 @@ dependencies {
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.animation)
     implementation(libs.androidx.compose.material3)
+    implementation("io.github.kyant0:backdrop:2.0.0")
 }
